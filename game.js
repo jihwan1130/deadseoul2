@@ -101,9 +101,32 @@
     });
   }
 
-  // Each generated sheet has 8 columns / 4 rows. Find opaque sprite bounds
-  // within each source cell, so varying empty margins don't shift the feet.
-  function prepareSheet(name) {
+  function footContacts(pixels, imageWidth, bounds) {
+    const startY = bounds.y + Math.floor(bounds.h * .79), visited = new Set(), parts = [];
+    const opaque = (x,y) => x >= bounds.x && x < bounds.x + bounds.w && y >= startY && y < bounds.y + bounds.h && pixels[(y*imageWidth+x)*4+3]>200;
+    for(let y=startY;y<bounds.y+bounds.h;y++)for(let x=bounds.x;x<bounds.x+bounds.w;x++){
+      const key=y*imageWidth+x;if(visited.has(key)||!opaque(x,y))continue;
+      const pending=[[x,y]],points=[];visited.add(key);let bottom=y;
+      for(let i=0;i<pending.length;i++){
+        const [px,py]=pending[i];points.push([px,py]);bottom=Math.max(bottom,py);
+        for(const [nx,ny] of [[px-1,py],[px+1,py],[px,py-1],[px,py+1]]){
+          const nk=ny*imageWidth+nx;if(!visited.has(nk)&&opaque(nx,ny)){visited.add(nk);pending.push([nx,ny]);}
+        }
+      }
+      if(points.length<12)continue;
+      const sole=points.filter(p=>p[1]>=bottom-Math.max(1,Math.round(bounds.h*.012)));
+      const left=Math.min(...sole.map(p=>p[0])),right=Math.max(...sole.map(p=>p[0]));
+      parts.push({x:(left+right+1)/2-bounds.x,y:bottom+1-bounds.y,width:right-left+1,count:points.length});
+    }
+    parts.sort((a,b)=>b.count-a.count);
+    const shoes=parts.slice(0,2).filter(p=>p.count>=parts[0].count*.12);
+    const ground=shoes.length?Math.max(...shoes.map(p=>p.y)):bounds.h;
+    return {groundY:ground,feet:shoes.filter(p=>ground-p.y<bounds.h*.055)};
+  }
+
+  // Common atlas rig: hip pivot, a sole-based ground line, and planted foot
+  // contacts. Breathing uses 4-column sheets; walking uses 8-column sheets.
+  function prepareSheet(name, columns = 8, rows = 4) {
     const image = images[name], off = document.createElement('canvas');
     off.width = image.width; off.height = image.height;
     const c = off.getContext('2d', { willReadFrequently: true }); c.drawImage(image, 0, 0);
@@ -118,28 +141,40 @@
       pixels[i + 2] = Math.round((luminance + (pixels[i + 2] - luminance) * .78) * .76);
     }
     c.putImageData(texture, 0, 0);
-    for (let row = 0; row < 4; row++) {
+    for (let row = 0; row < rows; row++) {
       frames[row] = [];
-      for (let col = 0; col < 8; col++) {
-        const x0 = Math.round(col * image.width / 8), x1 = Math.round((col + 1) * image.width / 8);
-        const y0 = Math.round(row * image.height / 4), y1 = Math.round((row + 1) * image.height / 4);
+      for (let col = 0; col < columns; col++) {
+        const x0 = Math.round(col * image.width / columns), x1 = Math.round((col + 1) * image.width / columns);
+        const y0 = Math.round(row * image.height / rows), y1 = Math.round((row + 1) * image.height / rows);
         let left = x1, top = y1, right = x0, bottom = y0;
         for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
           if (pixels[(y * image.width + x) * 4 + 3] > 200) {
             left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
           }
         }
-        let headX = 0, headPixels = 0;
+        const hipColumns = [];
         if (right >= left) {
-          const headBottom = top + Math.max(1, Math.round((bottom - top + 1) * .23));
-          for (let y = top; y < headBottom; y++) for (let x = left; x <= right; x++) {
-            if (pixels[(y * image.width + x) * 4 + 3] > 200) { headX += x + .5; headPixels++; }
+          const hipTop=top+Math.round((bottom-top+1)*.57),hipBottom=top+Math.round((bottom-top+1)*.68);
+          for (let y = hipTop; y < hipBottom; y++) for (let x = left; x <= right; x++) {
+            if (pixels[(y * image.width + x) * 4 + 3] > 200) hipColumns.push(x+.5);
           }
         }
-        frames[row][col] = right >= left ? { x: left, y: top, w: right - left + 1, h: bottom - top + 1, anchorX: headPixels ? headX / headPixels - left : (right - left + 1) / 2 } : { x: x0, y: y0, w: x1-x0, h: y1-y0, anchorX: (x1-x0)/2 };
+        hipColumns.sort((a,b)=>a-b);
+        const f=right>=left?{x:left,y:top,w:right-left+1,h:bottom-top+1}:{x:x0,y:y0,w:x1-x0,h:y1-y0};
+        f.anchorX=hipColumns.length?hipColumns[Math.floor(hipColumns.length/2)]-f.x:f.w/2;
+        Object.assign(f,footContacts(pixels,image.width,f));
+        frames[row][col]=f;
       }
     }
-    sheets[name] = { image: off, frames };
+    const standardFrames=rows===2?frames.flat():frames[0];
+    const standardHeight=standardFrames.reduce((sum,f)=>sum+f.h,0)/standardFrames.length;
+    const sideSpans=(rows===2?[0,1]:[1,2]).map(row=>{
+      const offsets=frames[row].flatMap(f=>f.feet.map(p=>p.x-f.anchorX));
+      return offsets.length?Math.max(...offsets)-Math.min(...offsets):standardHeight*.4;
+    });
+    const actorHeight=name.startsWith('student')?116:111;
+    const strideLength=clamp((sideSpans[0]+sideSpans[1])*actorHeight/standardHeight,72,130);
+    sheets[name] = { image: off, frames, standardHeight, strideLength, columns };
   }
 
   function prepareIntro() {
@@ -184,8 +219,8 @@
     if (!ready) return;
     mode = 'game'; gameSeconds = 0; gameFade = 1; paused = false; bagOpen = false;
     sound.stopSpeech(); sound.stopRail(); keys.clear(); layers(['hud']);
-    player = { x: 660, y: 674, face: 0, hp: 100, moving: false, running: false, anim: 0, attack: 0, attackId: 0, hurt: 0, cooldown: 0 };
-    zombie = { x: 2450, y: 674, face: 1, hp: 100, moving: false, anim: 0, attack: 0, cooldown: 0, hurt: 0, hitId: -1, attackHit: false };
+    player = { x: 660, y: 674, face: 0, hp: 100, moving: false, running: false, distance: 0, idleTime: 0, stepBeat: 0, attack: 0, attackId: 0, hurt: 0, cooldown: 0 };
+    zombie = { x: 2450, y: 674, face: 1, hp: 100, moving: false, rushing: false, distance: 0, idleTime: 0, attack: 0, cooldown: 0, hurt: 0, hitId: -1, attackHit: false };
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     $('health').style.width = '100%'; $('health-value').textContent = '100';
     $('objective').textContent = '열차 안을 확인하세요.';
@@ -311,20 +346,32 @@
     let dy=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);
     if(bagOpen||player.attack>0){dx=0;dy=0;}
     player.moving=!!(dx||dy);player.running=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    if(player.moving){const n=Math.hypot(dx,dy);dx/=n;dy/=n;player.face=faceFrom(dx,dy,player.face);const oldX=player.x,oldY=player.y;moveActor(player,dx*(player.running?315:180)*dt,dy*(player.running?315:180)*dt);const traveled=Math.hypot(player.x-oldX,player.y-oldY);player.moving=traveled>.01;player.anim+=traveled/(player.running?134:94)*4;}
-    else player.anim=0;
+    if(player.moving){
+      const n=Math.hypot(dx,dy);dx/=n;dy/=n;player.face=faceFrom(dx,dy,player.face);
+      const oldX=player.x,oldY=player.y;
+      moveActor(player,dx*(player.running?270:135)*dt,dy*(player.running?270:135)*dt);
+      const traveled=Math.hypot(player.x-oldX,player.y-oldY);player.moving=traveled>.01;player.distance+=traveled;
+      if(player.moving){
+        player.idleTime=0;
+        const stride=player.running?134:([1,2].includes(player.face)?sheets.studentSideWalk.strideLength:94);
+        const beat=Math.floor(player.distance/(stride/2)+(!player.running&&[1,2].includes(player.face)?.5:0));
+        if(beat!==player.stepBeat){sound.noise(.055,player.running?.055:.03,620);player.stepBeat=beat;}
+      }
+    }
+    if(!player.moving){player.idleTime+=dt;player.distance=0;player.stepBeat=0;}
     if(zombie.hp>0){
       zombie.hurt=Math.max(0,zombie.hurt-dt);zombie.cooldown=Math.max(0,zombie.cooldown-dt);
       const zx=player.x-zombie.x,zy=player.y-zombie.y,d=Math.hypot(zx,zy);
-      zombie.face=faceFrom(zx,zy,zombie.face);zombie.moving=false;
+      zombie.face=faceFrom(zx,zy,zombie.face);zombie.moving=false;zombie.rushing=d<220;
       if(zombie.attack>0){
         zombie.attack-=dt;
         if(zombie.attack<.34&&!zombie.attackHit){zombie.attackHit=true;if(d<100&&player.hurt<=0){player.hp=Math.max(0,player.hp-18);player.hurt=1;impact=.4;moveActor(player,zx/Math.max(d,1)*27,zy/Math.max(d,1)*27);sound.noise(.25,.17,400);$('health').style.width=player.hp+'%';$('health-value').textContent=player.hp;toast('물렸다! 거리를 벌려야 한다.');}}
       }else if(d<760&&zombie.hurt<=0){
-        if(d>77){const oldX=zombie.x,oldY=zombie.y;moveActor(zombie,zx/d*(d<220?139:86)*dt,zy/d*(d<220?139:86)*dt);const traveled=Math.hypot(zombie.x-oldX,zombie.y-oldY);zombie.moving=traveled>.01;zombie.anim+=traveled/(d<220?112:96)*4;}
+        if(d>77){const oldX=zombie.x,oldY=zombie.y;moveActor(zombie,zx/d*(d<220?139:86)*dt,zy/d*(d<220?139:86)*dt);const traveled=Math.hypot(zombie.x-oldX,zombie.y-oldY);zombie.moving=traveled>.01;zombie.distance+=traveled;}
         else if(zombie.cooldown<=0){zombie.attack=.85;zombie.attackHit=false;zombie.cooldown=1.8;sound.tone(85,.3,.05,'sawtooth',48);}
         $('objective').textContent='감염자를 피하거나 주먹으로 밀쳐내세요.';
       }
+      if(zombie.moving)zombie.idleTime=0;else{zombie.idleTime+=dt;zombie.distance=0;}
       if(player.attack>0&&player.attack<.30&&zombie.hitId!==player.attackId){
         const [fx,fy]=direction(player.face),alignment=(zx*fx+zy*fy)/Math.max(d,1);
         if(d<145&&alignment<-.4){zombie.hitId=player.attackId;zombie.hp-=25;zombie.hurt=.55;zombie.attack=0;zombie.cooldown=.9;punchHits++;moveActor(zombie,-zx/Math.max(d,1)*55,-zy/Math.max(d,1)*55);sound.noise(.2,.25,430);impact=.16;toast(zombie.hp>0?'주먹이 닿았다. 잠깐의 틈이 생겼다.':'감염자가 쓰러졌다. 객실은 잠시 조용해졌다.');}
@@ -337,29 +384,47 @@
     $('toast').style.opacity=gameSeconds<toastUntil?1:0;
   }
 
-  function sprite(name,row,col,x,y,height,alpha=1) {
-    const s=sheets[name],f=s.frames[row][col];
-    const standard=s.frames[0][0].h,scale=height/standard;
-    ctx.save();ctx.globalAlpha=alpha;
-    ctx.drawImage(s.image,f.x,f.y,f.w,f.h,Math.round(x-f.anchorX*scale),Math.round(y-f.h*scale),Math.round(f.w*scale),Math.round(f.h*scale));ctx.restore();
+  function actorPose(a,isStudent){
+    const prefix=isStudent?'student':'zombie';
+    if(isStudent&&bagOpen)return{name:'studentAction',row:a.face,col:4+Math.min(3,Math.floor(bagTime*5))};
+    if(isStudent&&a.attack>0)return{name:'studentAction',row:a.face,col:Math.min(3,Math.floor((.48-a.attack)/.12))};
+    if(!isStudent&&a.hurt>0)return{name:'zombieAction',row:a.face,col:4+Math.min(3,Math.floor((.55-a.hurt)*7))};
+    if(!isStudent&&a.attack>0)return{name:'zombieAction',row:a.face,col:Math.min(3,Math.floor((.85-a.attack)*4/.85))};
+    if(!a.moving)return{name:prefix+'Idle',row:a.face,col:Math.floor(a.idleTime/(isStudent?.9:1.15))%4,idle:true};
+    if((isStudent&&a.running)||(!isStudent&&a.rushing))return{name:prefix+'Move',row:a.face,col:4+Math.floor(a.distance/(isStudent?134:112)*4)%4};
+    if(a.face===1||a.face===2){
+      const name=prefix+'SideWalk',phase=(Math.floor(a.distance/sheets[name].strideLength*8)+2)%8;
+      return{name,row:Math.floor(phase/4),col:phase%4,mirror:a.face===2,phase};
+    }
+    return{name:prefix+'Move',row:a.face,col:Math.floor(a.distance/(isStudent?94:96)*4)%4};
+  }
+  function sprite(pose,x,y,height,alpha=1) {
+    const s=sheets[pose.name],f=s.frames[pose.row][pose.col],base=s.frames[pose.row][0],scale=height/s.standardHeight;
+    ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);
+    if(pose.mirror)ctx.scale(-1,1);
+    const draw=frame=>ctx.drawImage(s.image,frame.x,frame.y,frame.w,frame.h,Math.round(-frame.anchorX*scale),Math.round(-frame.groundY*scale),Math.round(frame.w*scale),Math.round(frame.h*scale));
+    if(pose.idle&&pose.col!==0){
+      // A breathing upper body over an invariant lower-body layer. Generated
+      // sole differences can never lift, slide, or squash the planted feet.
+      const waist=-height*.41;
+      ctx.save();ctx.beginPath();ctx.rect(-height,waist,height*2,height);ctx.clip();draw(base);ctx.restore();
+      ctx.save();ctx.beginPath();ctx.rect(-height,-height*1.4,height*2,height*1.4+waist);ctx.clip();draw(f);ctx.restore();
+    }else draw(f);
+    ctx.restore();
+  }
+  function contactPositions(pose,x,y,height){
+    const s=sheets[pose.name],f=s.frames[pose.row][pose.idle?0:pose.col],scale=height/s.standardHeight,sign=pose.mirror?-1:1;
+    return f.feet.map(p=>({x:x+sign*(p.x-f.anchorX)*scale,y:y+(p.y-f.groundY)*scale,width:clamp(p.width*scale*.44,4,10)}));
   }
   function drawActor(a,isStudent){
     if(!isStudent&&a.hp<=0){ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#392b2b';ctx.beginPath();ctx.ellipse(a.x,a.y,38,12,0,0,Math.PI*2);ctx.fill();ctx.restore();return;}
-    ctx.fillStyle='#02080b66';ctx.beginPath();ctx.ellipse(a.x,a.y-3,26,9,0,0,Math.PI*2);ctx.fill();
-    let name,col=0;
-    if(isStudent){
-      name='studentMove';
-      if(bagOpen){name='studentAction';col=4+Math.min(3,Math.floor(bagTime*5));}
-      else if(a.attack>0){name='studentAction';col=Math.min(3,Math.floor((.48-a.attack)/.12));}
-      else if(a.moving)col=Math.floor(a.anim)%4+(a.running?4:0);
-    }else{
-      name='zombieMove';
-      if(a.hurt>0){name='zombieAction';col=4+Math.min(3,Math.floor((.55-a.hurt)*7));}
-      else if(a.attack>0){name='zombieAction';col=Math.min(3,Math.floor((.85-a.attack)*4/.85));}
-      else if(a.moving)col=Math.floor(a.anim)%4+(Math.hypot(a.x-player.x,a.y-player.y)<220?4:0);
-    }
+    const pose=actorPose(a,isStudent),height=isStudent?116:111,contacts=contactPositions(pose,a.x,a.y,height);
+    ctx.fillStyle='#00000038';ctx.beginPath();ctx.ellipse(a.x,a.y-2,16,3,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#010405a8';
+    for(const p of contacts){ctx.beginPath();ctx.ellipse(p.x,p.y-.8,p.width,1.8,0,0,Math.PI*2);ctx.fill();}
     const alpha=isStudent&&a.hurt>0?.65+.35*Math.sin(gameSeconds*27):1;
-    sprite(name,a.face,col,a.x,a.y,isStudent?116:111,alpha);
+    sprite(pose,a.x,a.y,height,alpha);
+    a.renderPose={sheet:pose.name,row:pose.row,frame:pose.phase??pose.col,idle:!!pose.idle,mirrored:!!pose.mirror,contacts:contacts.map(p=>({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}))};
     if(!isStudent&&a.hp<100){ctx.fillStyle='#101719';ctx.fillRect(a.x-24,a.y-123,48,3);ctx.fillStyle='#a75046';ctx.fillRect(a.x-24,a.y-123,48*a.hp/100,3);}
   }
   function renderGame() {
@@ -413,13 +478,17 @@
     else{last=performance.now();if(mode==='intro'&&!muted&&'speechSynthesis' in window)speechSynthesis.resume();}
   });
   // Read-only state makes visual QA reproducible without exposing game mutation.
-  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,frame:Math.floor(player.anim)%4},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp},punchHits,assets:Object.keys(images)})};
+  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,pose:player.renderPose},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp,pose:zombie.renderPose},punchHits,assets:Object.keys(images)})};
   Promise.all([
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentMove','assets/student-move.png'),loadImage('studentAction','assets/student-action.png'),
-    loadImage('zombieMove','assets/zombie-move.png'),loadImage('zombieAction','assets/zombie-action.png')
+    loadImage('zombieMove','assets/zombie-move.png'),loadImage('zombieAction','assets/zombie-action.png'),
+    loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
+    loadImage('studentSideWalk','assets/student-side-walk-8.png'),loadImage('zombieSideWalk','assets/zombie-side-walk-8.png')
   ]).then(()=>{
     for(const name of ['studentMove','studentAction','zombieMove','zombieAction'])prepareSheet(name);
+    for(const name of ['studentIdle','zombieIdle'])prepareSheet(name,4);
+    for(const name of ['studentSideWalk','zombieSideWalk'])prepareSheet(name,4,2);
     prepareIntro();ready=true;$('start').disabled=false;show('loading',false);
   }).catch(error=>{show('loading',false);$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);

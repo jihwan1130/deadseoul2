@@ -48,9 +48,9 @@ function key(code,type='keydown',repeat=false){handlers.get(type)({code,repeat,t
 function click(id){nodes.get(id).listeners.click();}
 (async()=>{
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(state().ready,true);assert.equal(imageRequests.length,6);
+  assert.equal(state().ready,true);assert.equal(imageRequests.length,10);
   assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
-  for(let sheet=0;sheet<4;sheet++){
+  for(let sheet=0;sheet<8;sheet++){
     const original=readPNG(path.join(root,imageRequests[sheet+2])).data;
     const shaded=preparedTextures[sheet];
     let sourceLight=0,shadedLight=0,opaque=0;
@@ -67,10 +67,28 @@ function click(id){nodes.get(id).listeners.click();}
   const spawn=state().player.x;
   assert.equal(state().camera.x,state().player.x,'centered from spawn without map clamp');
   assert.equal(state().camera.y,state().player.y-54,'body is vertically centered');
-  key('KeyD');step(1);key('KeyD','keyup');assert.ok(state().player.x>spawn+150,'walking moves');
+  const zombieIdleFrames=new Set();
+  for(const [direction,code] of [[0,'KeyS'],[1,'KeyA'],[2,'KeyD'],[3,'KeyW']]){
+    key(code);step(.05);key(code,'keyup');step(.1);
+    assert.equal(state().player.pose.sheet,'studentIdle','standing uses dedicated idle, not a walking stride');
+    assert.equal(state().player.pose.row,direction);
+    const feet=JSON.stringify(state().player.pose.contacts),breathingFrames=new Set();
+    assert.ok(state().player.pose.contacts.length>0,'standing has sole contact');
+    for(let i=0;i<10;i++){
+      step(.45);breathingFrames.add(state().player.pose.frame);zombieIdleFrames.add(state().zombie.pose.frame);
+      assert.equal(JSON.stringify(state().player.pose.contacts),feet,'breathing must not move planted feet');
+    }
+    assert.equal(breathingFrames.size,4,'four breathing poses play in every direction');
+  }
+  assert.equal(zombieIdleFrames.size,4,'zombie also breathes at rest');
+  const beforeWalk=state().player.x;
+  key('KeyD');step(1);key('KeyD','keyup');assert.ok(state().player.x>beforeWalk+120,'walking moves');
+  assert.equal(state().player.pose.sheet,'studentSideWalk','side movement uses eight-frame walk');
+  assert.equal(state().player.pose.mirrored,true,'right walk mirrors left with matching foot mechanics');
+  step(.1);assert.equal(state().player.pose.sheet,'studentIdle','releasing movement returns to planted stance');
   assert.equal(state().camera.x,state().player.x,'camera follows horizontal movement');
   const walkEnd=state().player.x;
-  key('KeyD');key('ShiftLeft');step(1);key('KeyD','keyup');key('ShiftLeft','keyup');assert.ok(state().player.x>walkEnd+280,'running is faster');
+  key('KeyD');key('ShiftLeft');step(1);key('KeyD','keyup');key('ShiftLeft','keyup');assert.ok(state().player.x>walkEnd+250,'running is faster');
   key('Tab');assert.equal(state().bagOpen,true);const bagX=state().player.x;
   key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,bagX,'bag prevents movement');
   key('Tab');assert.equal(state().bagOpen,false);
@@ -89,6 +107,6 @@ function click(id){nodes.get(id).listeners.click();}
   assert.ok(state().zombie.hp<100,'zombie loses health');
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);click('skip');assert.equal(state().mode,'game','skip transitions cleanly');assert.equal(state().player.hp,100,'restarting resets health');
   click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
-  console.log('PASS: real PNG loading, alpha-preserving darker ambient lighting on all 4 sheets, centered two-axis camera, blocked gait, 36-second cinematic, walk/run, gangway, inventory, pause, tracking, combat, reset and skip.');
+  console.log('PASS: 10 real PNGs, ambient lighting on all 8 atlases, dedicated 4-direction breathing, planted feet unchanged across breathing frames, eight-frame side walk, release-to-idle, centered camera, cinematic, collision, inventory, tracking, combat, reset and skip.');
   console.log('Visual/audio playback not validated: no connected browser in this session.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

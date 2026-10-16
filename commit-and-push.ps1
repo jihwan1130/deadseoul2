@@ -1,4 +1,5 @@
 # Run in your own PowerShell session if the agent's Git/network sandbox blocks publishing.
+param([string]$CommitMessage = 'Add planted idle breathing and grounded side-walk animation')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
@@ -32,11 +33,12 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 $projectFiles = @('.gitignore', '.gitattributes', 'index.html', 'style.css', 'game.js', 'package.json', 'README.md', 'ART_DIRECTION.md', 'start-game.cmd', 'commit-and-push.ps1', 'assets', 'tools', 'output/art-drafts')
+$projectFiles = @($projectFiles | Where-Object { Test-Path -LiteralPath $_ })
 Invoke-ProjectGit add -- @projectFiles
 & git diff --cached --quiet
 $stagedStatus = $LASTEXITCODE
 if ($stagedStatus -eq 1) {
-    Invoke-ProjectGit commit -m 'Build DEAD:SEOUL prototype with corrected gait, tunnel lighting and centered camera'
+    Invoke-ProjectGit commit -m $CommitMessage
 } elseif ($stagedStatus -ne 0) {
     throw 'Could not inspect staged changes.'
 }
