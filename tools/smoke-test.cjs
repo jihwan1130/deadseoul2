@@ -43,20 +43,44 @@ sandbox.window=sandbox;
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(root,'game.js'),'utf8'),sandbox,{filename:'game.js'});
 const state=()=>sandbox.DEAD_SEOUL.snapshot();
-function step(seconds){for(let t=0;t<seconds-.00001;t+=.05){now+=50;raf(now);}}
+let peakLight=0;const litDirections=[];
+function step(seconds){
+  for(let t=0;t<seconds-.00001;t+=.05){
+    now+=50;raf(now);
+    const lit=sandbox.DEAD_SEOUL.snapshot().player?.lightDir;
+    if(!lit)continue;
+    peakLight=Math.max(peakLight,lit.intensity);
+    if(lit.intensity>.03)litDirections.push(lit);
+  }
+}
 function key(code,type='keydown',repeat=false){handlers.get(type)({code,repeat,target:node('screen'),preventDefault(){}});}
 function click(id){nodes.get(id).listeners.click();}
 (async()=>{
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(state().ready,true);assert.equal(imageRequests.length,10);
   assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
+  // The load-time bake only removes warm daylight saturation. Darkening and
+  // tinting moved to the runtime grade, where lamps can modulate them.
+  const chroma=(d,i)=>Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]);
   for(let sheet=0;sheet<8;sheet++){
     const original=readPNG(path.join(root,imageRequests[sheet+2])).data;
     const shaded=preparedTextures[sheet];
-    let sourceLight=0,shadedLight=0,opaque=0;
-    for(let i=0;i<original.length;i+=4){assert.equal(shaded[i+3],original[i+3],'ambient lighting preserves alpha');if(original[i+3]>200){sourceLight+=original[i]+original[i+1]+original[i+2];shadedLight+=shaded[i]+shaded[i+1]+shaded[i+2];opaque++;}}
-    assert.ok(opaque>1000);assert.ok(shadedLight/sourceLight<.75,'all character actions receive darker ambient light');
+    let sourceChroma=0,shadedChroma=0,sourceLight=0,shadedLight=0,opaque=0;
+    for(let i=0;i<original.length;i+=4){
+      assert.equal(shaded[i+3],original[i+3],'desaturation preserves alpha');
+      if(original[i+3]>200){
+        sourceChroma+=chroma(original,i);shadedChroma+=chroma(shaded,i);
+        sourceLight+=original[i]+original[i+1]+original[i+2];shadedLight+=shaded[i]+shaded[i+1]+shaded[i+2];opaque++;
+      }
+    }
+    assert.ok(opaque>1000);
+    assert.ok(shadedChroma/sourceChroma<.7,'all character atlases lose their warm daylight saturation');
+    const retained=shadedLight/sourceLight;
+    assert.ok(retained>.88&&retained<1.12,`the bake leaves value to the runtime grade (kept ${retained.toFixed(3)})`);
   }
+  const rig=state().lights;
+  assert.ok(rig.count>=8,`the map's own warm practicals become light sources (found ${rig.count})`);
+  assert.ok(rig.reachingFloor>=4,`several practicals reach the walkable platforms (${rig.reachingFloor})`);
   click('start');assert.equal(state().mode,'intro');
   step(3);assert.equal(node('speaker').textContent,'도윤 · 혼잣말');assert.match(node('line').textContent,/오늘도/);
   step(9.3);assert.ok(parseFloat(node('eyelid-top').style.height)>20,'drowsy eyelid closes');
@@ -107,6 +131,10 @@ function click(id){nodes.get(id).listeners.click();}
   assert.ok(state().zombie.hp<100,'zombie loses health');
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);click('skip');assert.equal(state().mode,'game','skip transitions cleanly');assert.equal(state().player.hp,100,'restarting resets health');
   click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
-  console.log('PASS: 10 real PNGs, ambient lighting on all 8 atlases, dedicated 4-direction breathing, planted feet unchanged across breathing frames, eight-frame side walk, release-to-idle, centered camera, cinematic, collision, inventory, tracking, combat, reset and skip.');
+  assert.ok(peakLight>.05,`walking past the platform practicals lights the character (peak ${peakLight})`);
+  assert.ok(peakLight<=1,'character light stays normalised');
+  for(const d of litDirections)assert.ok(Math.abs(Math.hypot(d.dirX,d.dirY)-1)<.001,'the rim light aim is a unit vector');
+  assert.ok(litDirections.some(d=>d.dirX>.2)&&litDirections.some(d=>d.dirX<-.2),'the rim turns to follow a lamp as the character walks past it');
+  console.log(`PASS: 10 real PNGs, desaturation bake on all 8 atlases, ${rig.count} map practicals as light sources (${rig.reachingFloor} reaching the floor, peak character light ${peakLight}), dedicated 4-direction breathing, planted feet unchanged across breathing frames, eight-frame side walk, release-to-idle, centered camera, cinematic, collision, inventory, tracking, combat, reset and skip.`);
   console.log('Visual/audio playback not validated: no connected browser in this session.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

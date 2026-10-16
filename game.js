@@ -11,6 +11,11 @@
   const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const keys = new Set();
   const images = {}, sheets = {};
+  // Offscreen surfaces for the per-sprite colour grade: the pose is painted
+  // into the silhouette, graded on the stage, then masked back by it.
+  const stage = document.createElement('canvas'), sctx = stage.getContext('2d');
+  const silhouette = document.createElement('canvas'), qctx = silhouette.getContext('2d');
+  let lights = [];
   let ready = false, mode = 'title', elapsed = 0, last = performance.now();
   let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0;
   let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
@@ -131,14 +136,13 @@
     off.width = image.width; off.height = image.height;
     const c = off.getContext('2d', { willReadFrequently: true }); c.drawImage(image, 0, 0);
     const texture = c.getImageData(0, 0, off.width, off.height), pixels = texture.data, frames = [];
-    // Runtime scene lighting: desaturate warm daylight sprites and attenuate
-    // their RGB in cool tunnel ambient light. Alpha stays intact; no PNG edits.
+    // Strip the warm daylight saturation the sprites were generated with, but
+    // keep their value: tinting and darkening belong to the runtime grade in
+    // sprite(), where nearby lamps can modulate them. Alpha stays intact.
     for (let i = 0; i < pixels.length; i += 4) {
       if (!pixels[i + 3]) continue;
       const luminance = pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722;
-      pixels[i] = Math.round((luminance + (pixels[i] - luminance) * .78) * .61);
-      pixels[i + 1] = Math.round((luminance + (pixels[i + 1] - luminance) * .78) * .69);
-      pixels[i + 2] = Math.round((luminance + (pixels[i + 2] - luminance) * .78) * .76);
+      for (let k = 0; k < 3; k++) pixels[i + k] = Math.round(luminance + (pixels[i + k] - luminance) * .62);
     }
     c.putImageData(texture, 0, 0);
     for (let row = 0; row < rows; row++) {
@@ -384,6 +388,72 @@
     $('toast').style.opacity=gameSeconds<toastUntil?1:0;
   }
 
+  // The map art already paints its own emergency practicals. Find those warm
+  // emissive blobs once at load time and reuse them as the scene's light rig,
+  // so character lighting can never drift away from the painted fixtures.
+  function prepareLights(){
+    const image=images.map,off=document.createElement('canvas');
+    off.width=image.width;off.height=image.height;
+    const c=off.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
+    const p=c.getImageData(0,0,off.width,off.height).data;
+    const scaleX=world.w/off.width,scaleY=world.h/off.height;
+    const seen=new Uint8Array(off.width*off.height),found=[];
+    const warm=(x,y)=>{
+      if(x<0||y<0||x>=off.width||y>=off.height)return false;
+      const i=(y*off.width+x)*4;return p[i]>95&&p[i]-p[i+2]>45&&p[i]-p[i+1]>40;
+    };
+    for(let y=0;y<off.height;y++)for(let x=0;x<off.width;x++){
+      const key=y*off.width+x;
+      if(seen[key]||!warm(x,y))continue;
+      const pending=[[x,y]];seen[key]=1;
+      let sumX=0,sumY=0,weight=0;
+      for(let i=0;i<pending.length;i++){
+        const [px,py]=pending[i],red=p[(py*off.width+px)*4];
+        sumX+=px*red;sumY+=py*red;weight+=red;
+        for(const [nx,ny] of [[px-1,py],[px+1,py],[px,py-1],[px,py+1]]){
+          const nk=ny*off.width+nx;
+          if(!seen[nk]&&warm(nx,ny)){seen[nk]=1;pending.push([nx,ny]);}
+        }
+      }
+      if(pending.length<60)continue;
+      // A bigger fixture throws further, but every lamp here is a small
+      // battery practical — never a floodlight. Radii are deliberately tight:
+      // most of the platform must stay in tunnel ambient so the lit pockets
+      // read as pockets.
+      found.push({x:sumX/weight*scaleX,y:sumY/weight*scaleY,radius:clamp(Math.sqrt(pending.length)*11,150,300),pixels:pending.length});
+    }
+    found.sort((a,b)=>b.pixels-a.pixels);
+    lights=found.slice(0,24);
+  }
+  // Summed inverse-square-ish falloff plus a direction vector, so the rim
+  // light lands on the side of the body that actually faces the lamps.
+  function lightAt(x,y){
+    let intensity=0,dirX=0,dirY=0;
+    for(const l of lights){
+      const dx=l.x-x,dy=l.y-y,d=Math.hypot(dx,dy);
+      if(d>l.radius)continue;
+      // .5 keeps overlapping lamps from ever summing to a clipped white body;
+      // measured peak across the whole walkable area is ~0.86.
+      const falloff=(1-d/l.radius)**2;
+      intensity+=falloff*.5;
+      if(d>1){dirX+=dx/d*falloff;dirY+=dy/d*falloff;}
+    }
+    const length=Math.hypot(dirX,dirY);
+    return{intensity:clamp(intensity,0,1),dirX:length?dirX/length:0,dirY:length?dirY/length:-1};
+  }
+  // A soft contact shadow. Radial gradients are circular, so squash the
+  // transform rather than feathering an ellipse by hand.
+  function groundShadow(x,y,radiusX,radiusY,alpha){
+    ctx.save();ctx.translate(x,y);ctx.scale(1,radiusY/radiusX);
+    const g=ctx.createRadialGradient(0,0,0,0,0,radiusX);
+    // Hold the core nearly solid so the contact reads, then feather hard. A
+    // plain linear falloff disappears against this already-dark floor.
+    g.addColorStop(0,`rgba(1,6,9,${alpha})`);
+    g.addColorStop(.45,`rgba(1,6,9,${alpha*.84})`);
+    g.addColorStop(.78,`rgba(1,6,9,${alpha*.34})`);
+    g.addColorStop(1,'rgba(1,6,9,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,radiusX,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
   function actorPose(a,isStudent){
     const prefix=isStudent?'student':'zombie';
     if(isStudent&&bagOpen)return{name:'studentAction',row:a.face,col:4+Math.min(3,Math.floor(bagTime*5))};
@@ -398,18 +468,52 @@
     }
     return{name:prefix+'Move',row:a.face,col:Math.floor(a.distance/(isStudent?94:96)*4)%4};
   }
-  function sprite(pose,x,y,height,alpha=1) {
+  function sprite(pose,x,y,height,alpha=1,light={intensity:0,dirX:0,dirY:-1}) {
     const s=sheets[pose.name],f=s.frames[pose.row][pose.col],base=s.frames[pose.row][0],scale=height/s.standardHeight;
-    ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);
-    if(pose.mirror)ctx.scale(-1,1);
-    const draw=frame=>ctx.drawImage(s.image,frame.x,frame.y,frame.w,frame.h,Math.round(-frame.anchorX*scale),Math.round(-frame.groundY*scale),Math.round(frame.w*scale),Math.round(frame.h*scale));
+    // Stage the pose offscreen so the grade can be masked back to its own
+    // silhouette. The clip rects below reach height*1.4 up and height*2 wide.
+    const w=Math.ceil(height*2.1),h=Math.ceil(height*2.6),ox=Math.round(w/2),oy=Math.round(height*1.8);
+    if(stage.width!==w||stage.height!==h){stage.width=silhouette.width=w;stage.height=silhouette.height=h;}
+    qctx.setTransform(1,0,0,1,0,0);qctx.globalCompositeOperation='source-over';
+    qctx.clearRect(0,0,w,h);qctx.imageSmoothingEnabled=false;
+    qctx.save();qctx.translate(ox,oy);
+    if(pose.mirror)qctx.scale(-1,1);
+    const draw=frame=>qctx.drawImage(s.image,frame.x,frame.y,frame.w,frame.h,Math.round(-frame.anchorX*scale),Math.round(-frame.groundY*scale),Math.round(frame.w*scale),Math.round(frame.h*scale));
     if(pose.idle&&pose.col!==0){
       // A breathing upper body over an invariant lower-body layer. Generated
       // sole differences can never lift, slide, or squash the planted feet.
       const waist=-height*.41;
-      ctx.save();ctx.beginPath();ctx.rect(-height,waist,height*2,height);ctx.clip();draw(base);ctx.restore();
-      ctx.save();ctx.beginPath();ctx.rect(-height,-height*1.4,height*2,height*1.4+waist);ctx.clip();draw(f);ctx.restore();
+      qctx.save();qctx.beginPath();qctx.rect(-height,waist,height*2,height);qctx.clip();draw(base);qctx.restore();
+      qctx.save();qctx.beginPath();qctx.rect(-height,-height*1.4,height*2,height*1.4+waist);qctx.clip();draw(f);qctx.restore();
     }else draw(f);
+    qctx.restore();
+    // Copy the finished pose onto the stage as one unclipped image. Masking
+    // later with 'destination-in' only clears what the last draw covers, so
+    // the mask has to be this full-surface copy, never a clipped repaint.
+    sctx.setTransform(1,0,0,1,0,0);sctx.globalCompositeOperation='source-over';
+    sctx.clearRect(0,0,w,h);sctx.imageSmoothingEnabled=false;
+    sctx.drawImage(silhouette,0,0);
+    // Ambient: a dark teal multiply matched to the platform's own rgb(64,81,85).
+    // Under a lamp the body keeps more of its value, so the tint eases off.
+    const lit=light.intensity,mix=(cool,warm)=>Math.round(cool+(warm-cool)*lit);
+    sctx.globalCompositeOperation='multiply';
+    sctx.fillStyle=`rgb(${mix(136,196)},${mix(174,168)},${mix(187,164)})`;
+    sctx.fillRect(0,0,w,h);
+    if(lit>.01){
+      // Rim light: additive red, aimed down the lamp direction so the far side
+      // stays in tunnel ambient and only the lit edge picks up the practical.
+      const reach=height*.62,cx=ox,cy=oy-height*.5;
+      const rim=sctx.createLinearGradient(cx-light.dirX*reach,cy-light.dirY*reach,cx+light.dirX*reach,cy+light.dirY*reach);
+      rim.addColorStop(0,'rgba(0,0,0,0)');
+      rim.addColorStop(.5,`rgb(${Math.round(42*lit)},${Math.round(10*lit)},${Math.round(8*lit)})`);
+      rim.addColorStop(1,`rgb(${Math.round(174*lit)},${Math.round(52*lit)},${Math.round(36*lit)})`);
+      sctx.globalCompositeOperation='lighter';
+      sctx.fillStyle=rim;sctx.fillRect(0,0,w,h);
+    }
+    sctx.globalCompositeOperation='destination-in';sctx.drawImage(silhouette,0,0);
+    sctx.globalCompositeOperation='source-over';
+    ctx.save();ctx.globalAlpha=alpha;
+    ctx.drawImage(stage,Math.round(x)-ox,Math.round(y)-oy);
     ctx.restore();
   }
   function contactPositions(pose,x,y,height){
@@ -417,13 +521,20 @@
     return f.feet.map(p=>({x:x+sign*(p.x-f.anchorX)*scale,y:y+(p.y-f.groundY)*scale,width:clamp(p.width*scale*.44,4,10)}));
   }
   function drawActor(a,isStudent){
-    if(!isStudent&&a.hp<=0){ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#392b2b';ctx.beginPath();ctx.ellipse(a.x,a.y,38,12,0,0,Math.PI*2);ctx.fill();ctx.restore();return;}
-    const pose=actorPose(a,isStudent),height=isStudent?116:111,contacts=contactPositions(pose,a.x,a.y,height);
-    ctx.fillStyle='#00000038';ctx.beginPath();ctx.ellipse(a.x,a.y-2,16,3,0,0,Math.PI*2);ctx.fill();
+    const height=isStudent?116:111;
+    const light=lightAt(a.x,a.y-height*.45);
+    const round=n=>Math.round(n*1000)/1000;
+    a.renderLight={intensity:round(light.intensity),dirX:round(light.dirX),dirY:round(light.dirY)};
+    if(!isStudent&&a.hp<=0){groundShadow(a.x,a.y,44,13,.5);ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#392b2b';ctx.beginPath();ctx.ellipse(a.x,a.y,38,12,0,0,Math.PI*2);ctx.fill();ctx.restore();return;}
+    const pose=actorPose(a,isStudent),contacts=contactPositions(pose,a.x,a.y,height);
+    // One soft ellipse seats the body on the floor and the nearest lamp pushes
+    // it away; the crisp sole marks stay on top so the feet still read planted.
+    const push=light.intensity*10;
+    groundShadow(a.x-light.dirX*push,a.y-1-light.dirY*push*.4,height*.25,height*.078,.66-light.intensity*.14);
     ctx.fillStyle='#010405a8';
     for(const p of contacts){ctx.beginPath();ctx.ellipse(p.x,p.y-.8,p.width,1.8,0,0,Math.PI*2);ctx.fill();}
     const alpha=isStudent&&a.hurt>0?.65+.35*Math.sin(gameSeconds*27):1;
-    sprite(pose,a.x,a.y,height,alpha);
+    sprite(pose,a.x,a.y,height,alpha,light);
     a.renderPose={sheet:pose.name,row:pose.row,frame:pose.phase??pose.col,idle:!!pose.idle,mirrored:!!pose.mirror,contacts:contacts.map(p=>({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}))};
     if(!isStudent&&a.hp<100){ctx.fillStyle='#101719';ctx.fillRect(a.x-24,a.y-123,48,3);ctx.fillStyle='#a75046';ctx.fillRect(a.x-24,a.y-123,48*a.hp/100,3);}
   }
@@ -478,7 +589,7 @@
     else{last=performance.now();if(mode==='intro'&&!muted&&'speechSynthesis' in window)speechSynthesis.resume();}
   });
   // Read-only state makes visual QA reproducible without exposing game mutation.
-  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,pose:player.renderPose},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp,pose:zombie.renderPose},punchHits,assets:Object.keys(images)})};
+  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,pose:player.renderPose,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),lights:{count:lights.length,reachingFloor:lights.filter(l=>zones.some(r=>Math.hypot(clamp(l.x,r.x,r.x+r.w)-l.x,clamp(l.y,r.y,r.y+r.h)-l.y)<l.radius)).length}})};
   Promise.all([
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentMove','assets/student-move.png'),loadImage('studentAction','assets/student-action.png'),
@@ -489,7 +600,7 @@
     for(const name of ['studentMove','studentAction','zombieMove','zombieAction'])prepareSheet(name);
     for(const name of ['studentIdle','zombieIdle'])prepareSheet(name,4);
     for(const name of ['studentSideWalk','zombieSideWalk'])prepareSheet(name,4,2);
-    prepareIntro();ready=true;$('start').disabled=false;show('loading',false);
+    prepareIntro();prepareLights();ready=true;$('start').disabled=false;show('loading',false);
   }).catch(error=>{show('loading',false);$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);
 })();
