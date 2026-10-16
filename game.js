@@ -4,8 +4,25 @@
   const $ = id => document.getElementById(id);
   const canvas = $('screen'), ctx = canvas.getContext('2d');
   const W = 1600, H = 900;
+  const { CONFIG: PIXELS, snap: pixelSnap, resample: areaResample, displaySize } = window.DeadSeoulPixels;
+  let displayZoom = 1, preparedMap;
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
+  function fitGameCanvas() {
+    if (canvas.width !== PIXELS.width) {
+      Object.assign(canvas.style,{width:'100%',height:'100%',left:'0px',top:'0px'});return;
+    }
+    const size=displaySize(window.innerWidth||W,window.innerHeight||H,window.devicePixelRatio||1);
+    displayZoom=size.zoom;
+    Object.assign(canvas.style,{width:size.width+'px',height:size.height+'px',left:size.left+'px',top:size.top+'px'});
+  }
+  function sceneCanvas(game) {
+    $('app').style.backgroundColor=game?'#000':'';
+    const width=game?PIXELS.width:W,height=game?PIXELS.height:H;
+    if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;fitGameCanvas();}
+    ctx.setTransform(game?1/PIXELS.worldPerPixel:1,0,0,game?1/PIXELS.worldPerPixel:1,0,0);
+    ctx.imageSmoothingEnabled=false;
+  }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
   const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -176,9 +193,34 @@
       const offsets=frames[row].flatMap(f=>f.feet.map(p=>p.x-f.anchorX));
       return offsets.length?Math.max(...offsets)-Math.min(...offsets):standardHeight*.4;
     });
-    const actorHeight=name.startsWith('student')?116:111;
+    const logicalHeight=name.startsWith('student')?PIXELS.studentHeight:PIXELS.zombieHeight;
+    const actorHeight=logicalHeight*PIXELS.worldPerPixel;
     const strideLength=clamp((sideSpans[0]+sideSpans[1])*actorHeight/standardHeight,72,130);
-    sheets[name] = { image: off, frames, standardHeight, strideLength, columns };
+    // All poses become SAME-DENSITY logical atlases once at load time. The
+    // different source-to-logical factors never survive into animation draws.
+    const packed=document.createElement('canvas');
+    packed.width=columns*PIXELS.cellWidth;packed.height=rows*PIXELS.cellHeight;
+    const pc=packed.getContext('2d'),factor=logicalHeight/standardHeight;
+    const normalized=frames.map((row,r)=>row.map((f,col)=>{
+      const patch=areaResample(pixels,image.width,f,Math.max(1,Math.round(f.w*factor)),Math.max(1,Math.round(f.h*factor)));
+      const left=PIXELS.rootX-Math.round(f.anchorX*factor),top=PIXELS.groundY-Math.round(f.groundY*factor);
+      if(left<0||top<0||left+patch.width>PIXELS.cellWidth||top+patch.height>PIXELS.cellHeight)throw new Error(`${name}: sprite exceeds canonical cell`);
+      const tile=pc.createImageData(patch.width,patch.height);tile.data.set(patch.data);
+      pc.putImageData(tile,col*PIXELS.cellWidth+left,r*PIXELS.cellHeight+top);
+      return{x:col*PIXELS.cellWidth,y:r*PIXELS.cellHeight,w:PIXELS.cellWidth,h:PIXELS.cellHeight,
+        anchorX:PIXELS.rootX,groundY:PIXELS.groundY,
+        feet:f.feet.map(p=>({x:left+Math.round(p.x*factor),y:top+Math.round(p.y*factor),width:Math.max(1,Math.round(p.width*factor))}))};
+    }));
+    sheets[name] = { image:packed,frames:normalized,standardHeight:logicalHeight,sourceStandardHeight:standardHeight,strideLength,columns };
+  }
+
+  function prepareMap(){
+    const image=images.map,source=document.createElement('canvas');source.width=image.width;source.height=image.height;
+    const c=source.getContext('2d',{willReadFrequently:true});c.drawImage(image,0,0);
+    const pixels=c.getImageData(0,0,image.width,image.height).data;
+    const patch=areaResample(pixels,image.width,{x:0,y:0,w:image.width,h:image.height},Math.round(world.w/PIXELS.worldPerPixel),Math.round(world.h/PIXELS.worldPerPixel));
+    preparedMap=document.createElement('canvas');preparedMap.width=patch.width;preparedMap.height=patch.height;
+    const p=preparedMap.getContext('2d'),tile=p.createImageData(patch.width,patch.height);tile.data.set(patch.data);p.putImageData(tile,0,0);
   }
 
   function prepareIntro() {
@@ -273,6 +315,7 @@
   }
 
   function renderIntro(t) {
+    sceneCanvas(false);
     const tunnel = smooth((t-17.3)/2.7), braking=smooth((t-29)/2), speed=1-braking;
     sound.tick(t, speed, t>=22 && t<30.9);
     const smallShake = reducedMotion ? 0 : 1;
@@ -468,23 +511,24 @@
     }
     return{name:prefix+'Move',row:a.face,col:Math.floor(a.distance/(isStudent?94:96)*4)%4};
   }
-  function sprite(pose,x,y,height,alpha=1,light={intensity:0,dirX:0,dirY:-1}) {
-    const s=sheets[pose.name],f=s.frames[pose.row][pose.col],base=s.frames[pose.row][0],scale=height/s.standardHeight;
-    // Stage the pose offscreen so the grade can be masked back to its own
-    // silhouette. The clip rects below reach height*1.4 up and height*2 wide.
-    const w=Math.ceil(height*2.1),h=Math.ceil(height*2.6),ox=Math.round(w/2),oy=Math.round(height*1.8);
+  function sprite(pose,x,y,alpha=1,light={intensity:0,dirX:0,dirY:-1}) {
+    const s=sheets[pose.name],f=s.frames[pose.row][pose.col],base=s.frames[pose.row][0];
+    const logicalHeight=s.standardHeight;
+    // Stage a canonical logical tile at 1:1, then mask the lamp grade back to
+    // its silhouette. There is deliberately no per-sheet resize argument.
+    const w=PIXELS.cellWidth,h=PIXELS.cellHeight,ox=PIXELS.rootX,oy=PIXELS.groundY;
     if(stage.width!==w||stage.height!==h){stage.width=silhouette.width=w;stage.height=silhouette.height=h;}
     qctx.setTransform(1,0,0,1,0,0);qctx.globalCompositeOperation='source-over';
     qctx.clearRect(0,0,w,h);qctx.imageSmoothingEnabled=false;
     qctx.save();qctx.translate(ox,oy);
     if(pose.mirror)qctx.scale(-1,1);
-    const draw=frame=>qctx.drawImage(s.image,frame.x,frame.y,frame.w,frame.h,Math.round(-frame.anchorX*scale),Math.round(-frame.groundY*scale),Math.round(frame.w*scale),Math.round(frame.h*scale));
+    const draw=frame=>qctx.drawImage(s.image,frame.x,frame.y,frame.w,frame.h,-PIXELS.rootX,-PIXELS.groundY,PIXELS.cellWidth,PIXELS.cellHeight);
     if(pose.idle&&pose.col!==0){
       // A breathing upper body over an invariant lower-body layer. Generated
       // sole differences can never lift, slide, or squash the planted feet.
-      const waist=-height*.41;
-      qctx.save();qctx.beginPath();qctx.rect(-height,waist,height*2,height);qctx.clip();draw(base);qctx.restore();
-      qctx.save();qctx.beginPath();qctx.rect(-height,-height*1.4,height*2,height*1.4+waist);qctx.clip();draw(f);qctx.restore();
+      const waist=Math.round(-logicalHeight*.41);
+      qctx.save();qctx.beginPath();qctx.rect(-ox,waist,w,h);qctx.clip();draw(base);qctx.restore();
+      qctx.save();qctx.beginPath();qctx.rect(-ox,-oy,w,oy+waist);qctx.clip();draw(f);qctx.restore();
     }else draw(f);
     qctx.restore();
     // Copy the finished pose onto the stage as one unclipped image. Masking
@@ -502,7 +546,7 @@
     if(lit>.01){
       // Rim light: additive red, aimed down the lamp direction so the far side
       // stays in tunnel ambient and only the lit edge picks up the practical.
-      const reach=height*.62,cx=ox,cy=oy-height*.5;
+      const reach=logicalHeight*.62,cx=ox,cy=oy-logicalHeight*.5;
       const rim=sctx.createLinearGradient(cx-light.dirX*reach,cy-light.dirY*reach,cx+light.dirX*reach,cy+light.dirY*reach);
       rim.addColorStop(0,'rgba(0,0,0,0)');
       rim.addColorStop(.5,`rgb(${Math.round(42*lit)},${Math.round(10*lit)},${Math.round(8*lit)})`);
@@ -513,36 +557,38 @@
     sctx.globalCompositeOperation='destination-in';sctx.drawImage(silhouette,0,0);
     sctx.globalCompositeOperation='source-over';
     ctx.save();ctx.globalAlpha=alpha;
-    ctx.drawImage(stage,Math.round(x)-ox,Math.round(y)-oy);
+    ctx.drawImage(stage,0,0,w,h,pixelSnap(x)-ox*PIXELS.worldPerPixel,pixelSnap(y)-oy*PIXELS.worldPerPixel,w*PIXELS.worldPerPixel,h*PIXELS.worldPerPixel);
     ctx.restore();
   }
-  function contactPositions(pose,x,y,height){
-    const s=sheets[pose.name],f=s.frames[pose.row][pose.idle?0:pose.col],scale=height/s.standardHeight,sign=pose.mirror?-1:1;
+  function contactPositions(pose,x,y){
+    const s=sheets[pose.name],f=s.frames[pose.row][pose.idle?0:pose.col],scale=PIXELS.worldPerPixel,sign=pose.mirror?-1:1;
     return f.feet.map(p=>({x:x+sign*(p.x-f.anchorX)*scale,y:y+(p.y-f.groundY)*scale,width:clamp(p.width*scale*.44,4,10)}));
   }
   function drawActor(a,isStudent){
-    const height=isStudent?116:111;
+    const height=(isStudent?PIXELS.studentHeight:PIXELS.zombieHeight)*PIXELS.worldPerPixel;
+    const drawX=pixelSnap(a.x),drawY=pixelSnap(a.y);
     const light=lightAt(a.x,a.y-height*.45);
     const round=n=>Math.round(n*1000)/1000;
     a.renderLight={intensity:round(light.intensity),dirX:round(light.dirX),dirY:round(light.dirY)};
     if(!isStudent&&a.hp<=0){groundShadow(a.x,a.y,44,13,.5);ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#392b2b';ctx.beginPath();ctx.ellipse(a.x,a.y,38,12,0,0,Math.PI*2);ctx.fill();ctx.restore();return;}
-    const pose=actorPose(a,isStudent),contacts=contactPositions(pose,a.x,a.y,height);
+    const pose=actorPose(a,isStudent),contacts=contactPositions(pose,drawX,drawY);
     // One soft ellipse seats the body on the floor and the nearest lamp pushes
     // it away; the crisp sole marks stay on top so the feet still read planted.
     const push=light.intensity*10;
-    groundShadow(a.x-light.dirX*push,a.y-1-light.dirY*push*.4,height*.25,height*.078,.66-light.intensity*.14);
+    groundShadow(drawX-light.dirX*push,drawY-1-light.dirY*push*.4,height*.25,height*.078,.66-light.intensity*.14);
     ctx.fillStyle='#010405a8';
     for(const p of contacts){ctx.beginPath();ctx.ellipse(p.x,p.y-.8,p.width,1.8,0,0,Math.PI*2);ctx.fill();}
     const alpha=isStudent&&a.hurt>0?.65+.35*Math.sin(gameSeconds*27):1;
-    sprite(pose,a.x,a.y,height,alpha,light);
+    sprite(pose,drawX,drawY,alpha,light);
     a.renderPose={sheet:pose.name,row:pose.row,frame:pose.phase??pose.col,idle:!!pose.idle,mirrored:!!pose.mirror,contacts:contacts.map(p=>({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}))};
     if(!isStudent&&a.hp<100){ctx.fillStyle='#101719';ctx.fillRect(a.x-24,a.y-123,48,3);ctx.fillStyle='#a75046';ctx.fillRect(a.x-24,a.y-123,48*a.hp/100,3);}
   }
   function renderGame() {
+    sceneCanvas(true);
     ctx.fillStyle='#000000';ctx.fillRect(0,0,W,H);
-    ctx.save();ctx.translate(W/2-cameraX,H/2-cameraY);
-    if(impact>0&&!reducedMotion)ctx.translate(Math.sin(gameSeconds*91)*impact*13,Math.cos(gameSeconds*71)*impact*7);
-    ctx.drawImage(images.map,0,0,world.w,world.h);
+    ctx.save();ctx.translate(W/2-pixelSnap(cameraX),H/2-pixelSnap(cameraY));
+    if(impact>0&&!reducedMotion)ctx.translate(pixelSnap(Math.sin(gameSeconds*91)*impact*13),pixelSnap(Math.cos(gameSeconds*71)*impact*7));
+    ctx.drawImage(preparedMap,0,0,world.w,world.h);
     [player,zombie].sort((a,b)=>a.y-b.y).forEach(a=>drawActor(a,a===player));
     ctx.fillStyle='rgba(4,13,20,.17)';ctx.fillRect(0,0,world.w,world.h);
     ctx.restore();
@@ -583,13 +629,14 @@
     if(!paused)keys.add(e.code);
   });
   addEventListener('keyup',e=>keys.delete(e.code));
+  addEventListener('resize',fitGameCanvas);
   addEventListener('blur',()=>{keys.clear();if(mode==='game'&&!paused)setPause(true);});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){keys.clear();sound.stopRail();if(mode==='intro'&&'speechSynthesis' in window)speechSynthesis.pause();}
     else{last=performance.now();if(mode==='intro'&&!muted&&'speechSynthesis' in window)speechSynthesis.resume();}
   });
   // Read-only state makes visual QA reproducible without exposing game mutation.
-  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,pose:player.renderPose,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),lights:{count:lights.length,reachingFloor:lights.filter(l=>zones.some(r=>Math.hypot(clamp(l.x,r.x,r.x+r.w)-l.x,clamp(l.y,r.y,r.y+r.h)-l.y)<l.radius)).length}})};
+  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,pose:player.renderPose,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),rendering:{width:canvas.width,height:canvas.height,integerZoom:displayZoom,logicalWidth:PIXELS.width,logicalHeight:PIXELS.height,worldPerPixel:PIXELS.worldPerPixel,atlasScale:1,atlasHeights:Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.standardHeight]))},lights:{count:lights.length,reachingFloor:lights.filter(l=>zones.some(r=>Math.hypot(clamp(l.x,r.x,r.x+r.w)-l.x,clamp(l.y,r.y,r.y+r.h)-l.y)<l.radius)).length}})};
   Promise.all([
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentMove','assets/student-move.png'),loadImage('studentAction','assets/student-action.png'),
@@ -600,7 +647,7 @@
     for(const name of ['studentMove','studentAction','zombieMove','zombieAction'])prepareSheet(name);
     for(const name of ['studentIdle','zombieIdle'])prepareSheet(name,4);
     for(const name of ['studentSideWalk','zombieSideWalk'])prepareSheet(name,4,2);
-    prepareIntro();prepareLights();ready=true;$('start').disabled=false;show('loading',false);
+    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;show('loading',false);
   }).catch(error=>{show('loading',false);$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);
 })();

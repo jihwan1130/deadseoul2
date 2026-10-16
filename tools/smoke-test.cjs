@@ -8,9 +8,11 @@ const root = path.resolve(__dirname, '..');
 const handlers = new Map(), nodes = new Map();
 let raf, now = 0;
 const preparedTextures=[];
+const atlasDraws=[];
 function gradient(){return {addColorStop(){}};}
 function context(){let pixels;return new Proxy({
-  drawImage(image,x,y,...rest){if(!rest.length&&image.data)pixels=new Uint8ClampedArray(image.data);},
+  createImageData(w,h){return{width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},
+  drawImage(image,x,y,...rest){if(!rest.length&&image.data)pixels=new Uint8ClampedArray(image.data);if(rest.length===6)atlasDraws.push([rest[0],rest[1],rest[4],rest[5]]);},
   getImageData(x,y,w,h){return {data:pixels?new Uint8ClampedArray(pixels):new Uint8ClampedArray(w*h*4)};},
   putImageData(texture){preparedTextures.push(texture.data);pixels=texture.data;},
   createRadialGradient:gradient,createLinearGradient:gradient,
@@ -41,6 +43,7 @@ const sandbox={console,Math,Promise,Uint8ClampedArray,Image:LocalImage,HTMLButto
 };
 sandbox.window=sandbox;
 vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(root,'pixel-grid.js'),'utf8'),sandbox,{filename:'pixel-grid.js'});
 vm.runInContext(fs.readFileSync(path.join(root,'game.js'),'utf8'),sandbox,{filename:'game.js'});
 const state=()=>sandbox.DEAD_SEOUL.snapshot();
 let peakLight=0;const litDirections=[];
@@ -62,9 +65,10 @@ function click(id){nodes.get(id).listeners.click();}
   // The load-time bake only removes warm daylight saturation. Darkening and
   // tinting moved to the runtime grade, where lamps can modulate them.
   const chroma=(d,i)=>Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]);
+  const sourceTextures=preparedTextures.filter(d=>d.length>1000000);
   for(let sheet=0;sheet<8;sheet++){
     const original=readPNG(path.join(root,imageRequests[sheet+2])).data;
-    const shaded=preparedTextures[sheet];
+    const shaded=sourceTextures[sheet];
     let sourceChroma=0,shadedChroma=0,sourceLight=0,shadedLight=0,opaque=0;
     for(let i=0;i<original.length;i+=4){
       assert.equal(shaded[i+3],original[i+3],'desaturation preserves alpha');
@@ -88,6 +92,14 @@ function click(id){nodes.get(id).listeners.click();}
   step(4);assert.equal(node('speaker').textContent,'차내 비상 방송');
   step(9);assert.equal(Number(node('blackout').style.opacity),1,'collision goes black');
   step(4);assert.equal(state().mode,'game','full cinematic transitions into gameplay');
+  assert.equal(state().rendering.width,640,'gameplay uses shared low-resolution framebuffer');
+  assert.equal(state().rendering.height,360);
+  assert.equal(state().rendering.atlasScale,1,'all pre-baked poses draw 1:1 into the logical grid');
+  for(const [name,h] of Object.entries(state().rendering.atlasHeights))assert.equal(h,name.startsWith('student')?46:44,'idle, walk and action share logical character height');
+  sandbox.innerWidth=1920;sandbox.innerHeight=1080;sandbox.devicePixelRatio=1;handlers.get('resize')();
+  assert.equal(node('screen').style.width,'1920px');assert.equal(node('screen').style.height,'1080px');assert.equal(state().rendering.integerZoom,3);
+  sandbox.innerWidth=1366;sandbox.innerHeight=768;handlers.get('resize')();
+  assert.equal(node('screen').style.width,'1280px');assert.equal(node('screen').style.left,'43px');assert.equal(state().rendering.integerZoom,2,'resizing keeps whole display pixels');
   const spawn=state().player.x;
   assert.equal(state().camera.x,state().player.x,'centered from spawn without map clamp');
   assert.equal(state().camera.y,state().player.y-54,'body is vertically centered');
@@ -135,6 +147,14 @@ function click(id){nodes.get(id).listeners.click();}
   assert.ok(peakLight<=1,'character light stays normalised');
   for(const d of litDirections)assert.ok(Math.abs(Math.hypot(d.dirX,d.dirY)-1)<.001,'the rim light aim is a unit vector');
   assert.ok(litDirections.some(d=>d.dirX>.2)&&litDirections.some(d=>d.dirX<-.2),'the rim turns to follow a lamp as the character walks past it');
+  for(const [sourceW,sourceH,targetW,targetH] of atlasDraws){
+    assert.equal(sourceW,128);assert.equal(sourceH,96);
+    assert.ok((targetW===128&&targetH===96)||(targetW===320&&targetH===240),'draws use canonical 1:1 logical tiles or world-unit conversion, never source-dependent resizing');
+  }
+  assert.ok(atlasDraws.length>100,'real animation render path exercised');
+  const canonicalPatches=preparedTextures.filter(d=>d.length<1000000);
+  assert.equal(canonicalPatches.length,176,'all source poses baked once');
+  for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
   console.log(`PASS: 10 real PNGs, desaturation bake on all 8 atlases, ${rig.count} map practicals as light sources (${rig.reachingFloor} reaching the floor, peak character light ${peakLight}), dedicated 4-direction breathing, planted feet unchanged across breathing frames, eight-frame side walk, release-to-idle, centered camera, cinematic, collision, inventory, tracking, combat, reset and skip.`);
   console.log('Visual/audio playback not validated: no connected browser in this session.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
