@@ -1,0 +1,2 @@
+Built-in image_gen edit. Window pane transparency corrected for runtime scenery compositing.
+Keep the crowded Seoul subway scene and all passengers. Remove pale window glass to alpha zero while keeping frames, poles, straps and overlapping passengers opaque. Preserve canvas and pixel style.

@@ -1,0 +1,426 @@
+/* DEAD:SEOUL — dependency-free browser prototype. All art is local. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const canvas = $('screen'), ctx = canvas.getContext('2d');
+  const W = 1600, H = 900;
+  canvas.width = W; canvas.height = H;
+  ctx.imageSmoothingEnabled = false;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
+  const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const keys = new Set();
+  const images = {}, sheets = {};
+  let ready = false, mode = 'title', elapsed = 0, last = performance.now();
+  let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0;
+  let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
+  let introEvents = new Set(), currentLine = '', lineSince = 0;
+  let introTexture, gameSeconds = 0, gameFade = 0;
+  let muted = false;
+  try { muted = localStorage.getItem('deadseoul-muted') === '1'; } catch (_) {}
+
+  class Sound {
+    constructor() { this.context = null; this.master = null; this.rail = null; this.nextClack = 0; this.nextAlarm = 0; }
+    async unlock() {
+      try {
+        if (!this.context) {
+          const Audio = window.AudioContext || window.webkitAudioContext;
+          if (!Audio) return;
+          this.context = new Audio();
+          this.master = this.context.createGain();
+          this.master.gain.value = muted ? 0 : 0.65;
+          this.master.connect(this.context.destination);
+          const buffer = this.context.createBuffer(1, this.context.sampleRate * 3, this.context.sampleRate);
+          const data = buffer.getChannelData(0); let brown = 0;
+          for (let i = 0; i < data.length; i++) { brown = (brown + (Math.random() * 2 - 1) * .025) / 1.025; data[i] = brown * 5; }
+          const source = this.context.createBufferSource(); source.buffer = buffer; source.loop = true;
+          const filter = this.context.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 750;
+          this.rail = this.context.createGain(); this.rail.gain.value = 0;
+          source.connect(filter).connect(this.rail).connect(this.master); source.start();
+        }
+        await this.context.resume();
+      } catch (_) { /* A silent prototype remains playable if audio is unavailable. */ }
+    }
+    setMuted(value) {
+      muted = value;
+      if (this.master) this.master.gain.setTargetAtTime(value ? 0 : .65, this.context.currentTime, .04);
+      if (value && 'speechSynthesis' in window) speechSynthesis.cancel();
+      try { localStorage.setItem('deadseoul-muted', value ? '1' : '0'); } catch (_) {}
+      updateAudioLabel();
+    }
+    tone(hz, duration = .15, volume = .07, type = 'sine', endHz = hz) {
+      if (!this.context) return;
+      const c = this.context, t = c.currentTime;
+      const oscillator = c.createOscillator(), gain = c.createGain();
+      oscillator.type = type; oscillator.frequency.setValueAtTime(hz, t);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(15, endHz), t + duration);
+      gain.gain.setValueAtTime(.0001, t); gain.gain.exponentialRampToValueAtTime(volume, t + .012);
+      gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
+      oscillator.connect(gain).connect(this.master); oscillator.start(t); oscillator.stop(t + duration + .02);
+    }
+    noise(duration, volume, frequency) {
+      if (!this.context) return;
+      const c = this.context, t = c.currentTime, buffer = c.createBuffer(1, Math.ceil(c.sampleRate * duration), c.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
+      const source = c.createBufferSource(), gain = c.createGain(), filter = c.createBiquadFilter();
+      source.buffer = buffer; filter.type = 'lowpass'; filter.frequency.value = frequency; gain.gain.value = volume;
+      source.connect(filter).connect(gain).connect(this.master); source.start(t);
+    }
+    speak() {
+      if (muted || !('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance('승객 여러분께 안내 말씀 드립니다. 열차 내에 문제가 발생하여 급정거합니다. 손잡이를 꼭 잡아 주십시오.');
+      u.lang = 'ko-KR'; u.rate = 1.05; u.pitch = .8; u.volume = .65;
+      const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith('ko'));
+      if (voice) u.voice = voice;
+      speechSynthesis.speak(u);
+    }
+    stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+    stopRail() { if (this.rail) this.rail.gain.setTargetAtTime(0, this.context.currentTime, .1); }
+    tick(t, speed, alarm) {
+      if (!this.context) return;
+      if (this.rail) this.rail.gain.setTargetAtTime(.22 * speed, this.context.currentTime, .15);
+      if (speed > .1 && t > this.nextClack) { this.noise(.08, .085 * speed, 380); this.nextClack = t + .43 / Math.max(.4, speed); }
+      if (alarm && t > this.nextAlarm) { this.tone(650, .65, .09, 'triangle', 930); this.nextAlarm = t + 1.3; }
+    }
+  }
+  const sound = new Sound();
+  function updateAudioLabel() {
+    $('audio-toggle').textContent = muted ? '소리 꺼짐' : '소리 켜짐';
+    $('audio-toggle').setAttribute('aria-pressed', String(muted));
+  }
+  updateAudioLabel();
+
+  function loadImage(name, src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => { images[name] = image; resolve(); };
+      image.onerror = () => reject(new Error(`이미지를 불러오지 못했습니다: ${src}`));
+      image.src = src;
+    });
+  }
+
+  // Each generated sheet has 8 columns / 4 rows. Find opaque sprite bounds
+  // within each source cell, so varying empty margins don't shift the feet.
+  function prepareSheet(name) {
+    const image = images[name], off = document.createElement('canvas');
+    off.width = image.width; off.height = image.height;
+    const c = off.getContext('2d', { willReadFrequently: true }); c.drawImage(image, 0, 0);
+    const texture = c.getImageData(0, 0, off.width, off.height), pixels = texture.data, frames = [];
+    // Runtime scene lighting: desaturate warm daylight sprites and attenuate
+    // their RGB in cool tunnel ambient light. Alpha stays intact; no PNG edits.
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (!pixels[i + 3]) continue;
+      const luminance = pixels[i] * .2126 + pixels[i + 1] * .7152 + pixels[i + 2] * .0722;
+      pixels[i] = Math.round((luminance + (pixels[i] - luminance) * .78) * .61);
+      pixels[i + 1] = Math.round((luminance + (pixels[i + 1] - luminance) * .78) * .69);
+      pixels[i + 2] = Math.round((luminance + (pixels[i + 2] - luminance) * .78) * .76);
+    }
+    c.putImageData(texture, 0, 0);
+    for (let row = 0; row < 4; row++) {
+      frames[row] = [];
+      for (let col = 0; col < 8; col++) {
+        const x0 = Math.round(col * image.width / 8), x1 = Math.round((col + 1) * image.width / 8);
+        const y0 = Math.round(row * image.height / 4), y1 = Math.round((row + 1) * image.height / 4);
+        let left = x1, top = y1, right = x0, bottom = y0;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+          if (pixels[(y * image.width + x) * 4 + 3] > 200) {
+            left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+          }
+        }
+        let headX = 0, headPixels = 0;
+        if (right >= left) {
+          const headBottom = top + Math.max(1, Math.round((bottom - top + 1) * .23));
+          for (let y = top; y < headBottom; y++) for (let x = left; x <= right; x++) {
+            if (pixels[(y * image.width + x) * 4 + 3] > 200) { headX += x + .5; headPixels++; }
+          }
+        }
+        frames[row][col] = right >= left ? { x: left, y: top, w: right - left + 1, h: bottom - top + 1, anchorX: headPixels ? headX / headPixels - left : (right - left + 1) / 2 } : { x: x0, y: y0, w: x1-x0, h: y1-y0, anchorX: (x1-x0)/2 };
+      }
+    }
+    sheets[name] = { image: off, frames };
+  }
+
+  function prepareIntro() {
+    const image = images.intro;
+    introTexture = document.createElement('canvas'); introTexture.width = image.width; introTexture.height = image.height;
+    const c = introTexture.getContext('2d', { willReadFrequently: true }); c.drawImage(image, 0, 0);
+    const data = c.getImageData(0, 0, image.width, image.height), p = data.data;
+    // Window glass is a translucent generated material. Treat its pale veil as
+    // a transparent window in the runtime compositor; retain opaque passengers.
+    for (let y = Math.floor(image.height * .35); y < image.height * .55; y++) {
+      for (let x = Math.floor(image.width * .095); x < image.width * .91; x++) {
+        const i = (y * image.width + x) * 4;
+        if (p[i+3] < 225 && p[i] > 180 && p[i+1] > 180 && p[i+2] > 180) p[i+3] = 0;
+      }
+    }
+    c.putImageData(data, 0, 0);
+  }
+
+  function show(id, value) { $(id).classList.toggle('hidden', !value); }
+  function layers(active) {
+    for (const id of ['title', 'cinema', 'hud', 'inventory', 'pause', 'gameover']) show(id, active.includes(id));
+    $('app').dataset.mode = mode;
+  }
+  function resetCinemaUI() {
+    $('eyelid-top').style.height = $('eyelid-bottom').style.height = '0%';
+    $('impact-flash').style.opacity = $('blackout').style.opacity = $('transition-text').style.opacity = 0;
+    $('dialog').classList.remove('emergency');
+    currentLine = ''; show('dialog', false);
+  }
+  function startIntro() {
+    if (!ready) return;
+    keys.clear(); mode = 'intro'; elapsed = 0; paused = false; bagOpen = false;
+    introEvents = new Set(); sound.stopSpeech(); sound.nextAlarm = 0; sound.nextClack = 0;
+    resetCinemaUI(); layers(['cinema']); sound.unlock();
+    $('chapter').textContent = '01 — 평범한 아침';
+  }
+  function toTitle() {
+    keys.clear(); mode = 'title'; paused = false; bagOpen = false;
+    sound.stopSpeech(); sound.stopRail(); resetCinemaUI(); layers(['title']);
+  }
+  function startGame() {
+    if (!ready) return;
+    mode = 'game'; gameSeconds = 0; gameFade = 1; paused = false; bagOpen = false;
+    sound.stopSpeech(); sound.stopRail(); keys.clear(); layers(['hud']);
+    player = { x: 660, y: 674, face: 0, hp: 100, moving: false, running: false, anim: 0, attack: 0, attackId: 0, hurt: 0, cooldown: 0 };
+    zombie = { x: 2450, y: 674, face: 1, hp: 100, moving: false, anim: 0, attack: 0, cooldown: 0, hurt: 0, hitId: -1, attackHit: false };
+    cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
+    $('health').style.width = '100%'; $('health-value').textContent = '100';
+    $('objective').textContent = '열차 안을 확인하세요.';
+    toast('여긴… 터널 안이잖아. 대체 무슨 일이 있었던 거지?', 5);
+  }
+  function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
+  function dialog(speaker, text, t, emergency = false) {
+    show('dialog', !!text);
+    if (!text) { currentLine = ''; return; }
+    if (currentLine !== text) { currentLine = text; lineSince = t; $('speaker').textContent = speaker; }
+    $('dialog').classList.toggle('emergency', emergency);
+    $('line').textContent = text.slice(0, Math.floor((t - lineSince) * (emergency ? 25 : 17)) + 1);
+  }
+
+  function outside(t, tunnel, speed) {
+    const brakeTime = clamp((t - 29) / 2, 0, 1);
+    const travel = t < 29 ? t : 29 + 2 * (brakeTime - brakeTime ** 3 + .5 * brakeTime ** 4);
+    ctx.fillStyle = '#9aafb1'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#a9bbba'; ctx.fillRect(0, 230, W, 175);
+    ctx.fillStyle = '#748e9b'; ctx.fillRect(0, 405, W, 250);
+    const far = (travel * 14) % 70;
+    for (let i = -1; i < 27; i++) {
+      const x = i * 68 - far, h = 38 + ((i + 29) * 37 % 87);
+      ctx.fillStyle = i % 2 ? '#71888d' : '#80969a'; ctx.fillRect(x, 405-h, 47, h);
+      ctx.fillStyle = '#adc0bf';
+      for (let k=0;k<4;k++) ctx.fillRect(x+7+k*9, 414-h, 3, Math.max(2,h-18));
+    }
+    ctx.fillStyle = '#adbfbc';
+    for (let i=0;i<50;i++) { const x=(i*107+travel*25)%W; ctx.fillRect(x,440+(i*37)%125,25+(i%4)*9,2); }
+    // Parallax bridge beams move faster than the far shore and the water.
+    const offset = (travel * 310) % 390;
+    ctx.fillStyle='#344b53'; ctx.fillRect(0,425,W,13);ctx.fillRect(0,566,W,16);
+    for(let i=-1;i<6;i++) {
+      const x=i*390-offset;
+      ctx.fillRect(x,262,19,330);
+      ctx.beginPath();ctx.moveTo(x+8,282);ctx.lineTo(x+385,568);ctx.lineTo(x+368,578);ctx.lineTo(x-5,295);ctx.fill();
+    }
+    if (tunnel > 0) {
+      ctx.save(); ctx.globalAlpha=tunnel;
+      ctx.fillStyle='#080e14';ctx.fillRect(0,0,W,H);
+      const wallShift=(travel*500)%200;
+      ctx.fillStyle='#152027';for(let i=-1;i<10;i++)ctx.fillRect(i*200-wallShift,270,6,330);
+      ctx.fillStyle='#4d5d58';for(let i=-1;i<4;i++)ctx.fillRect(i*680-(travel*500)%680,350,53,7);
+      ctx.restore();
+    }
+  }
+
+  function renderIntro(t) {
+    const tunnel = smooth((t-17.3)/2.7), braking=smooth((t-29)/2), speed=1-braking;
+    sound.tick(t, speed, t>=22 && t<30.9);
+    const smallShake = reducedMotion ? 0 : 1;
+    let sx = Math.sin(t*30)*.9*speed, sy = Math.sin(t*22)*1.3*speed;
+    if(t>10.5&&t<21.5)sy+=Math.pow(Math.max(0,Math.sin((t-10.5)*1.8)),3)*10;
+    if(t>=29 && t<31.4) { const strength=(1-clamp((t-29)/2.4,0,1))*22; sx+=Math.sin(t*71)*strength;sy+=Math.sin(t*93)*strength*.5; }
+    ctx.save();ctx.translate(sx*smallShake,sy*smallShake);
+    outside(t,tunnel,speed);
+    const zoom=1+smooth(t/20)*.075;
+    ctx.save();ctx.translate(W/2,H/2);ctx.scale(zoom,zoom);ctx.translate(-W/2,-H/2);
+    ctx.drawImage(introTexture,0,0,W,H);ctx.restore();
+    ctx.fillStyle=`rgba(3,10,17,${.08+tunnel*.33})`;ctx.fillRect(0,0,W,H);
+    if(t>=22 && t<31.4) {ctx.fillStyle=`rgba(139,27,22,${.10+.08*(.5+.5*Math.sin(t*4))})`;ctx.fillRect(0,0,W,H);}
+    ctx.restore();
+    if(t<1.7) dialog('','',t);
+    else if(t<6.8)dialog('도윤 · 혼잣말','아… 오늘도 똑같은 등교길. 너무 힘들다…',t);
+    else if(t<11.3)dialog('도윤 · 혼잣말','어제 조금만 일찍 잘 걸… 너무 피곤해…',t);
+    else if(t<15.5)dialog('도윤','한 정거장만… 눈 좀 붙이자…',t);
+    else if(t<19.6)dialog('도윤','…꾸벅.  …꾸벅.',t);
+    else if(t<22)dialog('','',t);
+    else if(t<25.1)dialog('차내 비상 방송','승객 여러분께 안내 말씀드립니다.',t,true);
+    else if(t<29)dialog('차내 비상 방송','열차 내에 문제가 발생하여 급정거합니다. 손잡이를 꼭 잡아 주십시오!',t,true);
+    else if(t<30.7)dialog('도윤','어…? 잠깐, 뭐야—!',t,true);
+    else dialog('','',t);
+    let closure=0;
+    for(const [start,duration,amount] of [[11.3,1.7,.64],[14.8,2.4,.93],[18.2,3.0,1]]) {
+      const f=(t-start)/duration;if(f>=0&&f<=1)closure=Math.max(closure,Math.pow(Math.sin(f*Math.PI),.65)*amount);
+    }
+    $('eyelid-top').style.height = `${closure*53}%`;
+    $('eyelid-bottom').style.height = `${closure*51}%`;
+    $('location').textContent=t<18?'서울 · 한강철교':'지하 구간 · 통신 불안정';
+    $('timecode').textContent=t<22?'07:42 AM':'07:43 AM';
+    $('chapter').textContent=t<22?'01 — 평범한 아침':t<31?'비상 정차':'신호 소실';
+    if(t>=22)once('announcement',()=>{sound.tone(990,.15,.065);sound.speak();});
+    if(t>=29)once('brakes',()=>{sound.noise(2.3,.22,2800);sound.tone(1000,2,.05,'sawtooth',140);});
+    if(t>=30.7)once('collision',()=>{sound.noise(1.7,.7,550);sound.tone(95,1.5,.32,'triangle',25);sound.stopSpeech();});
+    $('impact-flash').style.opacity=reducedMotion?0:(t>=30.7&&t<30.9?(30.9-t)*3.5:0);
+    $('blackout').style.opacity=smooth((t-30.9)/.5);
+    $('transition-text').style.opacity=t>32?smooth((t-32)/1):0;
+    $('transition-text').textContent='얼마나 지났을까.';
+    if(t>=36)startGame();
+  }
+
+  const world = { w: 3000, h: 1200 };
+  const zones = [
+    {x:185,y:555,w:1210,h:228},
+    {x:1395,y:440,w:210,h:395},
+    {x:1605,y:555,w:1210,h:228}
+  ];
+  function canStand(x,y) {return zones.some(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h);}
+  function moveActor(a,dx,dy) {if(canStand(a.x+dx,a.y))a.x+=dx;if(canStand(a.x,a.y+dy))a.y+=dy;}
+  function faceFrom(dx,dy,fallback=0) {if(Math.abs(dx)+Math.abs(dy)<.01)return fallback;return Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}
+  function direction(face) {return [[0,1],[-1,0],[1,0],[0,-1]][face];}
+  function toast(text,seconds=3) {$('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;}
+  function toggleBag() {
+    if(mode!=='game'||paused)return;
+    bagOpen=!bagOpen;bagTime=0;keys.clear();
+    show('inventory',bagOpen);sound.noise(.22,.055,1800);
+    if(bagOpen)toast('가방을 앞으로 옮겼다. 주변을 조심하자.',3);
+  }
+  function attack() {
+    if(mode!=='game'||paused||bagOpen||player.attack>0||player.cooldown>0)return;
+    player.attack=.48;player.cooldown=.62;player.attackId++;sound.noise(.14,.09,1400);
+  }
+  function setPause(value) {
+    if(mode!=='game')return;
+    paused=value;keys.clear();show('pause',value);sound.stopRail();
+  }
+  function updateGame(dt) {
+    if(paused)return;
+    gameSeconds+=dt;bagTime+=dt;gameFade=Math.max(0,gameFade-dt*.55);
+    impact=Math.max(0,impact-dt*2);player.hurt=Math.max(0,player.hurt-dt);
+    player.cooldown=Math.max(0,player.cooldown-dt);player.attack=Math.max(0,player.attack-dt);
+    let dx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
+    let dy=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);
+    if(bagOpen||player.attack>0){dx=0;dy=0;}
+    player.moving=!!(dx||dy);player.running=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if(player.moving){const n=Math.hypot(dx,dy);dx/=n;dy/=n;player.face=faceFrom(dx,dy,player.face);const oldX=player.x,oldY=player.y;moveActor(player,dx*(player.running?315:180)*dt,dy*(player.running?315:180)*dt);const traveled=Math.hypot(player.x-oldX,player.y-oldY);player.moving=traveled>.01;player.anim+=traveled/(player.running?134:94)*4;}
+    else player.anim=0;
+    if(zombie.hp>0){
+      zombie.hurt=Math.max(0,zombie.hurt-dt);zombie.cooldown=Math.max(0,zombie.cooldown-dt);
+      const zx=player.x-zombie.x,zy=player.y-zombie.y,d=Math.hypot(zx,zy);
+      zombie.face=faceFrom(zx,zy,zombie.face);zombie.moving=false;
+      if(zombie.attack>0){
+        zombie.attack-=dt;
+        if(zombie.attack<.34&&!zombie.attackHit){zombie.attackHit=true;if(d<100&&player.hurt<=0){player.hp=Math.max(0,player.hp-18);player.hurt=1;impact=.4;moveActor(player,zx/Math.max(d,1)*27,zy/Math.max(d,1)*27);sound.noise(.25,.17,400);$('health').style.width=player.hp+'%';$('health-value').textContent=player.hp;toast('물렸다! 거리를 벌려야 한다.');}}
+      }else if(d<760&&zombie.hurt<=0){
+        if(d>77){const oldX=zombie.x,oldY=zombie.y;moveActor(zombie,zx/d*(d<220?139:86)*dt,zy/d*(d<220?139:86)*dt);const traveled=Math.hypot(zombie.x-oldX,zombie.y-oldY);zombie.moving=traveled>.01;zombie.anim+=traveled/(d<220?112:96)*4;}
+        else if(zombie.cooldown<=0){zombie.attack=.85;zombie.attackHit=false;zombie.cooldown=1.8;sound.tone(85,.3,.05,'sawtooth',48);}
+        $('objective').textContent='감염자를 피하거나 주먹으로 밀쳐내세요.';
+      }
+      if(player.attack>0&&player.attack<.30&&zombie.hitId!==player.attackId){
+        const [fx,fy]=direction(player.face),alignment=(zx*fx+zy*fy)/Math.max(d,1);
+        if(d<145&&alignment<-.4){zombie.hitId=player.attackId;zombie.hp-=25;zombie.hurt=.55;zombie.attack=0;zombie.cooldown=.9;punchHits++;moveActor(zombie,-zx/Math.max(d,1)*55,-zy/Math.max(d,1)*55);sound.noise(.2,.25,430);impact=.16;toast(zombie.hp>0?'주먹이 닿았다. 잠깐의 틈이 생겼다.':'감염자가 쓰러졌다. 객실은 잠시 조용해졌다.');}
+      }
+    }else $('objective').textContent='감염자를 제압했다. 객실과 가방을 확인하세요.';
+    if(player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
+    // Keep the protagonist's body center at screen center in BOTH axes. Never
+    // clamp to the map rectangle: outside the supplied map is simply black.
+    cameraX=player.x;cameraY=player.y-54;
+    $('toast').style.opacity=gameSeconds<toastUntil?1:0;
+  }
+
+  function sprite(name,row,col,x,y,height,alpha=1) {
+    const s=sheets[name],f=s.frames[row][col];
+    const standard=s.frames[0][0].h,scale=height/standard;
+    ctx.save();ctx.globalAlpha=alpha;
+    ctx.drawImage(s.image,f.x,f.y,f.w,f.h,Math.round(x-f.anchorX*scale),Math.round(y-f.h*scale),Math.round(f.w*scale),Math.round(f.h*scale));ctx.restore();
+  }
+  function drawActor(a,isStudent){
+    if(!isStudent&&a.hp<=0){ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#392b2b';ctx.beginPath();ctx.ellipse(a.x,a.y,38,12,0,0,Math.PI*2);ctx.fill();ctx.restore();return;}
+    ctx.fillStyle='#02080b66';ctx.beginPath();ctx.ellipse(a.x,a.y-3,26,9,0,0,Math.PI*2);ctx.fill();
+    let name,col=0;
+    if(isStudent){
+      name='studentMove';
+      if(bagOpen){name='studentAction';col=4+Math.min(3,Math.floor(bagTime*5));}
+      else if(a.attack>0){name='studentAction';col=Math.min(3,Math.floor((.48-a.attack)/.12));}
+      else if(a.moving)col=Math.floor(a.anim)%4+(a.running?4:0);
+    }else{
+      name='zombieMove';
+      if(a.hurt>0){name='zombieAction';col=4+Math.min(3,Math.floor((.55-a.hurt)*7));}
+      else if(a.attack>0){name='zombieAction';col=Math.min(3,Math.floor((.85-a.attack)*4/.85));}
+      else if(a.moving)col=Math.floor(a.anim)%4+(Math.hypot(a.x-player.x,a.y-player.y)<220?4:0);
+    }
+    const alpha=isStudent&&a.hurt>0?.65+.35*Math.sin(gameSeconds*27):1;
+    sprite(name,a.face,col,a.x,a.y,isStudent?116:111,alpha);
+    if(!isStudent&&a.hp<100){ctx.fillStyle='#101719';ctx.fillRect(a.x-24,a.y-123,48,3);ctx.fillStyle='#a75046';ctx.fillRect(a.x-24,a.y-123,48*a.hp/100,3);}
+  }
+  function renderGame() {
+    ctx.fillStyle='#000000';ctx.fillRect(0,0,W,H);
+    ctx.save();ctx.translate(W/2-cameraX,H/2-cameraY);
+    if(impact>0&&!reducedMotion)ctx.translate(Math.sin(gameSeconds*91)*impact*13,Math.cos(gameSeconds*71)*impact*7);
+    ctx.drawImage(images.map,0,0,world.w,world.h);
+    [player,zombie].sort((a,b)=>a.y-b.y).forEach(a=>drawActor(a,a===player));
+    ctx.fillStyle='rgba(4,13,20,.17)';ctx.fillRect(0,0,world.w,world.h);
+    ctx.restore();
+    const vignette=ctx.createRadialGradient(W*.5,H*.5,H*.2,W*.5,H*.5,W*.65);vignette.addColorStop(0,'#0000');vignette.addColorStop(1,'#000b');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
+    if(gameFade>0){ctx.fillStyle=`rgba(0,0,0,${gameFade})`;ctx.fillRect(0,0,W,H);}
+  }
+
+  function frame(now){
+    const dt=Math.min((now-last)/1000,.05);last=now;
+    if(ready){
+      if(mode==='intro'){elapsed+=dt;renderIntro(elapsed);}
+      else if(mode==='game'||mode==='over'){if(mode==='game')updateGame(dt);renderGame();}
+      else{ctx.fillStyle='#050b10';ctx.fillRect(0,0,W,H);}
+    }
+    requestAnimationFrame(frame);
+  }
+  $('start').disabled=true;
+  $('start').addEventListener('click',startIntro);
+  $('skip').addEventListener('click',startGame);
+  $('audio-toggle').addEventListener('click',async()=>{await sound.unlock();sound.setMuted(!muted);});
+  $('fullscreen').addEventListener('click',async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen();}catch(_){toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
+  });
+  $('close-bag').addEventListener('click',toggleBag);
+  $('resume').addEventListener('click',()=>setPause(false));
+  $('restart').addEventListener('click',startIntro);
+  $('back-title').addEventListener('click',toTitle);
+  $('over-title').addEventListener('click',toTitle);
+  $('retry').addEventListener('click',startGame);
+  addEventListener('keydown',e=>{
+    if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+    if(e.target instanceof HTMLButtonElement&&(e.code==='Enter'||e.code==='Space'))return;
+    if(mode==='title'&&ready&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['Tab','ShiftLeft','ShiftRight','Escape'].includes(e.code)){startIntro();return;}
+    if(e.code==='Escape'){if(mode==='intro')startGame();else if(mode==='game'){if(bagOpen)toggleBag();else setPause(!paused);}return;}
+    if(mode!=='game')return;
+    if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
+    if(e.code==='Space'&&!e.repeat){attack();return;}
+    if(!paused)keys.add(e.code);
+  });
+  addEventListener('keyup',e=>keys.delete(e.code));
+  addEventListener('blur',()=>{keys.clear();if(mode==='game'&&!paused)setPause(true);});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){keys.clear();sound.stopRail();if(mode==='intro'&&'speechSynthesis' in window)speechSynthesis.pause();}
+    else{last=performance.now();if(mode==='intro'&&!muted&&'speechSynthesis' in window)speechSynthesis.resume();}
+  });
+  // Read-only state makes visual QA reproducible without exposing game mutation.
+  window.DEAD_SEOUL={snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,player:player&&{x:Math.round(player.x),y:Math.round(player.y),hp:player.hp,face:player.face,moving:player.moving,frame:Math.floor(player.anim)%4},camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),hp:zombie.hp},punchHits,assets:Object.keys(images)})};
+  Promise.all([
+    loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
+    loadImage('studentMove','assets/student-move.png'),loadImage('studentAction','assets/student-action.png'),
+    loadImage('zombieMove','assets/zombie-move.png'),loadImage('zombieAction','assets/zombie-action.png')
+  ]).then(()=>{
+    for(const name of ['studentMove','studentAction','zombieMove','zombieAction'])prepareSheet(name);
+    prepareIntro();ready=true;$('start').disabled=false;show('loading',false);
+  }).catch(error=>{show('loading',false);$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
+  requestAnimationFrame(frame);
+})();

@@ -1,0 +1,20 @@
+# Local tooling, account configuration and secrets
+node_modules/
+.codex/
+.agents/
+.aws/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+*.log
+
+# Reproducible handoff archives and temporary verification output
+*.zip
+/dead-seoul-html-prototype-*/
+tmp/
+coverage/
+.DS_Store
+Thumbs.db

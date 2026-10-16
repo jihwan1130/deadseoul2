@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080e13">
+  <title>DEAD:SEOUL — 마지막 등교길</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="screen" aria-label="DEAD:SEOUL 게임 화면"></canvas>
+    <section id="title" class="layer title-screen">
+      <div class="title-shade"></div>
+      <div class="title-content">
+        <p class="eyebrow">마지막으로, 평범했던 아침.</p>
+        <h1>DEAD<span>:</span>SEOUL</h1>
+        <p class="subtitle">살아남아야 할 이유는, 아직 모른다.</p>
+        <button id="start" class="start-button">등교하기 <span>↵</span></button>
+        <p class="start-hint">아무 키나 눌러 시작</p>
+      </div>
+      <footer><span>서울 · 어느 평범한 아침</span><span>PROTOTYPE 0.1</span></footer>
+    </section>
+    <section id="cinema" class="layer hidden" aria-label="도입부">
+      <div class="cinema-top"><span id="chapter">01 — 평범한 아침</span><button id="skip">도입부 건너뛰기 <kbd>ESC</kbd></button></div>
+      <div id="dialog" class="dialog hidden" aria-live="polite"><span id="speaker"></span><p id="line"></p><span class="dialog-dot">▾</span></div>
+      <div class="cinema-bottom"><span id="location">서울 · 한강철교</span><span id="timecode">07:42 AM</span></div>
+      <div id="eyelid-top" class="eyelid top"></div><div id="eyelid-bottom" class="eyelid bottom"></div>
+      <div id="impact-flash"></div><div id="blackout"></div>
+      <p id="transition-text"></p>
+    </section>
+    <section id="hud" class="layer hidden" aria-label="플레이 정보">
+      <div class="hud-top"><div><span class="hud-overline">DEAD:SEOUL / CHAPTER 01</span><h2>멈춰버린 등교길</h2><p id="objective">열차 안을 확인하세요.</p></div><div class="vitals"><span>체력</span><div class="health-track"><i id="health"></i></div><span id="health-value">100</span></div></div>
+      <div class="hud-bottom"><p><kbd>W A S D</kbd> 이동　<kbd>SHIFT</kbd> 달리기　<kbd>SPACE</kbd> 주먹　<kbd>TAB</kbd> 가방</p><span>지하 구간 · 전력 불안정</span></div>
+      <p id="toast" role="status"></p>
+    </section>
+    <aside id="inventory" class="panel hidden" aria-label="가방"><p class="eyebrow">소지품</p><h2>짙은 갈색 가방</h2><p>아침에 챙긴 물건들이 그대로 남아 있다.</p><div class="inventory-item"><span>▤</span><div><strong>교과서와 공책</strong><small>언제나와 같은 등교 준비.</small></div></div><div class="inventory-item"><span>◉</span><div><strong>휴대전화</strong><small>통신 불가 · 배터리 23%</small></div></div><div class="inventory-item"><span>▱</span><div><strong>교통카드</strong><small>다시 쓸 수 있을까.</small></div></div><button id="close-bag">가방 닫기 <kbd>TAB</kbd></button></aside>
+    <section id="pause" class="modal hidden"><div><p class="eyebrow">PAUSED</p><h2>잠시 숨을 고른다.</h2><button id="resume">계속하기</button><button id="restart">도입부 다시 보기</button><button id="back-title">타이틀로</button></div></section>
+    <section id="gameover" class="modal hidden"><div><p class="eyebrow danger">DEAD:SEOUL</p><h2>등교길은 여기서 멈췄다.</h2><p>거리를 벌리고, 타이밍을 맞춰 공격하세요.</p><button id="retry">다시 시도</button><button id="over-title">타이틀로</button></div></section>
+    <div class="utility"><button id="audio-toggle" aria-label="소리 켜기/끄기" aria-pressed="false">소리 켜짐</button><button id="fullscreen" aria-label="전체 화면">전체 화면</button></div>
+    <p id="loading">도시의 신호를 기다리는 중…</p>
+    <p id="error" class="hidden" role="alert"></p>
+  </main>
+  <script src="game.js?v=0.1.1"></script>
+</body>
+</html>

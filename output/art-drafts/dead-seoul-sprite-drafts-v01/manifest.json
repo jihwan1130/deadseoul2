@@ -1,0 +1,58 @@
+{
+  "status": "visual animation drafts",
+  "generator": "built-in image_gen",
+  "width": 1774,
+  "height": 887,
+  "alpha": true,
+  "columns": 8,
+  "rows": 4,
+  "directionsByRow": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "framesPerActionPerDirection": 4,
+  "totalSelectedPoses": 128,
+  "posesPerCharacter": 64,
+  "sheets": [
+    {
+      "file": "student-walk-run.png",
+      "character": "student",
+      "actions": [
+        "walk",
+        "run"
+      ]
+    },
+    {
+      "file": "student-punch-backpack-v02.png",
+      "character": "student",
+      "actions": [
+        "punch",
+        "backpack_open"
+      ]
+    },
+    {
+      "file": "zombie-walk-lunge.png",
+      "character": "zombie",
+      "actions": [
+        "walk",
+        "lunge"
+      ]
+    },
+    {
+      "file": "zombie-bite-hit.png",
+      "character": "zombie",
+      "actions": [
+        "bite",
+        "hit_recoil"
+      ]
+    }
+  ],
+  "notes": [
+    "Direction rows and action blocks visually reviewed as 8 by 4 layouts.",
+    "Exact frame rectangles are not finalized. Canvas dimensions are not divisible by grid counts.",
+    "Some perspective, limb and backpack continuity variations remain; manual animation cleanup is required before engine use.",
+    "student-punch-backpack.png is the earlier version; use student-punch-backpack-v02.png as current draft."
+  ]
+}

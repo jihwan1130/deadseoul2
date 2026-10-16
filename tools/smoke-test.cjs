@@ -1,0 +1,94 @@
+/* Execute real game.js in a minimal DOM/Canvas harness. No browser dependency. */
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+const readPNG = require('./png-read.cjs');
+const root = path.resolve(__dirname, '..');
+const handlers = new Map(), nodes = new Map();
+let raf, now = 0;
+const preparedTextures=[];
+function gradient(){return {addColorStop(){}};}
+function context(){let pixels;return new Proxy({
+  drawImage(image,x,y,...rest){if(!rest.length&&image.data)pixels=new Uint8ClampedArray(image.data);},
+  getImageData(x,y,w,h){return {data:pixels?new Uint8ClampedArray(pixels):new Uint8ClampedArray(w*h*4)};},
+  putImageData(texture){preparedTextures.push(texture.data);pixels=texture.data;},
+  createRadialGradient:gradient,createLinearGradient:gradient,
+}, {get(target,key){return key in target?target[key]:(()=>{});},set(target,key,value){target[key]=value;return true;}});}
+class Element {
+  constructor(id=''){this.id=id;this.style={};this.dataset={};this.textContent='';this.disabled=false;this.listeners={};this.classes=new Set();this.classList={toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k),remove:k=>this.classes.delete(k),add:k=>this.classes.add(k)};}
+  addEventListener(name,fn){this.listeners[name]=fn;}
+  setAttribute(){}
+  getContext(){return this.context||(this.context=context());}
+}
+class Button extends Element{}
+const buttons=new Set(['start','skip','audio-toggle','fullscreen','close-bag','resume','restart','back-title','over-title','retry']);
+function node(id){if(!nodes.has(id))nodes.set(id,buttons.has(id)?new Button(id):new Element(id));return nodes.get(id);}
+const imageRequests=[];
+class LocalImage{
+  set src(src){
+    const file=path.join(root,src);imageRequests.push(src);
+    const decoded=readPNG(file);Object.assign(this,decoded);
+    queueMicrotask(()=>this.onload());
+  }
+}
+const sandbox={console,Math,Promise,Uint8ClampedArray,Image:LocalImage,HTMLButtonElement:Button,
+  document:{getElementById:node,createElement:()=>new Element(),addEventListener(){},hidden:false},
+  performance:{now:()=>now},matchMedia:()=>({matches:false}),
+  localStorage:{getItem:()=>null,setItem(){}},
+  addEventListener:(name,fn)=>handlers.set(name,fn),
+  requestAnimationFrame:fn=>{raf=fn;},
+};
+sandbox.window=sandbox;
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(path.join(root,'game.js'),'utf8'),sandbox,{filename:'game.js'});
+const state=()=>sandbox.DEAD_SEOUL.snapshot();
+function step(seconds){for(let t=0;t<seconds-.00001;t+=.05){now+=50;raf(now);}}
+function key(code,type='keydown',repeat=false){handlers.get(type)({code,repeat,target:node('screen'),preventDefault(){}});}
+function click(id){nodes.get(id).listeners.click();}
+(async()=>{
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(state().ready,true);assert.equal(imageRequests.length,6);
+  assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
+  for(let sheet=0;sheet<4;sheet++){
+    const original=readPNG(path.join(root,imageRequests[sheet+2])).data;
+    const shaded=preparedTextures[sheet];
+    let sourceLight=0,shadedLight=0,opaque=0;
+    for(let i=0;i<original.length;i+=4){assert.equal(shaded[i+3],original[i+3],'ambient lighting preserves alpha');if(original[i+3]>200){sourceLight+=original[i]+original[i+1]+original[i+2];shadedLight+=shaded[i]+shaded[i+1]+shaded[i+2];opaque++;}}
+    assert.ok(opaque>1000);assert.ok(shadedLight/sourceLight<.75,'all character actions receive darker ambient light');
+  }
+  click('start');assert.equal(state().mode,'intro');
+  step(3);assert.equal(node('speaker').textContent,'도윤 · 혼잣말');assert.match(node('line').textContent,/오늘도/);
+  step(9.3);assert.ok(parseFloat(node('eyelid-top').style.height)>20,'drowsy eyelid closes');
+  step(7);assert.match(node('location').textContent,/지하/,'tunnel precedes emergency');
+  step(4);assert.equal(node('speaker').textContent,'차내 비상 방송');
+  step(9);assert.equal(Number(node('blackout').style.opacity),1,'collision goes black');
+  step(4);assert.equal(state().mode,'game','full cinematic transitions into gameplay');
+  const spawn=state().player.x;
+  assert.equal(state().camera.x,state().player.x,'centered from spawn without map clamp');
+  assert.equal(state().camera.y,state().player.y-54,'body is vertically centered');
+  key('KeyD');step(1);key('KeyD','keyup');assert.ok(state().player.x>spawn+150,'walking moves');
+  assert.equal(state().camera.x,state().player.x,'camera follows horizontal movement');
+  const walkEnd=state().player.x;
+  key('KeyD');key('ShiftLeft');step(1);key('KeyD','keyup');key('ShiftLeft','keyup');assert.ok(state().player.x>walkEnd+280,'running is faster');
+  key('Tab');assert.equal(state().bagOpen,true);const bagX=state().player.x;
+  key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,bagX,'bag prevents movement');
+  key('Tab');assert.equal(state().bagOpen,false);
+  key('Escape');assert.equal(state().paused,true);const pausedX=state().player.x;
+  key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,pausedX);key('Escape');assert.equal(state().paused,false);
+  key('KeyW');step(5);key('KeyW','keyup');assert.ok(state().player.y>=555,'seat collision boundary');
+  assert.equal(state().player.moving,false,'blocked movement stops walking');
+  assert.equal(state().camera.y,state().player.y-54,'camera follows vertical movement');
+  key('KeyS');step(.7);key('KeyS','keyup');
+  key('KeyD');key('ShiftLeft');step(2.4);key('KeyD','keyup');key('ShiftLeft','keyup');
+  assert.ok(state().player.x>1500,'central gangway is passable');
+  const zombieBefore=state().zombie.x;step(1);assert.ok(state().zombie.x<zombieBefore,'zombie tracks nearby player');
+  key('KeyD');step(1);key('KeyD','keyup');
+  for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('Space');step(.65);}
+  assert.ok(state().punchHits>0,'fist attack hits and staggers zombie');
+  assert.ok(state().zombie.hp<100,'zombie loses health');
+  click('back-title');assert.equal(state().mode,'title');click('start');step(.2);click('skip');assert.equal(state().mode,'game','skip transitions cleanly');assert.equal(state().player.hp,100,'restarting resets health');
+  click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
+  console.log('PASS: real PNG loading, alpha-preserving darker ambient lighting on all 4 sheets, centered two-axis camera, blocked gait, 36-second cinematic, walk/run, gangway, inventory, pause, tracking, combat, reset and skip.');
+  console.log('Visual/audio playback not validated: no connected browser in this session.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

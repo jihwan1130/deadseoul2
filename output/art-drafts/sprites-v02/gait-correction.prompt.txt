@@ -1,0 +1,11 @@
+Built-in image_gen, edits to original 8x4 movement sheets. Correct contact/passing/opposite contact/passing in left and right walk cycles.
+Use case: precise-object-edit. Correct this existing pixel-art 8-column x 4-row locomotion sprite sheet. Preserve exact canvas size, 32-cell layout, same character identity/outfit/backpack if present, compact proportions, overhead camera, palette and transparent alpha. This is a WALK ANIMATION correction, not a redesign.
+Change ONLY WALK frames in row 2 LEFT facing and row 3 RIGHT facing, columns 1-4. Leave all other cells unchanged including run/lunge columns5-8 and up/down rows.
+Current error: all four side-walk poses keep the legs spread apart, repeating almost the same stride. Required correction: clear alternating CONTACT -> PASSING -> OPPOSITE CONTACT -> PASSING, with feet visibly CROSSING under the hips during frames2 and4.
+In each corrected row:
+column1: near leg forward, far leg behind, wide planted contact stride.
+column2: NEARLY TOGETHER LEGS, the far foot swings under hips PAST the supporting near knee, lifted foot slightly off ground, near supporting leg nearly straight beneath torso. Narrow passing silhouette, NOT a wide stride.
+column3: FAR leg forward planted, NEAR leg behind. Opposite contact from col1, far leg darker, near leg lighter; opposite arm forward.
+column4: NEARLY TOGETHER LEGS, near foot swings under hips PAST the supporting far knee, lifted foot, far leg supporting under torso. Narrow passing silhouette opposite col2.
+Feet exchange front/back positions and knee bends, with clearly distinct LIGHT near-leg and DARK far-leg shading so swapping remains visible. The knee of swinging leg bends. Do not keep the same foot forward in all cells. Do not just raise/lower entire body. Anatomically coherent opposite arm swing. Head, torso and backpack stable.
+row2 all face LEFT; row3 all face RIGHT; mirror the gait logic appropriately. Clean transparent background, no labels, no arrows, no ghosting, no extra limbs. Complete exact 8x4 sheet with only those eight side-walk poses corrected.
