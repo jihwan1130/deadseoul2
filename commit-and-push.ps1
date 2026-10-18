@@ -1,5 +1,5 @@
 # Run in your own PowerShell session if the agent's Git/network sandbox blocks publishing.
-param([string]$CommitMessage = 'Normalize map and character rendering to a shared logical pixel grid')
+param([string]$CommitMessage = 'Fix animation scale and add elevated jump interactions')
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
@@ -32,7 +32,7 @@ if ($LASTEXITCODE -ne 0) {
     Invoke-ProjectGit branch -M main
 }
 
-$projectFiles = @('.gitignore', '.gitattributes', 'index.html', 'style.css', 'game.js', 'pixel-grid.js', 'package.json', 'README.md', 'ART_DIRECTION.md', 'start-game.cmd', 'commit-and-push.ps1', 'assets', 'tools', 'output/art-drafts')
+$projectFiles = @('.gitignore', '.gitattributes', 'index.html', 'style.css', 'game.js', 'pixel-grid.js', 'world-physics.js', 'package.json', 'README.md', 'ART_DIRECTION.md', 'start-game.cmd', 'commit-and-push.ps1', 'assets', 'tools', 'output/art-drafts', 'output/sprites-v04')
 $projectFiles = @($projectFiles | Where-Object { Test-Path -LiteralPath $_ })
 Invoke-ProjectGit add -- @projectFiles
 & git diff --cached --quiet

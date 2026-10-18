@@ -4,6 +4,7 @@ const path=require('node:path');
 const read=require('./png-read.cjs'),write=require('./png-write.cjs');
 const {resample}=require('../pixel-grid.js');
 const [character,motionFile,sideFile,actionFile]=process.argv.slice(2);
+const retainBackBag=process.argv.includes('--retain-back-bag');
 if(!['student','zombie'].includes(character)||!actionFile)throw Error('Expected character, motion, side and actions PNG paths');
 function source(file,columns,rows){
   const img=read(file),frames=[],visited=new Uint8Array(img.width*img.height),components=[];
@@ -46,6 +47,7 @@ function pack(columns,rows,pick,file){
   write(path.resolve(__dirname,'../assets',file),{width,height,data});
   console.log(`${file}: ${columns}x${rows}, ${columns*rows} poses, transparent equal cells`);
 }
-const motion=source(motionFile,8,6),side=source(sideFile,4,4),action=source(actionFile,6,character==='student'?9:6);
-pack(8,6,(r,c)=>r===1?[side,c]:r===4?[side,8+c]:[motion,r*8+c],`${character}-motion.png`);
-pack(6,character==='student'?9:6,(r,c)=>[action,r*6+c],`${character}-actions.png`);
+const motion=source(motionFile,8,6),side=sideFile==='-'?null:source(sideFile,4,4),action=source(actionFile,6,retainBackBag?8:character==='student'?9:6);
+const previous=retainBackBag?source(path.resolve(__dirname,'../assets/student-actions.png'),6,9):null;
+pack(8,6,(r,c)=>side&&r===1?[side,c]:side&&r===4?[side,8+c]:[motion,r*8+c],`${character}-motion.png`);
+pack(6,character==='student'?9:6,(r,c)=>previous&&r===5?[previous,r*6+c]:previous&&r===4&&c===3?[previous,r*6+c]:[action,(previous&&r>5?r-1:r)*6+c],`${character}-actions.png`);

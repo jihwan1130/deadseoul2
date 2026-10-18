@@ -9,19 +9,28 @@ const handlers = new Map(), nodes = new Map();
 let raf, now = 0;
 const preparedTextures=[];
 const atlasDraws=[];
+const bakedAtlases=new Map(),bakedPatches=[];
 function gradient(){return {addColorStop(){}};}
-function context(){let pixels;return new Proxy({
+function context(owner){let pixels;return new Proxy({
   createImageData(w,h){return{width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},
   drawImage(image,x,y,...rest){if(!rest.length&&image.data)pixels=new Uint8ClampedArray(image.data);if(rest.length===6)atlasDraws.push([rest[0],rest[1],rest[4],rest[5]]);},
   getImageData(x,y,w,h){return {data:pixels?new Uint8ClampedArray(pixels):new Uint8ClampedArray(w*h*4)};},
-  putImageData(texture){preparedTextures.push(texture.data);pixels=texture.data;},
+  putImageData(texture,x=0,y=0){
+    preparedTextures.push(texture.data);pixels=texture.data;
+    if(texture.width<=128&&texture.height<=96){
+      bakedPatches.push(texture);
+      if(!bakedAtlases.has(owner))bakedAtlases.set(owner,{width:owner.width,height:owner.height,data:new Uint8ClampedArray(owner.width*owner.height*4)});
+      const atlas=bakedAtlases.get(owner);
+      for(let row=0;row<texture.height;row++)atlas.data.set(texture.data.subarray(row*texture.width*4,(row+1)*texture.width*4),((y+row)*atlas.width+x)*4);
+    }
+  },
   createRadialGradient:gradient,createLinearGradient:gradient,
 }, {get(target,key){return key in target?target[key]:(()=>{});},set(target,key,value){target[key]=value;return true;}});}
 class Element {
   constructor(id=''){this.id=id;this.style={};this.dataset={};this.textContent='';this.disabled=false;this.listeners={};this.classes=new Set();this.classList={toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k),remove:k=>this.classes.delete(k),add:k=>this.classes.add(k)};}
   addEventListener(name,fn){this.listeners[name]=fn;}
   setAttribute(){}
-  getContext(){return this.context||(this.context=context());}
+  getContext(){return this.context||(this.context=context(this));}
 }
 class Button extends Element{}
 const buttons=new Set(['start','skip','audio-toggle','fullscreen','close-bag','resume','restart','back-title','over-title','retry']);
@@ -29,6 +38,7 @@ function node(id){if(!nodes.has(id))nodes.set(id,buttons.has(id)?new Button(id):
 const imageRequests=[];
 class LocalImage{
   set src(src){
+    src=src.split('?')[0];
     const file=path.join(root,src);imageRequests.push(src);
     const decoded=readPNG(file);Object.assign(this,decoded);
     queueMicrotask(()=>this.onload());
@@ -44,6 +54,7 @@ const sandbox={console,Math,Promise,Uint8ClampedArray,Image:LocalImage,HTMLButto
 sandbox.window=sandbox;
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(path.join(root,'pixel-grid.js'),'utf8'),sandbox,{filename:'pixel-grid.js'});
+vm.runInContext(fs.readFileSync(path.join(root,'world-physics.js'),'utf8'),sandbox,{filename:'world-physics.js'});
 vm.runInContext(fs.readFileSync(path.join(root,'game.js'),'utf8'),sandbox,{filename:'game.js'});
 const state=()=>sandbox.DEAD_SEOUL.snapshot();
 let peakLight=0;const litDirections=[];
@@ -62,6 +73,37 @@ function click(id){nodes.get(id).listeners.click();}
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(state().ready,true);assert.equal(imageRequests.length,8);
   assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
+  const atlasNames=['studentIdle','zombieIdle','studentMotion','zombieMotion','studentAction','zombieAction'];
+  const atlases=Object.fromEntries([...bakedAtlases.values()].map((atlas,i)=>[atlasNames[i],atlas]));
+  function renderedHeight(name,row,col){
+    const a=atlases[name];let top=96,bottom=-1;
+    for(let y=0;y<96;y++)for(let x=0;x<128;x++)if(a.data[((row*96+y)*a.width+col*128+x)*4+3]>200){top=Math.min(top,y);bottom=Math.max(bottom,y);}
+    return bottom-top+1;
+  }
+  for(const [prefix,target] of [['student',46],['zombie',44]]){
+    for(let row=0;row<4;row++)assert.ok(Math.abs(renderedHeight(prefix+'Idle',row,0)-target)<=1,'actual standing pixels match configured height in every direction');
+    for(let row=0;row<3;row++){
+      for(const frame of [0,4])assert.ok(Math.abs(renderedHeight(prefix+'Motion',row,frame)-target)<=3,`${prefix} walking cannot shrink when leaving idle`);
+      assert.ok(Math.abs(renderedHeight(prefix+'Action',row,0)-target)<=3,`${prefix} upright attack keeps full character scale`);
+    }
+  }
+  if(process.env.DS_QA_PROOF){
+    const width=6*128,height=4*96,data=new Uint8ClampedArray(width*height*4);
+    for(let i=0;i<data.length;i+=4){data[i]=48;data[i+1]=64;data[i+2]=69;data[i+3]=255;}
+    for(let facing=0;facing<4;facing++){
+      const row=facing===0?0:facing===3?2:1,mirror=facing===2;
+      const poses=[['studentIdle',facing,0],['studentMotion',row,0],['studentMotion',row+3,2],['studentAction',row,2],['studentAction',row+6,5],['studentAction',row+6,2]];
+      poses.forEach(([name,r,c],col)=>{
+        const a=atlases[name];
+        for(let y=0;y<96;y++)for(let x=0;x<128;x++){
+          const sx=mirror&&col!==0?127-x:x,src=((r*96+y)*a.width+c*128+sx)*4,dst=((facing*96+y)*width+col*128+x)*4;
+          if(a.data[src+3])data.set(a.data.subarray(src,src+4),dst);
+        }
+      });
+    }
+    fs.mkdirSync(path.join(root,'tmp'),{recursive:true});require('./png-write.cjs')(path.join(root,'tmp/character-scale.png'),{width,height,data});
+    console.log('QA proof: tmp/character-scale.png (idle / walk / run / punch / jump recovery / tucked jump; four facings)');
+  }
   // The load-time bake only removes warm daylight saturation. Darkening and
   // tinting moved to the runtime grade, where lamps can modulate them.
   const chroma=(d,i)=>Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]);
@@ -157,7 +199,15 @@ function click(id){nodes.get(id).listeners.click();}
   assert.equal(state().camera.y,state().player.y-54,'camera follows vertical movement');
   key('KeyS');step(.7);key('KeyS','keyup');
   key('KeyD');key('ShiftLeft');step(2.4);key('KeyD','keyup');key('ShiftLeft','keyup');
-  assert.ok(state().player.x>1500,'central gangway is passable');
+  assert.ok(state().player.x<1400,'first raised step blocks walking');
+  key('Space');key('KeyD');step(.32);key('KeyD','keyup');step(.6);
+  assert.equal(state().player.z,24,'real keyboard jump lands on first platform');
+  assert.ok(state().player.pose.contacts.length>0,'standing above floor has platform foot contacts');
+  assert.ok(Math.abs(state().player.pose.drawY-(state().player.y-24))<=2,'standing sprite is drawn ON the platform elevation');
+  key('Space');key('KeyD');key('ShiftLeft');step(.5);key('KeyD','keyup');key('ShiftLeft','keyup');step(.4);
+  assert.equal(state().player.z,48,'second jump crosses gap and lands on higher platform');
+  key('KeyD');key('ShiftLeft');step(.6);key('KeyD','keyup');key('ShiftLeft','keyup');step(.3);
+  assert.ok(state().player.x>1605,'jumping through the gangway reaches other car');assert.equal(state().player.z,0);
   const zombieBefore=state().zombie.x;step(1);assert.ok(state().zombie.x<zombieBefore,'zombie tracks nearby player');
   key('KeyD');step(1);key('KeyD','keyup');
   for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('KeyQ');step(.65);}
