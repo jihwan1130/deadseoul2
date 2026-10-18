@@ -6,26 +6,29 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const GRAVITY=2400,IMPULSE=680,RADIUS=8,STEP=5;
-  const floors=[{x:185,y:545,w:1210,h:389},{x:1395,y:440,w:210,h:395},{x:1605,y:545,w:1210,h:389}];
-  const gaps=[{x:1470,y:440,w:45,h:395}];
+  const floors=[{x:185,y:545,w:1210,h:389},{x:1395,y:440,w:210,h:395},{x:1605,y:545,w:1210,h:389},
+    {x:685,y:455,w:200,h:110},{x:2120,y:455,w:200,h:110}];
+  const gaps=[];
   const surfaces=[
-    {id:'connector-west',label:'연결부 발판',kind:'platform',x:1398,y:520,w:72,h:285,z:24},
-    {id:'connector-east',label:'높은 연결부 발판',kind:'platform',x:1515,y:520,w:78,h:285,z:48},
+    {id:'connector-ramp',label:'객실 연결부',kind:'ramp',x:1395,y:440,w:210,h:395,z:28},
     ...[250,955,1685,2395].map((x,i)=>({id:'seat-north-'+i,label:'좌석',kind:'seat',x,y:502,w:355,h:52,z:54})),
     ...[240,950,1680,2390].map((x,i)=>({id:'seat-south-'+i,label:'좌석',kind:'seat',x,y:885,w:355,h:49,z:54}))
   ];
   const inside=(r,x,y)=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
+  function heightAt(s,x){return s.kind==='ramp'?s.z*Math.max(0,1-Math.abs((x-s.x)/s.w*2-1)):s.z;}
   function at(x,y,maxZ=Infinity){
     let result=maxZ>=0&&floors.some(r=>inside(r,x,y))&&!gaps.some(r=>inside(r,x,y))?{id:'floor',label:'바닥',z:0}:null;
-    for(const s of surfaces)if(s.z<=maxZ&&inside(s,x,y)&&(!result||s.z>result.z))result=s;
+    for(const s of surfaces){
+      const z=heightAt(s,x);
+      if(z<=maxZ&&inside(s,x,y)&&(!result||z>result.z))result=s.kind==='ramp'?{...s,z}:s;
+    }
     return result;
   }
   function probes(x,y){return[[x,y],[x-RADIUS,y],[x+RADIUS,y],[x,y-RADIUS],[x,y+RADIUS]];}
   function support(x,y,maxZ=Infinity){
-    const hits=probes(x,y).map(([px,py])=>at(px,py,maxZ));
-    if(hits.some(h=>!h))return null;
-    // Both feet must fit on a ledge, rather than hanging from a single pixel.
-    const first=hits[0];return hits.every(h=>h.id===first.id)?first:null;
+    // Horizontal collision uses the foot radius. Support uses the foot centre:
+    // mixed seat/floor probes at an edge must not drop us INTO the seat wall.
+    return at(x,y,maxZ);
   }
   function allowed(a,x,y){
     for(const [px,py] of probes(x,y)){
@@ -82,5 +85,5 @@
     }
     return event;
   }
-  return Object.freeze({floors,gaps,surfaces,at,support,init,jump,move,tick,GRAVITY,IMPULSE});
+  return Object.freeze({floors,gaps,surfaces,heightAt,at,support,init,jump,move,tick,GRAVITY,IMPULSE});
 });

@@ -7,6 +7,7 @@
   const { CONFIG: PIXELS, snap: pixelSnap, resample: areaResample, displaySize } = window.DeadSeoulPixels;
   const terrain=window.DeadSeoulWorld;
   let displayZoom = 1, preparedMap;
+  const rampArt=[],foregroundArt=[];
   canvas.width = W; canvas.height = H;
   ctx.imageSmoothingEnabled = false;
   function fitGameCanvas() {
@@ -121,7 +122,7 @@
       const image = new Image();
       image.onload = () => { images[name] = image; resolve(); };
       image.onerror = () => reject(new Error(`이미지를 불러오지 못했습니다: ${src}`));
-      image.src = `${src}?v=0.1.5`;
+      image.src = `${src}?v=0.1.6`;
     });
   }
 
@@ -226,6 +227,59 @@
     const patch=areaResample(pixels,image.width,{x:0,y:0,w:image.width,h:image.height},Math.round(world.w/PIXELS.worldPerPixel),Math.round(world.h/PIXELS.worldPerPixel));
     preparedMap=document.createElement('canvas');preparedMap.width=patch.width;preparedMap.height=patch.height;
     const p=preparedMap.getContext('2d'),tile=p.createImageData(patch.width,patch.height);tile.data.set(patch.data);p.putImageData(tile,0,0);
+    prepareMapLayers(patch);
+  }
+
+  function prepareMapLayers(map){
+    const scale=PIXELS.worldPerPixel;
+    const pixel=(x,y)=>map.data.subarray((y*map.width+x)*4,(y*map.width+x)*4+4);
+    function layer(id,kind,x,y,width,height,data,depth){
+      const image=document.createElement('canvas');image.width=width;image.height=height;
+      image.dataset.worldLayer=id;
+      const c=image.getContext('2d'),tile=c.createImageData(width,height);tile.data.set(data);c.putImageData(tile,0,0);
+      return{id,kind,image,x,y,w:width*scale,h:height*scale,depth};
+    }
+    for(const s of terrain.surfaces.filter(s=>s.kind==='ramp')){
+      const width=Math.round(s.w/scale),baseHeight=Math.round(s.h/scale),peak=Math.ceil(s.z/scale),height=baseHeight+peak;
+      const data=new Uint8ClampedArray(width*height*4),sx=Math.round(s.x/scale),sy=Math.round(s.y/scale);
+      for(let x=0;x<width;x++){
+        const offset=Math.round(peak-terrain.heightAt(s,s.x+(x+.5)*scale)/scale);
+        for(let y=0;y<baseHeight;y++)data.set(pixel(sx+x,sy+y),((y+offset)*width+x)*4);
+        for(let y=baseHeight+offset;y<height;y++)data.set([29,44,51,255],(y*width+x)*4);
+      }
+      rampArt.push(layer(s.id,'ramp',s.x,s.y-peak*scale,width,height,data));
+    }
+    for(const s of terrain.surfaces.filter(s=>s.id.startsWith('seat-south'))){
+      const sx=Math.round(s.x/scale),sy=320,width=Math.round(s.w/scale),height=48;
+      const mask=new Uint8Array(width*height),data=new Uint8ClampedArray(width*height*4);
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+        const [r,g,b]=pixel(sx+x,sy+y);mask[y*width+x]=b>28&&b>r*1.25&&b>g*1.1?1:0;
+      }
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+        const near=mask[y*width+x]||[-1,0,1].some(dy=>[-1,0,1].some(dx=>x+dx>=0&&x+dx<width&&y+dy>=0&&y+dy<height&&mask[(y+dy)*width+x+dx]));
+        if(near)data.set(pixel(sx+x,sy+y),(y*width+x)*4);
+      }
+      foregroundArt.push(layer(s.id,'seat',sx*scale,sy*scale,width,height,data,s.y));
+    }
+    const posts=[290,597,980,1285,1710,2050,2410,2705];
+    posts.forEach((worldX,index)=>{
+      const rough=Math.round(worldX/scale);let centre=rough,best=-1;
+      // Align the narrow rod to its actual metal pixels in the map.
+      for(let x=rough-8;x<=rough+8;x++){
+        let score=0;
+        for(let y=110;y<193;y++){
+          const [r,g,b]=pixel(x,y),lo=Math.min(r,g,b),hi=Math.max(r,g,b);
+          if(lo>48&&hi-lo<65)score+=lo;
+        }
+        if(score>best){best=score;centre=x;}
+      }
+      const width=7,height=110,sx=centre-3,sy=100,data=new Uint8ClampedArray(width*height*4);
+      for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+        const half=y<6?2:y>height-9?3:1;
+        if(Math.abs(x-3)<=half)data.set(pixel(sx+x,sy+y),(y*width+x)*4);
+      }
+      foregroundArt.push(layer('pole-north-'+index,'pole',sx*scale,sy*scale,width,height,data,560));
+    });
   }
 
   function prepareIntro() {
@@ -276,7 +330,7 @@
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     $('health').style.width = '100%'; $('health-value').textContent = '100';
     $('objective').textContent = '열차 안을 확인하세요.';
-    toast('Space로 좌석에 올라갈 수 있다. 연결부 틈은 달리며 점프하자.', 6);
+    toast('Space로 좌석에 올라갈 수 있다. 객실 연결부는 걸어서 넘어가자.', 6);
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -595,34 +649,18 @@
     const alpha=isStudent&&a.hurt>0?.65+.35*Math.sin(gameSeconds*27):1;
     sprite(pose,drawX,drawY,alpha,light);
     a.renderPose={sheet:pose.name,row:pose.row,frame:pose.phase??pose.col,idle:!!pose.idle,mirrored:!!pose.mirror,bodyHeight:sheets[pose.name].frames[pose.row][pose.col].pixelHeight,drawY,contacts:contacts.map(p=>({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}))};
-    if(!isStudent&&a.hp<100){ctx.fillStyle='#101719';ctx.fillRect(a.x-24,a.y-123,48,3);ctx.fillStyle='#a75046';ctx.fillRect(a.x-24,a.y-123,48*a.hp/100,3);}
   }
   function drawTerrain(){
-    // The broken centre is an actual void. Steel steps have a visible top
-    // and front face at the exact same elevation used by collision/landing.
-    for(const gap of terrain.gaps){
-      ctx.fillStyle='#040709';ctx.fillRect(gap.x,gap.y,gap.w,gap.h);
-      ctx.fillStyle='#151d21';ctx.fillRect(gap.x+6,gap.y+18,3,gap.h-36);
-      ctx.fillStyle='#080d10';ctx.fillRect(gap.x+20,gap.y+12,gap.w-25,gap.h-24);
-    }
-    for(const s of terrain.surfaces.filter(s=>s.kind==='platform')){
-      const top=s.y-s.z;
-      ctx.fillStyle='#1b292f';ctx.fillRect(s.x,s.y+s.h-s.z,s.w,s.z);
-      ctx.fillStyle='#394d55';ctx.fillRect(s.x,top,s.w,s.h);
-      ctx.fillStyle='#4c6065';ctx.fillRect(s.x+3,top+3,s.w-6,3);
-      ctx.fillStyle='#263a42';
-      for(let y=top+10;y<top+s.h-5;y+=12)ctx.fillRect(s.x+5,y,s.w-10,3);
-      ctx.fillStyle='#7a7250';ctx.fillRect(s.x,top,s.w,4);ctx.fillRect(s.x,top+s.h-4,s.w,4);
-      ctx.fillStyle='#111e23';ctx.fillRect(s.x+s.w-3,top,3,s.h+s.z);
-    }
+    for(const r of rampArt)ctx.drawImage(r.image,r.x,r.y,r.w,r.h);
   }
-  function drawSeatForeground(a){
-    // Front-row bench art is painted into the map. Repaint its foreground
-    // over a floor-level actor's legs, but never over someone on/above it.
-    for(const s of terrain.surfaces){
-      if(!s.id.startsWith('seat-south')||a.z>=s.z||a.y>s.y||a.y<s.y-s.z||a.x<s.x-32||a.x>s.x+s.w+32)continue;
-      ctx.save();ctx.beginPath();ctx.rect(s.x,s.y-s.z,s.w,s.h+s.z);ctx.clip();
-      ctx.drawImage(preparedMap,0,0,world.w,world.h);ctx.restore();
+  function drawMapForeground(a){
+    a.renderOccluders=[];
+    for(const s of foregroundArt){
+      if(a.y>s.depth||a.x<s.x-32||a.x>s.x+s.w+32)continue;
+      if(s.kind==='seat'&&(a.z>=54||a.y<s.y))continue;
+      const bottom=a.y-a.z,top=bottom-120;
+      if(bottom<s.y||top>s.y+s.h)continue;
+      ctx.drawImage(s.image,s.x,s.y,s.w,s.h);a.renderOccluders.push(s.id);
     }
   }
   function renderGame() {
@@ -632,7 +670,7 @@
     if(impact>0&&!reducedMotion)ctx.translate(pixelSnap(Math.sin(gameSeconds*91)*impact*13),pixelSnap(Math.cos(gameSeconds*71)*impact*7));
     ctx.drawImage(preparedMap,0,0,world.w,world.h);
     drawTerrain();
-    [player,zombie].sort((a,b)=>a.y-b.y).forEach(a=>{drawActor(a,a===player);drawSeatForeground(a);});
+    [player,zombie].sort((a,b)=>a.y-b.y).forEach(a=>{drawActor(a,a===player);drawMapForeground(a);});
     ctx.fillStyle='rgba(4,13,20,.17)';ctx.fillRect(0,0,world.w,world.h);
     ctx.restore();
     const vignette=ctx.createRadialGradient(W*.5,H*.5,H*.2,W*.5,H*.5,W*.65);vignette.addColorStop(0,'#0000');vignette.addColorStop(1,'#000b');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
@@ -683,8 +721,9 @@
   window.DEAD_SEOUL={
     atlasMetrics:()=>Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.frames.map(row=>row.map(f=>({width:f.pixelWidth,height:f.pixelHeight})))])),
     terrain:()=>({surfaces:terrain.surfaces.map(s=>({...s})),gaps:terrain.gaps.map(s=>({...s}))}),
+    foreground:()=>foregroundArt.map(({id,kind,x,y,w,h,depth})=>({id,kind,x,y,w,h,depth})),
     snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
-      player:player&&{x:Math.round(player.x),y:Math.round(player.y),z:player.z,vz:player.vz,grounded:player.grounded,surface:player.surface,supportZ:player.supportZ,hp:player.hp,face:player.face,moving:player.moving,jump:player.jump,jumpHeight:player.jumpHeight,attack:player.attack,pose:player.renderPose,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},
+      player:player&&{x:Math.round(player.x),y:Math.round(player.y),z:player.z,vz:player.vz,grounded:player.grounded,surface:player.surface,supportZ:player.supportZ,hp:player.hp,face:player.face,moving:player.moving,jump:player.jump,jumpHeight:player.jumpHeight,attack:player.attack,pose:player.renderPose,occluders:player.renderOccluders,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},
       camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),z:zombie.z,hp:zombie.hp,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),
       rendering:{width:canvas.width,height:canvas.height,integerZoom:displayZoom,logicalWidth:PIXELS.width,logicalHeight:PIXELS.height,worldPerPixel:PIXELS.worldPerPixel,atlasScale:1,atlasHeights:Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.standardHeight]))},
       lights:{count:lights.length,reachingFloor:lights.filter(l=>zones.some(r=>Math.hypot(clamp(l.x,r.x,r.x+r.w)-l.x,clamp(l.y,r.y,r.y+r.h)-l.y)<l.radius)).length}})

@@ -10,13 +10,23 @@ let raf, now = 0;
 const preparedTextures=[];
 const atlasDraws=[];
 const bakedAtlases=new Map(),bakedPatches=[];
+const mapLayers=new Map(),drawTrace=[],enemyBars=[];
 function gradient(){return {addColorStop(){}};}
 function context(owner){let pixels;return new Proxy({
   createImageData(w,h){return{width:w,height:h,data:new Uint8ClampedArray(w*h*4)};},
-  drawImage(image,x,y,...rest){if(!rest.length&&image.data)pixels=new Uint8ClampedArray(image.data);if(rest.length===6)atlasDraws.push([rest[0],rest[1],rest[4],rest[5]]);},
+  drawImage(image,x,y,...rest){
+    if(!rest.length&&image.data)pixels=new Uint8ClampedArray(image.data);
+    if(rest.length===6)atlasDraws.push([rest[0],rest[1],rest[4],rest[5]]);
+    if(owner.id==='screen'){
+      if(image.dataset?.worldLayer)drawTrace.push({time:now,layer:image.dataset.worldLayer});
+      else if(rest.length===6)drawTrace.push({time:now,layer:'actor'});
+    }
+  },
+  fillRect(x,y,w,h){if(owner.id==='screen'&&this.fillStyle==='#a75046')enemyBars.push({x,y,w,h});},
   getImageData(x,y,w,h){return {data:pixels?new Uint8ClampedArray(pixels):new Uint8ClampedArray(w*h*4)};},
   putImageData(texture,x=0,y=0){
     preparedTextures.push(texture.data);pixels=texture.data;
+    if(owner.dataset?.worldLayer)mapLayers.set(owner.dataset.worldLayer,{width:texture.width,height:texture.height,data:texture.data});
     if(texture.width<=128&&texture.height<=96){
       bakedPatches.push(texture);
       if(!bakedAtlases.has(owner))bakedAtlases.set(owner,{width:owner.width,height:owner.height,data:new Uint8ClampedArray(owner.width*owner.height*4)});
@@ -73,6 +83,11 @@ function click(id){nodes.get(id).listeners.click();}
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(state().ready,true);assert.equal(imageRequests.length,8);
   assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
+  assert.equal([...mapLayers.keys()].filter(id=>id.startsWith('pole-')).length,8,'map has actual foreground rod layers');
+  for(const [id,layer] of mapLayers)if(id.startsWith('seat-south')){
+    let clear=0,opaque=0;for(let i=3;i<layer.data.length;i+=4){if(layer.data[i])opaque++;else clear++;}
+    assert.ok(clear>layer.width*layer.height*.15&&opaque>100,'bench foreground masks keep floor transparent instead of erasing rectangular areas');
+  }
   const atlasNames=['studentIdle','zombieIdle','studentMotion','zombieMotion','studentAction','zombieAction'];
   const atlases=Object.fromEntries([...bakedAtlases.values()].map((atlas,i)=>[atlasNames[i],atlas]));
   function renderedHeight(name,row,col){
@@ -103,6 +118,17 @@ function click(id){nodes.get(id).listeners.click();}
     }
     fs.mkdirSync(path.join(root,'tmp'),{recursive:true});require('./png-write.cjs')(path.join(root,'tmp/character-scale.png'),{width,height,data});
     console.log('QA proof: tmp/character-scale.png (idle / walk / run / punch / jump recovery / tucked jump; four facings)');
+    const layerWidth=320,layerHeight=260,layerData=new Uint8ClampedArray(layerWidth*layerHeight*4);
+    for(let i=0;i<layerData.length;i+=4)layerData.set([61,72,76,255],i);
+    function pasteLayer(id,left,top){
+      const a=mapLayers.get(id);
+      for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++){
+        const source=(y*a.width+x)*4;if(a.data[source+3])layerData.set(a.data.subarray(source,source+4),((top+y)*layerWidth+left+x)*4);
+      }
+    }
+    for(let i=0;i<8;i++)pasteLayer('pole-north-'+i,5+i*19,5);
+    pasteLayer('connector-ramp',195,5);pasteLayer('seat-south-0',5,145);pasteLayer('seat-south-1',5,205);
+    require('./png-write.cjs')(path.join(root,'tmp/map-layers.png'),{width:layerWidth,height:layerHeight,data:layerData});
   }
   // The load-time bake only removes warm daylight saturation. Darkening and
   // tinting moved to the runtime grade, where lamps can modulate them.
@@ -198,21 +224,25 @@ function click(id){nodes.get(id).listeners.click();}
   assert.equal(state().player.moving,false,'blocked movement stops walking');
   assert.equal(state().camera.y,state().player.y-54,'camera follows vertical movement');
   key('KeyS');step(.7);key('KeyS','keyup');
-  key('KeyD');key('ShiftLeft');step(2.4);key('KeyD','keyup');key('ShiftLeft','keyup');
-  assert.ok(state().player.x<1400,'first raised step blocks walking');
-  key('Space');key('KeyD');step(.32);key('KeyD','keyup');step(.6);
-  assert.equal(state().player.z,24,'real keyboard jump lands on first platform');
-  assert.ok(state().player.pose.contacts.length>0,'standing above floor has platform foot contacts');
-  assert.ok(Math.abs(state().player.pose.drawY-(state().player.y-24))<=2,'standing sprite is drawn ON the platform elevation');
-  key('Space');key('KeyD');key('ShiftLeft');step(.5);key('KeyD','keyup');key('ShiftLeft','keyup');step(.4);
-  assert.equal(state().player.z,48,'second jump crosses gap and lands on higher platform');
-  key('KeyD');key('ShiftLeft');step(.6);key('KeyD','keyup');key('ShiftLeft','keyup');step(.3);
-  assert.ok(state().player.x>1605,'jumping through the gangway reaches other car');assert.equal(state().player.z,0);
+  let rampPeak=0;
+  key('KeyD');key('ShiftLeft');
+  for(let i=0;i<48;i++){step(.05);rampPeak=Math.max(rampPeak,state().player.z);assert.equal(state().player.grounded,true);assert.equal(state().player.jump,0,'ramp needs no jump');}
+  key('KeyD','keyup');key('ShiftLeft','keyup');
+  assert.ok(rampPeak>25,'movement visibly climbs then descends the connector');
+  assert.ok(state().player.x>1605,'walking through the gangway reaches other car');assert.equal(state().player.z,0);
   const zombieBefore=state().zombie.x;step(1);assert.ok(state().zombie.x<zombieBefore,'zombie tracks nearby player');
   key('KeyD');step(1);key('KeyD','keyup');
   for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('KeyQ');step(.65);}
   assert.ok(state().punchHits>0,'fist attack hits and staggers zombie');
   assert.ok(state().zombie.hp<100,'zombie loses health');
+  assert.equal(enemyBars.length,0,'damaged zombies never draw an overhead health bar');
+  click('retry');
+  key('KeyA');key('ShiftLeft');step(1.3);key('ShiftLeft','keyup');step(.1);key('KeyA','keyup');
+  key('KeyW');step(.9);key('KeyW','keyup');key('Space');key('KeyW');step(.4);key('KeyW','keyup');step(.5);
+  assert.equal(state().player.z,54,'keyboard jump reaches the upper seat');
+  assert.ok(state().player.occluders.includes('pole-north-0'),'upper seat character is occluded by foreground pole');
+  const frameLayers=drawTrace.filter(d=>d.time===now).map(d=>d.layer),poleIndex=frameLayers.indexOf('pole-north-0');
+  assert.ok(poleIndex>frameLayers.indexOf('actor'),'real canvas draw order places rod AFTER character');
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);click('skip');assert.equal(state().mode,'game','skip transitions cleanly');assert.equal(state().player.hp,100,'restarting resets health');
   click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
   assert.ok(peakLight>.05,`walking past the platform practicals lights the character (peak ${peakLight})`);
@@ -224,9 +254,9 @@ function click(id){nodes.get(id).listeners.click();}
     assert.ok((targetW===128&&targetH===96)||(targetW===320&&targetH===240),'draws use canonical 1:1 logical tiles or world-unit conversion, never source-dependent resizing');
   }
   assert.ok(atlasDraws.length>100,'real animation render path exercised');
-  const canonicalPatches=preparedTextures.filter(d=>d.length<1000000);
+  const canonicalPatches=bakedPatches.map(p=>p.data);
   assert.equal(canonicalPatches.length,218,'all source poses baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 8 real PNGs, 218 poses across 6 atlases, ${rig.count} map practicals (${rig.reachingFloor} reaching the floor, peak light ${peakLight}), planted breathing, eight-frame walking/running, four-direction Space jumps, airborne contact removal, pause/repeat/landing, moving jump, Q combat, collision, inventory, cinematic and reset.`);
+  console.log(`PASS: 8 PNGs, 218 poses, size consistency, foreground pole draw order and transparent bench masks, ramp traversal without jumping, no enemy health bars, ${rig.count} map lights (peak ${peakLight}), breathing, jump, combat, collision, inventory, cinematic and reset.`);
   console.log('Visual/audio playback not validated: no connected browser in this session.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
