@@ -81,14 +81,14 @@ function key(code,type='keydown',repeat=false){handlers.get(type)({code,repeat,t
 function click(id){nodes.get(id).listeners.click();}
 (async()=>{
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(state().ready,true);assert.equal(imageRequests.length,8);
+  assert.equal(state().ready,true);assert.equal(imageRequests.length,9);
   assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
   assert.equal([...mapLayers.keys()].filter(id=>id.startsWith('pole-')).length,8,'map has actual foreground rod layers');
   for(const [id,layer] of mapLayers)if(id.startsWith('seat-south')){
     let clear=0,opaque=0;for(let i=3;i<layer.data.length;i+=4){if(layer.data[i])opaque++;else clear++;}
     assert.ok(clear>layer.width*layer.height*.15&&opaque>100,'bench foreground masks keep floor transparent instead of erasing rectangular areas');
   }
-  const atlasNames=['studentIdle','zombieIdle','studentMotion','zombieMotion','studentAction','zombieAction'];
+  const atlasNames=['studentIdle','zombieIdle','studentMotion','zombieMotion','studentAction','zombieAction','zombieCorpse'];
   const atlases=Object.fromEntries([...bakedAtlases.values()].map((atlas,i)=>[atlasNames[i],atlas]));
   function renderedHeight(name,row,col){
     const a=atlases[name];let top=96,bottom=-1;
@@ -102,6 +102,7 @@ function click(id){nodes.get(id).listeners.click();}
       assert.ok(Math.abs(renderedHeight(prefix+'Action',row,0)-target)<=3,`${prefix} upright attack keeps full character scale`);
     }
   }
+  assert.ok(renderedHeight('zombieCorpse',0,0)<30,'corpse is a prone silhouette, not an upright character');
   if(process.env.DS_QA_PROOF){
     const width=6*128,height=4*96,data=new Uint8ClampedArray(width*height*4);
     for(let i=0;i<data.length;i+=4){data[i]=48;data[i+1]=64;data[i+2]=69;data[i+3]=255;}
@@ -129,6 +130,8 @@ function click(id){nodes.get(id).listeners.click();}
     for(let i=0;i<8;i++)pasteLayer('pole-north-'+i,5+i*19,5);
     pasteLayer('connector-ramp',195,5);pasteLayer('seat-south-0',5,145);pasteLayer('seat-south-1',5,205);
     require('./png-write.cjs')(path.join(root,'tmp/map-layers.png'),{width:layerWidth,height:layerHeight,data:layerData});
+    const corpse=atlases.zombieCorpse,large=require('../pixel-grid.js').resample(corpse.data,corpse.width,{x:0,y:0,w:128,h:96},512,384,1);
+    require('./png-write.cjs')(path.join(root,'tmp/zombie-corpse-ready.png'),large);
   }
   // The load-time bake only removes warm daylight saturation. Darkening and
   // tinting moved to the runtime grade, where lamps can modulate them.
@@ -235,8 +238,25 @@ function click(id){nodes.get(id).listeners.click();}
   for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('KeyQ');step(.65);}
   assert.ok(state().punchHits>0,'fist attack hits and staggers zombie');
   assert.ok(state().zombie.hp<100,'zombie loses health');
+  assert.equal(state().zombie.hp,0,'combat kills the zombie');
+  assert.equal(state().zombie.pose.sheet,'zombieCorpse','death renders an actual corpse sprite');
+  const death={x:state().zombie.x,y:state().zombie.y,z:state().zombie.z};
+  step(5);
+  assert.equal(state().zombie.corpseRemoved,false,'corpse never expires while still visible');
+  assert.deepEqual({x:state().zombie.x,y:state().zombie.y,z:state().zombie.z},death,'corpse stays at its death location');
+  key('KeyA');key('ShiftLeft');
+  for(let i=0;i<150&&death.x-state().player.x<810;i++)step(.05);
+  assert.equal(state().zombie.corpseRemoved,false,'partly visible corpse at viewport edge stays present');
+  step(.35);key('KeyA','keyup');key('ShiftLeft','keyup');
+  assert.equal(state().zombie.corpseRemoved,true,'corpse is removed after its whole silhouette leaves camera view');
+  assert.equal(state().zombie.pose,null,'removed corpse no longer renders');
+  key('KeyD');key('ShiftLeft');
+  for(let i=0;i<150&&death.x-state().player.x>100;i++)step(.05);
+  key('KeyD','keyup');key('ShiftLeft','keyup');
+  assert.equal(state().zombie.corpseRemoved,true,'corpse stays removed when returning');
   assert.equal(enemyBars.length,0,'damaged zombies never draw an overhead health bar');
   click('retry');
+  assert.equal(state().zombie.hp,100);assert.equal(state().zombie.corpseRemoved,false,'new game resets corpse lifecycle');
   key('KeyA');key('ShiftLeft');step(1.3);key('ShiftLeft','keyup');step(.1);key('KeyA','keyup');
   key('KeyW');step(.9);key('KeyW','keyup');key('Space');key('KeyW');step(.4);key('KeyW','keyup');step(.5);
   assert.equal(state().player.z,54,'keyboard jump reaches the upper seat');
@@ -255,8 +275,8 @@ function click(id){nodes.get(id).listeners.click();}
   }
   assert.ok(atlasDraws.length>100,'real animation render path exercised');
   const canonicalPatches=bakedPatches.map(p=>p.data);
-  assert.equal(canonicalPatches.length,218,'all source poses baked once');
+  assert.equal(canonicalPatches.length,219,'all source poses, including corpse, baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 8 PNGs, 218 poses, size consistency, foreground pole draw order and transparent bench masks, ramp traversal without jumping, no enemy health bars, ${rig.count} map lights (peak ${peakLight}), breathing, jump, combat, collision, inventory, cinematic and reset.`);
+  console.log(`PASS: 9 PNGs, 219 poses, stationary corpse persistence, partial visibility, offscreen removal and no reappearance, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, jump, combat, inventory and reset.`);
   console.log('Visual/audio playback not validated: no connected browser in this session.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

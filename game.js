@@ -122,7 +122,7 @@
       const image = new Image();
       image.onload = () => { images[name] = image; resolve(); };
       image.onerror = () => reject(new Error(`이미지를 불러오지 못했습니다: ${src}`));
-      image.src = `${src}?v=0.1.6`;
+      image.src = `${src}?v=0.1.7`;
     });
   }
 
@@ -206,16 +206,18 @@
     };
     const pc=packed.getContext('2d');
     const normalized=frames.map((row,r)=>row.map((f,col)=>{
-      const neutral=referenceHeight(r),factor=logicalHeight/(name.endsWith('Idle')?f.h:neutral);
+      const corpse=name==='zombieCorpse';
+      const neutral=referenceHeight(r),factor=logicalHeight/(corpse?f.w:name.endsWith('Idle')?f.h:neutral);
       const patch=areaResample(pixels,image.width,f,Math.max(1,Math.round(f.w*factor)),Math.max(1,Math.round(f.h*factor)));
-      const left=PIXELS.rootX-Math.round(f.anchorX*factor),top=PIXELS.groundY-Math.round(f.groundY*factor);
+      const left=PIXELS.rootX-Math.round(corpse?patch.width/2:f.anchorX*factor),top=PIXELS.groundY-Math.round(corpse?patch.height/2:f.groundY*factor);
       if(left<0||top<0||left+patch.width>PIXELS.cellWidth||top+patch.height>PIXELS.cellHeight)throw new Error(`${name}: sprite exceeds canonical cell`);
       const tile=pc.createImageData(patch.width,patch.height);tile.data.set(patch.data);
       pc.putImageData(tile,col*PIXELS.cellWidth+left,r*PIXELS.cellHeight+top);
       return{x:col*PIXELS.cellWidth,y:r*PIXELS.cellHeight,w:PIXELS.cellWidth,h:PIXELS.cellHeight,
         anchorX:PIXELS.rootX,groundY:PIXELS.groundY,
         pixelHeight:patch.height,pixelWidth:patch.width,
-        feet:f.feet.map(p=>({x:left+Math.round(p.x*factor),y:top+Math.round(p.y*factor),width:Math.max(1,Math.round(p.width*factor))}))};
+        contentX:left-PIXELS.rootX,contentY:top-PIXELS.groundY,
+        feet:corpse?[]:f.feet.map(p=>({x:left+Math.round(p.x*factor),y:top+Math.round(p.y*factor),width:Math.max(1,Math.round(p.width*factor))}))};
     }));
     sheets[name] = { image:packed,frames:normalized,standardHeight:logicalHeight,columns };
   }
@@ -249,7 +251,7 @@
       }
       rampArt.push(layer(s.id,'ramp',s.x,s.y-peak*scale,width,height,data));
     }
-    for(const s of terrain.surfaces.filter(s=>s.id.startsWith('seat-south'))){
+    for(const s of terrain.lowerSeats){
       const sx=Math.round(s.x/scale),sy=320,width=Math.round(s.w/scale),height=48;
       const mask=new Uint8Array(width*height),data=new Uint8ClampedArray(width*height*4);
       for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -325,12 +327,12 @@
     mode = 'game'; gameSeconds = 0; gameFade = 1; paused = false; bagOpen = false;
     sound.stopSpeech(); sound.stopRail(); keys.clear(); layers(['hud']);
     player = { x: 660, y: 674, face: 0, hp: 100, moving: false, running: false, distance: 0, idleTime: 0, stepBeat: 0, attack: 0, attackId: 0, hurt: 0, cooldown: 0, jump: 0, jumpHeight: 0 };
-    zombie = { x: 2450, y: 674, face: 1, hp: 100, moving: false, rushing: false, distance: 0, idleTime: 0, attack: 0, cooldown: 0, hurt: 0, hitId: -1, attackHit: false };
+    zombie = { x: 2450, y: 674, face: 1, hp: 100, moving: false, rushing: false, distance: 0, idleTime: 0, attack: 0, cooldown: 0, hurt: 0, hitId: -1, attackHit: false, corpseRemoved: false };
     terrain.init(player);terrain.init(zombie);
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     $('health').style.width = '100%'; $('health-value').textContent = '100';
     $('objective').textContent = '열차 안을 확인하세요.';
-    toast('Space로 좌석에 올라갈 수 있다. 객실 연결부는 걸어서 넘어가자.', 6);
+    toast('Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -450,7 +452,7 @@
     impact=Math.max(0,impact-dt*2);player.hurt=Math.max(0,player.hurt-dt);
     player.cooldown=Math.max(0,player.cooldown-dt);player.attack=Math.max(0,player.attack-dt);
     const landing=terrain.tick(player,dt);
-    terrain.tick(zombie,dt);
+    if(zombie.hp>0)terrain.tick(zombie,dt);
     if(landing==='land'){sound.noise(.07,.045,420);if(player.surface!=='floor')toast('발판 위에 착지했다. 여기서 다시 점프하거나 내려갈 수 있다.',3);}
     if(landing==='recover'){keys.clear();toast('발을 헛디뎠다. 마지막으로 딛고 있던 곳으로 돌아왔다.',3);}
     let dx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
@@ -485,13 +487,28 @@
       if(zombie.moving)zombie.idleTime=0;else{zombie.idleTime+=dt;zombie.distance=0;}
       if(player.attack>.16&&player.attack<.32&&zombie.hitId!==player.attackId){
         const [fx,fy]=direction(player.face),alignment=(zx*fx+zy*fy)/Math.max(d,1);
-        if(d<145&&alignment<-.4&&Math.abs(player.z-zombie.z)<36){zombie.hitId=player.attackId;zombie.hp-=25;zombie.hurt=.55;zombie.attack=0;zombie.cooldown=.9;punchHits++;moveActor(zombie,-zx/Math.max(d,1)*55,-zy/Math.max(d,1)*55);sound.noise(.2,.25,430);impact=.16;toast(zombie.hp>0?'주먹이 닿았다. 잠깐의 틈이 생겼다.':'감염자가 쓰러졌다. 객실은 잠시 조용해졌다.');}
+        if(d<145&&alignment<-.4&&Math.abs(player.z-zombie.z)<36){
+          zombie.hitId=player.attackId;zombie.hp=Math.max(0,zombie.hp-25);zombie.hurt=.55;zombie.attack=0;zombie.cooldown=.9;punchHits++;
+          if(zombie.hp>0)moveActor(zombie,-zx/Math.max(d,1)*55,-zy/Math.max(d,1)*55);
+          else{zombie.moving=false;zombie.rushing=false;zombie.hurt=0;zombie.vz=0;}
+          sound.noise(.2,.25,430);impact=.16;
+          toast(zombie.hp>0?'주먹이 닿았다. 잠깐의 틈이 생겼다.':'감염자가 쓰러졌다. 객실은 잠시 조용해졌다.');
+        }
       }
     }else $('objective').textContent='감염자를 제압했다. 객실과 가방을 확인하세요.';
     if(player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
     // Keep the protagonist's body center at screen center in BOTH axes. Never
     // clamp to the map rectangle: outside the supplied map is simply black.
     cameraX=player.x;cameraY=player.y-player.supportZ-54;
+    if(zombie.hp<=0&&!zombie.corpseRemoved){
+      const f=sheets.zombieCorpse.frames[0][0],scale=PIXELS.worldPerPixel;
+      const x=pixelSnap(zombie.x),y=pixelSnap(zombie.y-zombie.z);
+      const left=x+f.contentX*scale,top=y+f.contentY*scale;
+      // Remove only once the entire corpse has left the actual camera view.
+      if(left+f.pixelWidth*scale<cameraX-W/2||left>cameraX+W/2||top+f.pixelHeight*scale<cameraY-H/2||top>cameraY+H/2){
+        zombie.corpseRemoved=true;zombie.renderPose=null;
+      }
+    }
     $('toast').style.opacity=gameSeconds<toastUntil?1:0;
   }
 
@@ -630,25 +647,26 @@
     return f.feet.map(p=>({x:x+sign*(p.x-f.anchorX)*scale,y:y+(p.y-f.groundY)*scale,width:clamp(p.width*scale*.44,4,10)}));
   }
   function drawActor(a,isStudent){
-    const height=(isStudent?PIXELS.studentHeight:PIXELS.zombieHeight)*PIXELS.worldPerPixel;
+    const corpse=!isStudent&&a.hp<=0;
+    const corpseFrame=corpse?sheets.zombieCorpse.frames[0][0]:null;
+    const height=(corpse?corpseFrame.pixelHeight:isStudent?PIXELS.studentHeight:PIXELS.zombieHeight)*PIXELS.worldPerPixel;
     const drawX=pixelSnap(a.x),drawY=pixelSnap(a.y-a.z);
     const light=lightAt(a.x,a.y-a.z-height*.45);
     const round=n=>Math.round(n*1000)/1000;
     a.renderLight={intensity:round(light.intensity),dirX:round(light.dirX),dirY:round(light.dirY)};
-    if(!isStudent&&a.hp<=0){groundShadow(a.x,a.y,44,13,.5);ctx.save();ctx.globalAlpha=.5;ctx.fillStyle='#392b2b';ctx.beginPath();ctx.ellipse(a.x,a.y,38,12,0,0,Math.PI*2);ctx.fill();ctx.restore();return;}
-    const pose=actorPose(a,isStudent),below=terrain.at(a.x,a.y,a.z+.01);
+    const pose=corpse?{name:'zombieCorpse',row:0,col:0,mirror:a.face===2}:actorPose(a,isStudent),below=terrain.at(a.x,a.y,a.z+.01);
     const supportZ=below?below.z:0,elevation=Math.max(0,a.z-supportZ);
     const contacts=!a.grounded?[]:contactPositions(pose,drawX,drawY);
     // One soft ellipse seats the body on the floor and the nearest lamp pushes
     // it away; the crisp sole marks stay on top so the feet still read planted.
     const push=light.intensity*10;
     const shadowScale=clamp(1-elevation/JUMP.height*.3,.5,1);
-    if(below)groundShadow(drawX-light.dirX*push,pixelSnap(a.y-supportZ)-1-light.dirY*push*.4,height*.25*shadowScale,height*.078*shadowScale,(.66-light.intensity*.14)*clamp(1-elevation/JUMP.height*.35,.25,1));
+    if(below)groundShadow(drawX-light.dirX*push,pixelSnap(a.y-supportZ)-1-light.dirY*push*.4,(corpse?corpseFrame.pixelWidth*PIXELS.worldPerPixel*.38:height*.25)*shadowScale,height*(corpse?.25:.078)*shadowScale,(.66-light.intensity*.14)*clamp(1-elevation/JUMP.height*.35,.25,1));
     ctx.fillStyle='#010405a8';
     for(const p of contacts){ctx.beginPath();ctx.ellipse(p.x,p.y-.8,p.width,1.8,0,0,Math.PI*2);ctx.fill();}
     const alpha=isStudent&&a.hurt>0?.65+.35*Math.sin(gameSeconds*27):1;
     sprite(pose,drawX,drawY,alpha,light);
-    a.renderPose={sheet:pose.name,row:pose.row,frame:pose.phase??pose.col,idle:!!pose.idle,mirrored:!!pose.mirror,bodyHeight:sheets[pose.name].frames[pose.row][pose.col].pixelHeight,drawY,contacts:contacts.map(p=>({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}))};
+    a.renderPose={sheet:pose.name,row:pose.row,frame:pose.phase??pose.col,idle:!!pose.idle,corpse,mirrored:!!pose.mirror,bodyHeight:sheets[pose.name].frames[pose.row][pose.col].pixelHeight,drawY,contacts:contacts.map(p=>({x:Math.round(p.x*100)/100,y:Math.round(p.y*100)/100}))};
   }
   function drawTerrain(){
     for(const r of rampArt)ctx.drawImage(r.image,r.x,r.y,r.w,r.h);
@@ -670,7 +688,7 @@
     if(impact>0&&!reducedMotion)ctx.translate(pixelSnap(Math.sin(gameSeconds*91)*impact*13),pixelSnap(Math.cos(gameSeconds*71)*impact*7));
     ctx.drawImage(preparedMap,0,0,world.w,world.h);
     drawTerrain();
-    [player,zombie].sort((a,b)=>a.y-b.y).forEach(a=>{drawActor(a,a===player);drawMapForeground(a);});
+    [player,zombie].filter(a=>a!==zombie||!zombie.corpseRemoved).sort((a,b)=>a.y-b.y).forEach(a=>{drawActor(a,a===player);drawMapForeground(a);});
     ctx.fillStyle='rgba(4,13,20,.17)';ctx.fillRect(0,0,world.w,world.h);
     ctx.restore();
     const vignette=ctx.createRadialGradient(W*.5,H*.5,H*.2,W*.5,H*.5,W*.65);vignette.addColorStop(0,'#0000');vignette.addColorStop(1,'#000b');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
@@ -720,11 +738,11 @@
   // Read-only state makes visual QA reproducible without exposing game mutation.
   window.DEAD_SEOUL={
     atlasMetrics:()=>Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.frames.map(row=>row.map(f=>({width:f.pixelWidth,height:f.pixelHeight})))])),
-    terrain:()=>({surfaces:terrain.surfaces.map(s=>({...s})),gaps:terrain.gaps.map(s=>({...s}))}),
+    terrain:()=>({surfaces:terrain.surfaces.map(s=>({...s})),walls:terrain.walls.map(s=>({...s})),gaps:terrain.gaps.map(s=>({...s}))}),
     foreground:()=>foregroundArt.map(({id,kind,x,y,w,h,depth})=>({id,kind,x,y,w,h,depth})),
     snapshot:()=>({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
       player:player&&{x:Math.round(player.x),y:Math.round(player.y),z:player.z,vz:player.vz,grounded:player.grounded,surface:player.surface,supportZ:player.supportZ,hp:player.hp,face:player.face,moving:player.moving,jump:player.jump,jumpHeight:player.jumpHeight,attack:player.attack,pose:player.renderPose,occluders:player.renderOccluders,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},
-      camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),z:zombie.z,hp:zombie.hp,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),
+      camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),y:Math.round(zombie.y),z:zombie.z,hp:zombie.hp,corpseRemoved:zombie.corpseRemoved,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),
       rendering:{width:canvas.width,height:canvas.height,integerZoom:displayZoom,logicalWidth:PIXELS.width,logicalHeight:PIXELS.height,worldPerPixel:PIXELS.worldPerPixel,atlasScale:1,atlasHeights:Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.standardHeight]))},
       lights:{count:lights.length,reachingFloor:lights.filter(l=>zones.some(r=>Math.hypot(clamp(l.x,r.x,r.x+r.w)-l.x,clamp(l.y,r.y,r.y+r.h)-l.y)<l.radius)).length}})
   };
@@ -732,11 +750,13 @@
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),
-    loadImage('studentAction','assets/student-actions.png'),loadImage('zombieAction','assets/zombie-actions.png')
+    loadImage('studentAction','assets/student-actions.png'),loadImage('zombieAction','assets/zombie-actions.png'),
+    loadImage('zombieCorpse','assets/zombie-corpse.png')
   ]).then(()=>{
     for(const name of ['studentIdle','zombieIdle'])prepareSheet(name,4);
     for(const name of ['studentMotion','zombieMotion'])prepareSheet(name,8,6);
     prepareSheet('studentAction',6,9);prepareSheet('zombieAction',6,6);
+    prepareSheet('zombieCorpse',1,1);
     prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;show('loading',false);
   }).catch(error=>{show('loading',false);$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);

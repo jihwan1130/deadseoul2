@@ -9,10 +9,13 @@
   const floors=[{x:185,y:545,w:1210,h:389},{x:1395,y:440,w:210,h:395},{x:1605,y:545,w:1210,h:389},
     {x:685,y:455,w:200,h:110},{x:2120,y:455,w:200,h:110}];
   const gaps=[];
+  const lowerSeats=[240,950,1680,2390].map((x,i)=>({id:'seat-south-'+i,label:'아래 좌석',kind:'seat',x,y:885,w:355,h:49,z:54}));
+  // Keep the whole body clear of the foreground benches. These are walls,
+  // independent of jump elevation, rather than surfaces the actor can climb.
+  const walls=lowerSeats.map(s=>({id:s.id+'-wall',x:s.x-22,y:790,w:s.w+44,h:160}));
   const surfaces=[
     {id:'connector-ramp',label:'객실 연결부',kind:'ramp',x:1395,y:440,w:210,h:395,z:28},
-    ...[250,955,1685,2395].map((x,i)=>({id:'seat-north-'+i,label:'좌석',kind:'seat',x,y:502,w:355,h:52,z:54})),
-    ...[240,950,1680,2390].map((x,i)=>({id:'seat-south-'+i,label:'좌석',kind:'seat',x,y:885,w:355,h:49,z:54}))
+    ...[250,955,1685,2395].map((x,i)=>({id:'seat-north-'+i,label:'좌석',kind:'seat',x,y:502,w:355,h:52,z:54}))
   ];
   const inside=(r,x,y)=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h;
   function heightAt(s,x){return s.kind==='ramp'?s.z*Math.max(0,1-Math.abs((x-s.x)/s.w*2-1)):s.z;}
@@ -32,6 +35,7 @@
   }
   function allowed(a,x,y){
     for(const [px,py] of probes(x,y)){
+      if(walls.some(r=>inside(r,px,py)))return false;
       if(!floors.some(r=>inside(r,px,py))&&!surfaces.some(r=>inside(r,px,py)))return false;
       const obstacle=at(px,py);
       if(obstacle&&obstacle.z>a.z+STEP&&!(obstacle.kind&&obstacle.id===a.surface&&!inside(obstacle,x,y)))return false;
@@ -85,5 +89,5 @@
     }
     return event;
   }
-  return Object.freeze({floors,gaps,surfaces,heightAt,at,support,init,jump,move,tick,GRAVITY,IMPULSE});
+  return Object.freeze({floors,gaps,surfaces,lowerSeats,walls,heightAt,at,support,init,jump,move,tick,GRAVITY,IMPULSE});
 });

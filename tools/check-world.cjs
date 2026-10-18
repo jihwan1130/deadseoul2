@@ -25,17 +25,15 @@ for(const speed of [86,135,270])for(const sign of [-1,1]){
   assert.ok(peak>27&&rise&&descent,'both directions smoothly rise and descend');assert.equal(bridge.z,0);
   assert.ok(sign>0?bridge.x>1605:bridge.x<1395,'can cross without jumping');
 }
-for(const seat of world.surfaces.filter(s=>s.id.startsWith('seat-south'))){
-  for(const [x,y,vx,vy] of [[seat.x+2,seat.y+2,-135,0],[seat.x+seat.w-2,seat.y+2,135,0],[seat.x+100,seat.y+2,0,-135]]){
-    const edge=actor(x,y);assert.equal(edge.z,54,'seat edges retain support even with feet over floor');
-    const events=step(edge,.8,vx,vy);assert.equal(edge.grounded,true);assert.equal(edge.z,0,'leaving a lower seat never traps the actor inside its side');assert.ok(!events.includes('recover'));
-  }
-  const approach=actor(seat.x+120,760);step(approach,1.3,0,135);
-  assert.ok(approach.y<seat.y,'walking stops outside lower bench');
-  step(approach,.9,0,-135);assert.ok(approach.y<780,'can back away from lower bench');
-  const jumpIn=actor(seat.x+120,860);world.jump(jumpIn);step(jumpIn,.4,0,135);step(jumpIn,.5);
-  assert.equal(jumpIn.z,54,'jump onto lower bench lands on top');step(jumpIn,1.2,0,-135);
-  assert.equal(jumpIn.z,0);assert.equal(jumpIn.grounded,true,'can leave lower bench after landing');
+assert.equal(world.surfaces.filter(s=>s.id.startsWith('seat-south')).length,0,'lower benches are not climbable surfaces');
+for(const seat of world.lowerSeats)for(const speed of [86,135,270]){
+  const approach=actor(seat.x+120,700);step(approach,1.5,0,speed);
+  assert.ok(approach.y<790&&approach.y>=780,'wall stops actors well before the visible lower bench');
+  world.jump(approach);step(approach,1,0,speed);
+  assert.ok(approach.y<790,'jumping cannot bypass lower-seat walls');assert.equal(approach.z,0);
+  step(approach,1,0,-speed);assert.ok(approach.y<720,'can freely back away from lower-seat wall');
+  const side=actor(seat.x-40,825);step(side,.4,speed,0);
+  assert.ok(side.x<seat.x-22,'lower-seat wall blocks side entry too');
 }
 for(const x of [780,2220]){
   const door=actor(x,600);step(door,1.5,0,-135);
@@ -48,4 +46,4 @@ for(const hz of [30,60,144]){
   for(let i=0;i<hz;i++){world.tick(b,1/hz);apex=Math.max(apex,b.z);}
   assert.ok(apex>94&&apex<98,`jump height stable at ${hz}Hz`);assert.equal(b.z,0);assert.equal(b.jump,0);
 }
-console.log('PASS: lower-seat edge/corner escape and jump landings, bidirectional ramp walking/running, top-door approach, outer walls and stable jump height.');
+console.log('PASS: lower-seat walking/running/jumping and side-entry barriers, upper-seat jumping, bidirectional ramp traversal, top doors and stable jump height.');
