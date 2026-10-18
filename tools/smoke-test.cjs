@@ -60,13 +60,13 @@ function key(code,type='keydown',repeat=false){handlers.get(type)({code,repeat,t
 function click(id){nodes.get(id).listeners.click();}
 (async()=>{
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(state().ready,true);assert.equal(imageRequests.length,10);
+  assert.equal(state().ready,true);assert.equal(imageRequests.length,8);
   assert.equal(state().mode,'title');assert.equal(node('start').disabled,false);
   // The load-time bake only removes warm daylight saturation. Darkening and
   // tinting moved to the runtime grade, where lamps can modulate them.
   const chroma=(d,i)=>Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2]);
   const sourceTextures=preparedTextures.filter(d=>d.length>1000000);
-  for(let sheet=0;sheet<8;sheet++){
+  for(let sheet=0;sheet<6;sheet++){
     const original=readPNG(path.join(root,imageRequests[sheet+2])).data;
     const shaded=sourceTextures[sheet];
     let sourceChroma=0,shadedChroma=0,sourceLight=0,shadedLight=0,opaque=0;
@@ -119,13 +119,35 @@ function click(id){nodes.get(id).listeners.click();}
   assert.equal(zombieIdleFrames.size,4,'zombie also breathes at rest');
   const beforeWalk=state().player.x;
   key('KeyD');step(1);key('KeyD','keyup');assert.ok(state().player.x>beforeWalk+120,'walking moves');
-  assert.equal(state().player.pose.sheet,'studentSideWalk','side movement uses eight-frame walk');
+  assert.equal(state().player.pose.sheet,'studentMotion','movement uses the idle-matched eight-frame atlas');
   assert.equal(state().player.pose.mirrored,true,'right walk mirrors left with matching foot mechanics');
   step(.1);assert.equal(state().player.pose.sheet,'studentIdle','releasing movement returns to planted stance');
   assert.equal(state().camera.x,state().player.x,'camera follows horizontal movement');
   const walkEnd=state().player.x;
-  key('KeyD');key('ShiftLeft');step(1);key('KeyD','keyup');key('ShiftLeft','keyup');assert.ok(state().player.x>walkEnd+250,'running is faster');
+  const runningFrames=new Set();
+  key('KeyD');key('ShiftLeft');for(let i=0;i<20;i++){step(.05);runningFrames.add(state().player.pose.frame);assert.equal(state().player.pose.row,4,'side run has its own eight-frame row');}key('KeyD','keyup');key('ShiftLeft','keyup');assert.ok(state().player.x>walkEnd+250,'running is faster');
+  assert.equal(runningFrames.size,8,'running plays all eight poses, including both passing frames');
+  // Space is a complete, movable jump with preparation, ascent and landing.
+  for(const [face,code] of [[0,'KeyS'],[1,'KeyA'],[2,'KeyD'],[3,'KeyW']]){
+    key(code);step(.05);key(code,'keyup');key('Space');step(.05);
+    assert.equal(state().player.attack,0,'Space never punches');
+    assert.equal(state().player.pose.sheet,'studentAction');
+    assert.equal(state().player.pose.row,6+(face===0?0:face===3?2:1),'jump art follows facing');
+    assert.equal(state().player.pose.mirrored,face===2);
+    const jumpBefore=state().player.jump;key('Space','keydown',true);key('KeyQ');key('Tab');
+    assert.equal(state().player.jump,jumpBefore,'repeat does not restart jump');
+    assert.equal(state().player.attack,0,'attack cannot overwrite jump');assert.equal(state().bagOpen,false);
+    step(.30);assert.ok(state().player.jumpHeight>85,'jump reaches its apex');
+    assert.equal(state().player.pose.contacts.length,0,'airborne feet never cast sole contact marks');
+    key('Escape');const frozenHeight=state().player.jumpHeight;step(.2);assert.equal(state().player.jumpHeight,frozenHeight,'pause freezes jump physics');key('Space');assert.equal(state().player.jumpHeight,frozenHeight);key('Escape');
+    step(.45);key('Space','keyup');assert.equal(state().player.jump,0);assert.equal(state().player.jumpHeight,0);
+    assert.equal(state().player.pose.sheet,'studentIdle','landing returns to idle');
+  }
+  key('KeyQ');step(.05);assert.ok(state().player.attack>0);assert.equal(state().player.pose.sheet,'studentAction','Q punches');
+  key('Space');assert.equal(state().player.jump,0,'jump cannot cancel an attack');step(.65);
+  const jumpX=state().player.x;key('KeyD');key('Space');step(.3);assert.ok(state().player.x>jumpX+30,'jump retains planar movement');key('KeyD','keyup');step(.5);
   key('Tab');assert.equal(state().bagOpen,true);const bagX=state().player.x;
+  key('Space');key('KeyQ');assert.equal(state().player.jump,0);assert.equal(state().player.attack,0,'bag blocks jump and attack');
   key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,bagX,'bag prevents movement');
   key('Tab');assert.equal(state().bagOpen,false);
   key('Escape');assert.equal(state().paused,true);const pausedX=state().player.x;
@@ -138,7 +160,7 @@ function click(id){nodes.get(id).listeners.click();}
   assert.ok(state().player.x>1500,'central gangway is passable');
   const zombieBefore=state().zombie.x;step(1);assert.ok(state().zombie.x<zombieBefore,'zombie tracks nearby player');
   key('KeyD');step(1);key('KeyD','keyup');
-  for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('Space');step(.65);}
+  for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('KeyQ');step(.65);}
   assert.ok(state().punchHits>0,'fist attack hits and staggers zombie');
   assert.ok(state().zombie.hp<100,'zombie loses health');
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);click('skip');assert.equal(state().mode,'game','skip transitions cleanly');assert.equal(state().player.hp,100,'restarting resets health');
@@ -153,8 +175,8 @@ function click(id){nodes.get(id).listeners.click();}
   }
   assert.ok(atlasDraws.length>100,'real animation render path exercised');
   const canonicalPatches=preparedTextures.filter(d=>d.length<1000000);
-  assert.equal(canonicalPatches.length,176,'all source poses baked once');
+  assert.equal(canonicalPatches.length,218,'all source poses baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 10 real PNGs, desaturation bake on all 8 atlases, ${rig.count} map practicals as light sources (${rig.reachingFloor} reaching the floor, peak character light ${peakLight}), dedicated 4-direction breathing, planted feet unchanged across breathing frames, eight-frame side walk, release-to-idle, centered camera, cinematic, collision, inventory, tracking, combat, reset and skip.`);
+  console.log(`PASS: 8 real PNGs, 218 poses across 6 atlases, ${rig.count} map practicals (${rig.reachingFloor} reaching the floor, peak light ${peakLight}), planted breathing, eight-frame walking/running, four-direction Space jumps, airborne contact removal, pause/repeat/landing, moving jump, Q combat, collision, inventory, cinematic and reset.`);
   console.log('Visual/audio playback not validated: no connected browser in this session.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
