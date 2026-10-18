@@ -6,10 +6,12 @@
   <meta name="theme-color" content="#080e13">
   <title>DEAD:SEOUL — 마지막 등교길</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="game-3d.css?v=0.2.0">
 </head>
 <body>
   <main id="app">
     <canvas id="screen" aria-label="DEAD:SEOUL 게임 화면"></canvas>
+    <canvas id="screen3d" class="hidden" aria-label="DEAD:SEOUL 3D 플레이 화면"></canvas>
     <section id="title" class="layer title-screen">
       <div class="title-shade"></div>
       <div class="title-content">
@@ -43,6 +45,6 @@
   </main>
   <script src="pixel-grid.js?v=0.1.3"></script>
   <script src="world-physics.js?v=0.1.7"></script>
-  <script src="game.js?v=0.1.7"></script>
+  <script src="game.js?v=0.2.0"></script>
 </body>
 </html>

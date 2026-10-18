@@ -1,0 +1,4 @@
+/* The original cinematic continues on #screen. Only gameplay uses WebGL. */
+#screen3d{position:absolute;image-rendering:pixelated}
+#app[data-mode="game"] #hud{pointer-events:none}
+#app[data-mode="game"] #hud kbd{white-space:nowrap}
