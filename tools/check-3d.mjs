@@ -1,6 +1,7 @@
 ﻿import assert from 'node:assert/strict';
 import {createSimulation,canOccupy,floorAt,LEVEL,TRAIN,stationZ} from '../world-3d.mjs';
 import {roomAt,visibilityAt} from '../room-visibility.mjs';
+import {MOTION} from '../character-motion.mjs';
 const keys=(...codes)=>new Set(codes);
 function step(sim,seconds,input=keys()){for(let t=0;t<seconds;t+=1/120)sim.update(1/120,input);}
 function isolated(open=false){const s=createSimulation({doorsLocked:!open});s.zombie.x=21;s.zombie.z=stationZ(-9);return s;}
@@ -17,15 +18,15 @@ const throughDoor=createSimulation();Object.assign(throughDoor.player,{x:0,z:TRA
 throughDoor.attack();step(throughDoor,3);
 assert.equal(throughDoor.zombie.hp,100,'punch cannot pass through a locked door');assert.equal(throughDoor.player.hp,100,'unseen zombie cannot bite through a locked door');
 assert.equal(throughDoor.zombie.alerted,false,'closed room boundary blocks initial detection');
-const route=isolated(true);Object.assign(route.player,{x:0,z:0});step(route,5.5,keys('KeyW'));
+const route=isolated(true);Object.assign(route.player,{x:0,z:0});step(route,18/MOTION.walkSpeed+1,keys('KeyW'));
 assert.ok(route.reachedExit,'unlocked geometry still connects to the elevated landing');
 assert.ok(Math.abs(route.player.y-2.8)<.01,'stairs change physical height');
 step(route,8,keys('KeyW'));assert.ok(route.player.z>stationZ(-15.4),'landing rear wall blocks movement');
 const lower=isolated();Object.assign(lower.player,{x:-6,z:0});step(lower,2,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'lower bench approach is blocked');lower.jump();step(lower,1,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'jump cannot enter the foreground benches');
-const seat=isolated();Object.assign(seat.player,{x:-6,z:-1.5});assert.equal(seat.jump(),true);assert.equal(seat.jump(),false);
-step(seat,.31,keys('KeyW'));step(seat,.7);assert.equal(seat.player.surface,'train-seat');assert.equal(seat.player.y,.86);
+const seat=isolated();Object.assign(seat.player,{x:-6,z:-2.1});assert.equal(seat.jump(),true);assert.equal(seat.jump(),false);
+step(seat,.5,keys('KeyW'));step(seat,.7);assert.equal(seat.player.surface,'train-seat');assert.equal(seat.player.y,.86);
 const diagonal=isolated(),straight=isolated();step(diagonal,.2,keys('KeyD','KeyW'));step(straight,.2,keys('KeyD'));
 assert.ok(Math.abs(Math.hypot(diagonal.player.x+6,diagonal.player.z-.35)-(straight.player.x+6))<.02,'diagonal speed is normalized');
 const bag=isolated();for(let i=0;i<120;i++)bag.update(1/120,keys('KeyD'),true);assert.equal(bag.player.x,-6);

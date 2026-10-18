@@ -1,0 +1,30 @@
+{
+  "logo": {
+    "width": 2024,
+    "height": 608
+  },
+  "buttons": {
+    "columns": 3,
+    "rows": 3,
+    "cellWidth": 599,
+    "cellHeight": 190,
+    "labels": [
+      "등교하기",
+      "조작 안내",
+      "설정"
+    ],
+    "states": [
+      "normal",
+      "focus",
+      "pressed"
+    ]
+  },
+  "effects": {
+    "columns": 4,
+    "rows": 4,
+    "cellWidth": 320,
+    "cellHeight": 320,
+    "smokeFrames": 8,
+    "birdFrames": 8
+  }
+}

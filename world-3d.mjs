@@ -1,5 +1,6 @@
 /* Three-dimensional gameplay coordinates: x along train, y up, z towards camera.
  * Shared by collision, navigation and the actual meshes in game-3d.mjs. */
+import {MOTION} from './character-motion.mjs';
 export const TRAIN = Object.freeze({width:36,depth:6.6,halfWidth:18,halfDepth:3.3,rear:-3.35,front:3.35,floor:.3});
 export const STATION_SHIFT=-1.65;
 export const stationZ=z=>z+STATION_SHIFT;
@@ -70,12 +71,12 @@ export function moveActor(a,dx,dz,doorsLocked=true){
     }
   }
 }
-function body(x,z,angle){return{x,z,y:.3,vy:0,angle,hp:100,grounded:true,surface:'train',radius:.23,attack:0,cooldown:0,hurt:0,distance:0,moving:false,running:false,hit:false,deadAge:0,corpseRemoved:false,alerted:false};}
+function body(x,z,angle){return{x,z,y:.3,vy:0,angle,hp:100,grounded:true,surface:'train',radius:.23,attack:0,cooldown:0,hurt:0,distance:0,gait:0,speed:0,moving:false,running:false,hit:false,deadAge:0,corpseRemoved:false,alerted:false,jumpPrep:0,landing:0,hitAge:10,hitDirX:0,hitDirZ:0,knockX:0,knockZ:0};}
 function vertical(a,dt){
   if(a.grounded)return;
   const previous=a.y;a.y+=a.vy*dt-7.75*dt*dt;a.vy-=15.5*dt;
   const ground=floorAt(a.x,a.z,previous+.025);
-  if(a.vy<=0&&ground&&a.y<=ground.y){a.y=ground.y;a.vy=0;a.grounded=true;a.surface=ground.id;}
+  if(a.vy<=0&&ground&&a.y<=ground.y){a.y=ground.y;a.vy=0;a.grounded=true;a.surface=ground.id;a.landing=MOTION.landing;}
 }
 
 export function clearLine(a,b,doorsLocked=true){
@@ -135,14 +136,21 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
   reset();
   function nearDoor(){return LEVEL.doors.find(x=>Math.abs(player.x-x)<1.25&&Math.abs(player.z-TRAIN.rear)<1.5);}
   function interact(){if(nearDoor()===undefined)return false;emit('message',doorsLocked?'출입문이 잠겨 있다. 객실 안을 먼저 살펴보자.':'출입문이 열려 있다. 승강장으로 이동할 수 있다.');return true;}
-  function jump(){if(!player.grounded||player.attack>0||player.hp<=0)return false;player.grounded=false;player.vy=5.8;emit('jump');return true;}
-  function attack(){if(!player.grounded||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=.48;player.cooldown=.6;player.hit=false;emit('swing');return true;}
+  function jump(){if(!player.grounded||player.jumpPrep>0||player.landing>0||player.attack>0||player.hp<=0)return false;player.jumpPrep=MOTION.preparation;emit('jump');return true;}
+  function attack(){if(!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=.48;player.cooldown=.6;player.hit=false;emit('swing');return true;}
+  function recoil(a,dx,dz){a.hitAge=0;a.hitDirX=dx;a.hitDirZ=dz;a.knockX=dx*2.1;a.knockZ=dz*2.1;}
   function update(dt,keys,bagOpen=false){
     dt=Math.min(dt,.05);time+=dt;
     for(const a of [player,zombie]){
       a.hurt=Math.max(0,a.hurt-dt);a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,a.attack-dt);
-      a.moving=false;
-      if(a.hp>0)vertical(a,dt);else a.deadAge+=dt;
+      a.moving=false;a.speed=0;a.hitAge+=dt;a.landing=Math.max(0,a.landing-dt);
+      if(a.hp>0){
+        const wasGrounded=a.grounded;
+        if(a.jumpPrep>0){a.jumpPrep=Math.max(0,a.jumpPrep-dt);if(a.jumpPrep<1e-7){a.jumpPrep=0;a.grounded=false;a.vy=5.8;}}
+        vertical(a,dt);
+        if(!wasGrounded&&a.grounded&&a===player)emit('land');
+        if(Math.hypot(a.knockX,a.knockZ)>.005){move(a,a.knockX*dt,a.knockZ*dt);const decay=Math.exp(-11*dt);a.knockX*=decay;a.knockZ*=decay;}
+      }else a.deadAge+=dt;
     }
     if(player.hp<=0)return;
     let dx=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
@@ -150,10 +158,11 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
     player.running=keys.has('ShiftLeft')||keys.has('ShiftRight');
     if(bagOpen||player.attack>0){dx=0;dz=0;}
     if(dx||dz){
-      const n=Math.hypot(dx,dz),x=player.x,z=player.z,speed=player.running?5.8:3.1;
+      const n=Math.hypot(dx,dz),x=player.x,z=player.z,speed=(player.running?MOTION.runSpeed:MOTION.walkSpeed)*(player.jumpPrep>0?.35:1)*(player.landing>0?.65:1);
       player.angle=Math.atan2(dx,dz);move(player,dx/n*speed*dt,dz/n*speed*dt);
       const distance=Math.hypot(player.x-x,player.z-z);player.moving=distance>.0001;player.distance+=distance;
-      const beat=Math.floor(player.distance/.85);if(player.grounded&&beat!==player.beat){player.beat=beat;emit('step');}
+      player.speed=distance/dt;if(player.grounded)player.gait+=distance/(player.running?MOTION.runCycle:MOTION.walkCycle);
+      const beat=Math.floor(player.gait*2);if(player.grounded&&beat!==player.beat){player.beat=beat;emit('step');}
     }
     if(player.z<stationZ(-2.2)&&!visitedPlatform){visitedPlatform=true;emit('message','승강장이다. 중앙 계단으로 대합실 입구까지 이동해 보자.');}
     if(player.z<stationZ(-14.35)&&!reachedExit){reachedExit=true;emit('message','대합실 입구에 도착했다. 이번 시제품은 여기까지 탐색할 수 있다.');}
@@ -166,15 +175,15 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
         const dot=(-zx*Math.sin(player.angle)-zz*Math.cos(player.angle))/Math.max(d,.001);
         if(dot>.25){
           player.hit=true;hits++;zombie.hp=Math.max(0,zombie.hp-25);zombie.hurt=.42;zombie.attack=0;zombie.cooldown=.85;
-          if(zombie.hp>0)move(zombie,-zx/Math.max(d,.01)*.42,-zz/Math.max(d,.01)*.42);
-          else{zombie.vy=0;zombie.grounded=true;zombie.y=floorAt(zombie.x,zombie.z)?.y??.3;zombie.deadAge=0;}
+          recoil(zombie,-zx/Math.max(d,.01),-zz/Math.max(d,.01));
+          if(zombie.hp<=0){zombie.knockX=zombie.knockZ=0;zombie.vy=0;zombie.grounded=true;zombie.y=floorAt(zombie.x,zombie.z)?.y??.3;zombie.deadAge=0;}
           emit('hit',zombie.hp>0?'주먹이 닿았다. 거리를 유지하자.':'감염자가 쓰러졌다.');
         }
       }
       if(zombie.hp>0){
         if(zombie.attack>.25&&zombie.attack<.43&&!zombie.hit){
           zombie.hit=true;
-          if(d<1.1&&height<.72&&player.hurt<=0&&unobstructed){player.hp=Math.max(0,player.hp-18);player.hurt=.9;emit('hurt','물렸다! 달리거나 점프해서 거리를 벌리자.');}
+          if(d<1.1&&height<.72&&player.hurt<=0&&unobstructed){player.hp=Math.max(0,player.hp-18);player.hurt=.9;recoil(player,zx/Math.max(d,.01),zz/Math.max(d,.01));emit('hurt','물렸다! 달리거나 점프해서 거리를 벌리자.');}
         }
         if(zombie.attack===0&&zombie.hurt<=0&&zombie.alerted){
           if(d<.92&&height<.72&&zombie.cooldown<=0&&unobstructed){zombie.attack=.78;zombie.cooldown=1.6;zombie.hit=false;}
@@ -183,7 +192,7 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
             if(pathTimer<=0){path=findPath(zombie,player,doorsLocked);pathTimer=.65;}
             while(path.length&&Math.hypot(path[0].x-zombie.x,path[0].z-zombie.z)<.18)path.shift();
             const target=path[0]||(d<1.5?player:null);
-            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){move(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.moving=distance>.0001;}
+            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){move(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.gait+=distance/.9;zombie.speed=distance/dt;zombie.moving=distance>.0001;}
           }
         }
       }

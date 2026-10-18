@@ -5,7 +5,7 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
-const out=path.resolve(__dirname,'../tmp/3d-qa-v03');
+const out=path.resolve(__dirname,'../tmp/3d-qa-v04');
 const readPNG=require('./png-read.cjs');
 async function main(){
   await fs.mkdir(out,{recursive:true});
@@ -41,6 +41,23 @@ async function main(){
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
     await until(s=>s?.ready,'game loading');
     const initial=await state();assert.equal(initial.mode,'title');assert.equal(initial.renderer,'3d');
+    await screenshot('00-title');const titleBefore=await state();await delay(1400);const titleAfter=await state();
+    assert.ok(titleAfter.presentation.frames>titleBefore.presentation.frames+5,'title actually advances sprite animation frames');
+    await screenshot('00-title-motion');
+    const still=readPNG(path.join(out,'00-title.png')),motion=readPNG(path.join(out,'00-title-motion.png'));let changed=0;
+    for(let i=0;i<still.data.length;i+=4)if(Math.abs(still.data[i]-motion.data[i])+Math.abs(still.data[i+1]-motion.data[i+1])+Math.abs(still.data[i+2]-motion.data[i+2])>6)changed++;
+    assert.ok(changed>150,'smoke and birds alter visible title pixels');
+    await evaluate("document.getElementById('title-settings').click()");assert.equal((await state()).presentation.dialog,'settings');
+    await screenshot('00-settings');await evaluate("document.getElementById('setting-motion').click()");
+    const frozen=(await state()).presentation.frames;await delay(500);assert.equal((await state()).presentation.frames,frozen,'motion setting freezes the cinemagraph');
+    await evaluate("document.getElementById('setting-motion').click()");
+    await key('Escape');await key('Escape','keyUp');assert.equal((await state()).mode,'title');
+    await evaluate("document.getElementById('title-controls').click()");await screenshot('00-controls');
+    await key('Escape');await key('Escape','keyUp');assert.equal((await state()).presentation.dialog,null);
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await delay(150);await screenshot('00-title-mobile');
+    assert.equal(await evaluate("(()=>{const b=document.getElementById('title-settings').getBoundingClientRect();return b.bottom<innerHeight-20&&b.right<innerWidth;})()"),true,'mobile title menu fits in the viewport');
+    await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});await delay(100);
+    if(process.argv.includes('--ui-only')){assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'ui-results.json'),JSON.stringify({passed:true,changedPixels:changed,titleBefore:titleBefore.presentation,titleAfter:titleAfter.presentation,errors,failed},null,2));console.log('PASS: illustrated title, sprite motion, motion setting, dialogs, keyboard handling and mobile layout.');return;}
     await evaluate("document.getElementById('start').click()");
     await until(s=>s.mode==='intro'&&s.introTime>.3,'original cinematic');
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),true);
@@ -57,6 +74,17 @@ async function main(){
     const image=readPNG(path.join(out,'02-train.png')),probe=train.visibility.farProbe;
     const pi=((probe.y*2)*image.width+probe.x*2)*4;
     assert.ok(Math.max(image.data[pi],image.data[pi+1],image.data[pi+2])<=10,'exterior is black beneath the existing HUD tint');
+    await key('KeyD');
+    const walkSamples=await evaluate("new Promise(resolve=>{const samples=[];function sample(){samples.push(window.DEAD_SEOUL.snapshot());if(samples.length===40)resolve(samples);else requestAnimationFrame(sample);}requestAnimationFrame(sample);})");
+    await key('KeyD','keyUp');await screenshot('02a-walking');
+    let maxSlide=0,contactSamples=0;
+    for(let i=1;i<walkSamples.length;i++)for(let foot=0;foot<2;foot++){
+      const a=walkSamples[i-1],b=walkSamples[i],fa=a.rig.feet[foot],fb=b.rig.feet[foot];
+      assert.ok(b.rig.studentKneeAngles.every(v=>v>=0),'rendered knees flex in the correct direction');
+      if(a.rig.walkBlend>.98&&b.rig.walkBlend>.98&&fa.contact&&fb.contact){maxSlide=Math.max(maxSlide,Math.hypot(fb.x-fa.x,fb.z-fa.z));contactSamples++;assert.ok(fb.y-b.player.y>-.03,'rendered sole remains above the floor');}
+    }
+    assert.ok(contactSamples>4&&maxSlide<.045,'actual rendered stance soles remain planted');
+    await key('ShiftLeft');await key('KeyD');await delay(350);await screenshot('02b-running');await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
     await hold('KeyD',s=>s.player.x>-.1,'approach center doorway');
     const near=await hold('KeyW',s=>s.player.z< -2.88,'approach locked doorway');
     assert.equal(near.room,'train');assert.ok(near.visibility.outside>0);
@@ -71,20 +99,24 @@ async function main(){
     const jumping=await until(s=>!s.player.grounded&&s.player.y>.9,'jump');
     assert.deepEqual(jumping.rig.studentScale,[1,1,1]);await screenshot('05-jump');
     await until(s=>s.player.grounded,'land');
+    await screenshot('05b-landing');await until(s=>s.player.landing===0,'landing recovery');
     await key('KeyQ');await key('KeyQ','keyUp');await until(s=>s.player.attack>0,'punch animation');
     await screenshot('06-punch');await until(s=>s.player.attack===0,'finish punch');
     await key('Escape');await key('Escape','keyUp');
     assert.equal((await state()).paused,true);const pausedTime=(await state()).time;await delay(200);assert.equal((await state()).time,pausedTime);
     await evaluate("document.getElementById('resume').click()");assert.equal((await state()).paused,false);
     await key('Tab');await key('Tab','keyUp');assert.equal((await state()).bagOpen,true);
+    await screenshot('06-inventory');
     await evaluate("document.getElementById('close-bag').click()");assert.equal((await state()).bagOpen,false);
     const moving=await hold('KeyD',s=>s.player.x>4,'explore the extended interior');
-    assert.ok(moving.rig.studentLegAngles[0]*moving.rig.studentLegAngles[1]<0,'walking legs alternate on one rig');
+    assert.ok(Math.abs(moving.rig.studentLegAngles[0]-moving.rig.studentLegAngles[1])>.08,'walking legs use distinct contact and swing poses on one rig');
     await until(s=>Math.hypot(s.zombie.x-s.player.x,s.zombie.z-s.player.z)<1.3,'zombie approaches inside train',20000);
     await screenshot('07-new-characters');
+    let hitReaction;
     for(let i=0;i<4;i++){
       await key('KeyQ');await key('KeyQ','keyUp');
-      await until(s=>s.zombie.hp<100-i*25,'punch hits enemy');
+      const hit=await until(s=>s.zombie.hp<100-i*25,'punch hits enemy');
+      if(i===0){hitReaction=hit;assert.ok(Number.isFinite(hit.rig.zombieHip)&&hit.rig.zombieFeet.flat().every(Number.isFinite),'enemy rig remains finite and visible throughout impact');await screenshot('07a-hit-reaction');}
       await delay(650);
     }
     await until(s=>s.zombie.hp===0,'enemy dies');
@@ -97,7 +129,7 @@ async function main(){
     await key('Escape');await key('Escape','keyUp');await evaluate("document.getElementById('restart').click()");
     await until(s=>s.mode==='intro','replay cinematic');await evaluate("document.getElementById('skip').click()");
     await until(s=>s.mode==='game','reset 3D game');assert.equal((await state()).doorsLocked,true);assert.equal((await state()).zombie.hp,100);
-    const result={initial,train,near,away,jumping,final:await state(),errors,failed};
+    const result={initial,train,near,away,jumping,motion:{contactSamples,maxSlide,walkStart:walkSamples[0],walkEnd:walkSamples.at(-1),hitReaction},final:await state(),errors,failed};
     await fs.writeFile(path.join(out,'browser-results.json'),JSON.stringify(result,null,2));
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
     console.log(JSON.stringify({passed:true,renderer:train.engine,drawCalls:train.rendering.drawCalls,triangles:train.rendering.triangles,screenshots:out}));

@@ -1,0 +1,81 @@
+/* Illustrated title menu and layered 12 fps cinemagraph. Local images only. */
+(() => {
+  'use strict';
+  const $=id=>document.getElementById(id),canvas=$('title-motion'),ctx=canvas.getContext('2d');
+  const title=$('title'),menu=[$('start'),$('title-controls'),$('title-settings')];
+  let mode='title',dialog=null,returnFocus=null,ready=false,time=1.7,last=performance.now(),since=0,frames=0,drawnBirds=0,enabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try{const pref=localStorage.getItem('deadseoul-title-motion');if(pref!==null)enabled=pref==='1';}catch{}
+  const art={};
+  function load(name,src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{art[name]=img;resolve();};img.onerror=()=>reject(new Error('시작 화면 이미지를 불러오지 못했습니다: '+src));img.src=src;});}
+  function frame(sheet,index,x,y,w,h,alpha=1){
+    ctx.globalAlpha=alpha;ctx.drawImage(sheet,(index%4)*320,Math.floor(index/4)*320,320,320,x,y,w,h);ctx.globalAlpha=1;
+  }
+  const sources=[{x:.245,y:.13,w:100,h:175,phase:.1},{x:.143,y:.224,w:90,h:150,phase:.6},{x:.105,y:.365,w:82,h:125,phase:.25},{x:.927,y:.595,w:125,h:205,phase:.8},{x:.948,y:.469,w:95,h:155,phase:.4}];
+  function draw(){
+    if(!ready)return;ctx.clearRect(0,0,1600,900);ctx.imageSmoothingEnabled=true;
+    const bg=art.background,scale=Math.max(1600/bg.width,900/bg.height),w=bg.width*scale,h=bg.height*scale;
+    ctx.drawImage(bg,(1600-w)/2,(900-h)/2,w,h);
+    for(const s of sources)for(let puff=0;puff<2;puff++){
+      const phase=(time/9+s.phase+puff*.5)%1,age=phase*7,index=Math.floor(age),blend=age-index,alpha=Math.sin(phase*Math.PI)*.32;
+      const x=s.x*1600-s.w/2+phase*8,y=s.y*900-s.h+9;
+      frame(art.effects,index,x,y,s.w,s.h,alpha*(1-blend));frame(art.effects,Math.min(7,index+1),x,y,s.w,s.h,alpha*blend);
+    }
+    drawnBirds=0;
+    for(let i=0;i<4;i++){
+      const phase=((time+i*1.9+5)/(24+i*2))%1,x=-90+phase*1780,y=72+i*26+Math.sin(phase*5+i)*12,sz=34+i*3;
+      const index=8+Math.floor((time*9+i*1.4)%8);frame(art.effects,index,x,y,sz,sz,.6+i*.07);if(x>0&&x<1600)drawnBirds++;
+    }
+    // Tiny ember/light changes at existing painted fires, and thin river glints.
+    ctx.save();ctx.globalCompositeOperation='screen';
+    for(let i=0;i<sources.length;i++){
+      const s=sources[i];ctx.globalAlpha=.12+Math.sin(time*5+i)*.06;ctx.fillStyle='#a14926';ctx.fillRect(s.x*1600-2,s.y*900-2,5,3);
+      const p=(time*.09+i*.27)%1;ctx.globalAlpha=(1-p)*.3;ctx.fillStyle='#c88b50';ctx.fillRect(s.x*1600+Math.sin(p*7)*4,s.y*900-p*32,1,2);
+    }
+    for(let i=0;i<12;i++){ctx.globalAlpha=.035+Math.max(0,Math.sin(time*.8+i))* .04;ctx.fillStyle=i%3?'#819b9b':'#bd7048';ctx.fillRect(670+i*32,356+(i%5)*11,5+(i%4)*4,1);}
+    ctx.restore();frames++;canvas.dataset.frame=String(frames);
+  }
+  function tick(now){
+    const dt=Math.min(.1,(now-last)/1000);last=now;
+    if(ready&&mode==='title'&&!document.hidden&&enabled){time+=dt;since+=dt;if(since>=1/12){since%=1/12;draw();}}
+    requestAnimationFrame(tick);
+  }
+  function closeDialog(restore=true){
+    if(!dialog)return;$(dialog).classList.add('hidden');dialog=null;
+    if(restore&&returnFocus&&!returnFocus.disabled)returnFocus.focus();
+  }
+  function openDialog(id,origin){
+    closeDialog(false);dialog=id;returnFocus=origin;$(id).classList.remove('hidden');
+    $(id==='controls'?'controls-close':'settings-close').focus();
+  }
+  $('title-controls').addEventListener('click',()=>openDialog('controls',$('title-controls')));
+  $('title-settings').addEventListener('click',()=>openDialog('settings',$('title-settings')));
+  for(const id of ['controls-close','controls-done','settings-close','settings-done'])$(id).addEventListener('click',()=>closeDialog());
+  for(const id of ['controls','settings'])$(id).addEventListener('click',e=>{if(e.target===$(id))closeDialog();});
+  $('setting-audio').addEventListener('click',()=>$('audio-toggle').click());
+  $('setting-fullscreen').addEventListener('click',()=>$('fullscreen').click());
+  function motionLabel(){$('setting-motion').textContent=enabled?'켜짐':'꺼짐';$('setting-motion').setAttribute('aria-pressed',String(enabled));}
+  $('setting-motion').addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('deadseoul-title-motion',enabled?'1':'0');}catch{}motionLabel();draw();});
+  motionLabel();
+  const promise=Promise.all([load('background','assets/title-background.png'),load('effects','assets/ui/title-effects.png'),load('buttons','assets/ui/menu-buttons.png'),load('logo','assets/ui/title-logo.png')]).then(()=>{ready=true;draw();});
+  window.DeadSeoulPresentation={
+    ready:promise,
+    setMode(value){mode=value;if(mode!=='title'){closeDialog(false);if(title.contains(document.activeElement))document.activeElement.blur();}else draw();},
+    setMuted(value){$('setting-audio').textContent=value?'꺼짐':'켜짐';$('setting-audio').setAttribute('aria-pressed',String(!value));},
+    handleTitleKey(e){
+      if(dialog){
+        if(e.code==='Escape'){e.preventDefault();closeDialog();}
+        else if(e.code==='Tab'){
+          const buttons=[...$(dialog).querySelectorAll('button:not([disabled])')],i=buttons.indexOf(document.activeElement),next=(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length;
+          e.preventDefault();buttons[next].focus();
+        }
+        return true;
+      }
+      if(e.code==='ArrowDown'||e.code==='ArrowUp'){
+        e.preventDefault();let i=menu.indexOf(document.activeElement);i=(i+(e.code==='ArrowDown'?1:-1)+menu.length)%menu.length;menu[i].focus();return true;
+      }
+      return false;
+    },
+    snapshot:()=>({ready,mode,dialog,enabled,time:Math.round(time*1000)/1000,frames,smokeFrame:Math.floor(((time/9+.1)%1)*7),birdFrame:Math.floor(time*9%8),birds:drawnBirds})
+  };
+  requestAnimationFrame(tick);
+})();

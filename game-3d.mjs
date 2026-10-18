@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LEVEL, TRAIN, STATION_SHIFT, createSimulation, floorAt } from './world-3d.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
+import {gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
 
 /* Real meshes, articulated characters, depth testing and orthographic projection.
  * No painted map or sprite sheet is used as gameplay geometry. */
@@ -18,7 +19,7 @@ export function createGame3D({canvas}) {
   let buildRoot=staticRoot;
   const cube=new THREE.BoxGeometry(1,1,1),poleGeometry=new THREE.CylinderGeometry(.035,.035,1,6);
   const materials=new Map(),textures=new Map(),roundedGeometries=new Map(),occluders=[],doorModels=[];
-  let visible=false,hitFlash=0,lastRenderStats={calls:0,triangles:0,passes:1};
+  let visible=false,hitFlash=0,cameraGround=.3,cameraMotionTime=0,lastRenderStats={calls:0,triangles:0,passes:1};
   const clamp=THREE.MathUtils.clamp;
   function material(color,extra={}){
     const key=color+JSON.stringify(extra);
@@ -249,7 +250,7 @@ export function createGame3D({canvas}) {
     function part(parent,w,h,d,x,y,z,mat,r=.035){const mesh=new THREE.Mesh(roundedGeometry(w,h,d,r),mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
     function oval(parent,w,h,d,x,y,z,mat){const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),mat);mesh.scale.set(w/2,h/2,d/2);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;}
     function limb(parent,top,bottom,length,depth,y,mat){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,length,8),mat);mesh.scale.z=depth;mesh.position.y=y;mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;}
-    const hips=new THREE.Group();hips.position.y=.92;rig.add(hips);
+    const hips=new THREE.Group();hips.position.y=.89;rig.add(hips);
     part(hips,.37,.2,.25,0,0,0,trousers);
     const torso=new THREE.Group();torso.position.set(0,.15,0);hips.add(torso);
     const chest=part(torso,.46,.58,.265,0,.12,0,vest,.055);
@@ -285,15 +286,17 @@ export function createGame3D({canvas}) {
     oval(head,.032,.05,.05,0,-.058,.16,skin);
     part(head,.065,infected?.03:.013,.018,0,-.123,.14,infected?material('#58413a'):material('#876b58'),.004);
     if(infected)part(head,.025,.07,.015,.025,-.16,.112,rust,.004);
-    const legs=[],knees=[],arms=[],elbows=[];
+    const legs=[],knees=[],ankles=[],soles=[],arms=[],elbows=[];
     for(const side of [-1,1]){
       const leg=new THREE.Group();leg.position.set(side*.11,-.04,0);hips.add(leg);legs.push(leg);
       limb(leg,.105,.085,.42,1.05,-.2,trousers);
       const knee=new THREE.Group();knee.position.y=-.4;leg.add(knee);knees.push(knee);
       limb(knee,.083,.064,.38,1.05,-.19,trousers);
-      part(knee,.17,.14,.3,0,-.38,.055,shoe,.035);
-      part(knee,.17,.04,.3,0,-.432,.055,sole,.012);
-      part(knee,.09,.016,.08,0,-.326,.09,material('#727b7c'),.005);
+      const ankle=new THREE.Group();ankle.position.y=-.4;knee.add(ankle);ankles.push(ankle);
+      part(ankle,.17,.14,.3,0,.02,.055,shoe,.035);
+      part(ankle,.17,.04,.3,0,-.032,.055,sole,.012);
+      part(ankle,.09,.016,.08,0,.074,.09,material('#727b7c'),.005);
+      const soleProbe=new THREE.Object3D();soleProbe.position.set(0,-.052,.055);ankle.add(soleProbe);soles.push(soleProbe);
       const arm=new THREE.Group();arm.position.set(side*.285,.33,0);torso.add(arm);arms.push(arm);
       limb(arm,.094,.076,.33,1.05,-.135,infected?vest:shirt);
       if(!infected)part(arm,.16,.035,.165,0,-.275,0,shirt,.012);
@@ -303,7 +306,7 @@ export function createGame3D({canvas}) {
     }
     const shadow=new THREE.Mesh(new THREE.CircleGeometry(.33,16),new THREE.MeshBasicMaterial({color:'#01090d',transparent:true,opacity:.36,depthWrite:false}));
     shadow.rotation.x=-Math.PI/2;scene.add(shadow);
-    return{root,rig,hips,torso,head,legs,knees,arms,elbows,shadow};
+    return{root,rig,hips,torso,head,legs,knees,ankles,soles,arms,elbows,shadow,walkBlend:0,runBlend:0};
   }
   const student=character(false),infected=character(true);
   const spark=new THREE.Group();scene.add(spark);
@@ -341,32 +344,52 @@ export function createGame3D({canvas}) {
   const actorBox=new THREE.Box3(),frustum=new THREE.Frustum(),projection=new THREE.Matrix4();
   function animate(model,a,isZombie){
     model.root.visible=!a.corpseRemoved;model.shadow.visible=!a.corpseRemoved;
-    model.root.position.set(a.x,a.y,a.z);model.root.rotation.set(0,a.angle,0);
-    const phase=a.distance*(a.running?7:8),stride=a.moving?(a.running?.72:isZombie?.4:.46):0;
+    if(model.actor!==a){model.actor=a;model.motionTime=simulation.time;model.facing=a.angle;model.walkBlend=0;model.runBlend=0;}
+    const dt=clamp(simulation.time-model.motionTime,0,.05);model.motionTime=simulation.time;
+    const moving=a.moving&&a.grounded&&!a.jumpPrep&&!a.landing&&a.hp>0;
+    model.walkBlend=THREE.MathUtils.damp(model.walkBlend,moving?1:0,moving?12:16,dt);
+    model.runBlend=THREE.MathUtils.damp(model.runBlend,a.running?1:0,10,dt);
+    model.facing+=Math.atan2(Math.sin(a.angle-model.facing),Math.cos(a.angle-model.facing))*(1-Math.exp(-18*dt));
+    model.root.position.set(a.x,a.y,a.z);model.root.rotation.set(0,model.facing,0);
+    const ground=floorAt(a.x,a.z,a.y+.025)?.y??.3;
+    const base=gaitPose(a.gait,model.walkBlend,model.runBlend,isZombie),jump=jumpPose(a,Math.max(0,a.y-ground));
+    const pose=jump?{...base,...jump,sway:0,twist:0}:base;
+    const hit=reaction(a.hitAge),localX=a.hitDirX*Math.cos(model.facing)-a.hitDirZ*Math.sin(model.facing),localZ=a.hitDirX*Math.sin(model.facing)+a.hitDirZ*Math.cos(model.facing);
+    if(a.hp>0&&a.hitAge<.6){
+      const age=a.hitAge,planted=0,step=1,backTravel=.19*(1-Math.exp(-11*age));
+      pose.feet[planted].z-=localZ*backTravel*(1-smooth(.27,.6,age));
+      pose.feet[step].z+=localZ*.14*smooth(.02,.28,age)*(1-smooth(.35,.6,age));
+      pose.feet[step].y+=.085*Math.sin(Math.PI*clamp(age/.32,0,1));pose.feet[step].contact=age>=.32;
+    }
+    for(const f of pose.feet)pose.hip=Math.min(pose.hip,.04+f.y+Math.sqrt(Math.max(.25,.795*.795-f.z*f.z)));
     model.rig.rotation.set(0,0,0);model.rig.position.set(0,0,0);
-    model.hips.position.y=.92+(a.moving?Math.abs(Math.sin(phase))*.018:Math.sin(simulation.time*2.6)*.005);
-    model.torso.rotation.set(isZombie?.17:a.running?.14:0,0,0);model.head.rotation.set(isZombie?.12:0,0,0);
+    model.hips.position.y=pose.hip+(moving?0:Math.sin(simulation.time*2.5)*.003);
+    model.hips.rotation.set(0,0,pose.sway-localX*hit*.045);
+    model.torso.position.set(localX*hit*.025,.15+(.89-pose.hip)*.25,localZ*hit*.035);
+    model.torso.rotation.set(pose.lean+localZ*hit*.28,-pose.twist+localX*hit*.12,-pose.sway*.6);
+    model.head.rotation.set((isZombie?.08:0)-localZ*reaction(a.hitAge-.045)*.13,pose.twist*.3,0);
+    model.contacts=[];
     for(let i=0;i<2;i++){
-      const wave=Math.sin(phase+i*Math.PI);
-      model.legs[i].rotation.set(wave*stride*(isZombie&&i===0?.75:1),0,0);
-      model.knees[i].rotation.set(-Math.max(0,wave)*stride*.8,0,0);
-      model.arms[i].rotation.set(-wave*stride*.6,0,(i===0?1:-1)*.055);
-      model.elbows[i].rotation.x=-.12;
-      if(isZombie){model.arms[i].rotation.x-=i===0?.65:.35;model.elbows[i].rotation.x=-.22;}
-      if(!a.grounded){model.legs[i].rotation.x=i===0?-.55:.35;model.knees[i].rotation.x=-.65;model.arms[i].rotation.x=-.5;}
+      const f=pose.feet[i],leg=solveLeg(f.y-(model.hips.position.y-.04),f.z);
+      model.legs[i].rotation.set(leg.hip,0,0);model.knees[i].rotation.set(leg.knee,0,0);model.ankles[i].rotation.set(-leg.hip-leg.knee+f.pitch,0,0);
+      model.contacts.push(a.grounded&&f.contact);
+      const wave=Math.sin((a.gait+i*.5)*Math.PI*2),armSwing=-wave*model.walkBlend*mix(.28,.52,model.runBlend);
+      model.arms[i].rotation.set(jump?pose.arms:armSwing-(isZombie?(i===0?.48:.27):model.runBlend*.16),0,(i===0?1:-1)*.06);
+      model.elbows[i].rotation.x=jump?-.38:isZombie?-.28:-.12-model.runBlend*.55;
+      if(hit>.01){model.arms[i].rotation.x-=hit*.25;model.elbows[i].rotation.x-=hit*.3;}
     }
     if(a.attack>0){
       const duration=isZombie?.78:.48,progress=1-a.attack/duration;
-      const thrust=Math.sin(clamp((progress-.14)/.65,0,1)*Math.PI);
-      model.torso.rotation.y=-thrust*.4;model.arms[1].rotation.x=-.8-thrust*.85;model.elbows[1].rotation.x=-.9+thrust*.85;
-      model.arms[0].rotation.x=-.65;model.elbows[0].rotation.x=-.9;
+      const thrust=smooth(.12,.43,progress)*(1-smooth(.48,1,progress));
+      model.torso.rotation.y-=thrust*.3;model.torso.rotation.x+=thrust*.05;
+      model.arms[1].rotation.x=-.55-thrust*.9;model.elbows[1].rotation.x=-.95+thrust*.85;
+      model.arms[0].rotation.x=-.45;model.elbows[0].rotation.x=-.9;
     }
-    if(a.hurt>0){model.torso.rotation.x=-.18;model.head.rotation.x=.1;}
-    const ground=floorAt(a.x,a.z,a.y+.025)?.y??.3;
     model.shadow.position.set(a.x,ground+.012,a.z);model.shadow.scale.setScalar(a.grounded?1:.75);model.shadow.material.opacity=a.grounded?.4:.23;
     if(a.hp<=0){
-      const fall=clamp(a.deadAge/.5,0,1);model.rig.rotation.x=-fall*Math.PI/2;
-      model.rig.position.y=fall*.23;model.arms.forEach(arm=>{arm.rotation.x=-.2;});model.legs.forEach(leg=>{leg.rotation.x=0;});model.knees.forEach(k=>{k.rotation.x=0;});
+      const fall=smooth(.06,.7,a.deadAge);model.rig.rotation.x=-fall*Math.PI/2;model.rig.position.y=fall*.23;
+      model.hips.position.y=.89-.08*Math.sin(Math.PI*fall);model.hips.rotation.set(0,0,0);model.torso.position.set(0,.15,0);model.torso.rotation.set(0,0,0);model.head.rotation.set(0,0,0);
+      model.arms.forEach((arm,i)=>{arm.rotation.x=-.25;arm.rotation.z=i===0?.15:-.2;});model.elbows.forEach(elbow=>{elbow.rotation.x=-.15;});model.legs.forEach(leg=>{leg.rotation.x=0;});model.knees.forEach(k=>{k.rotation.x=0;});model.ankles.forEach(ankle=>ankle.rotation.set(0,0,0));
       if(a.surface==='stairs')model.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.atan(.5)*fall));
     }
   }
@@ -377,12 +400,13 @@ export function createGame3D({canvas}) {
     Object.assign(canvas.style,{width:width+'px',height:height+'px',left:Math.floor((w-width)/2)+'px',top:Math.floor((h-height)/2)+'px'});
   }
   function updateCamera(){
-    const a=simulation.player,ground=floorAt(a.x,a.z,a.y+.025)?.y??.3;
-    const target=new THREE.Vector3(a.x,ground+.65,a.z-.65);
+    const a=simulation.player,dt=clamp(simulation.time-cameraMotionTime,0,.05);cameraMotionTime=simulation.time;
+    if(a.grounded)cameraGround=THREE.MathUtils.damp(cameraGround,a.y,12,dt);
+    const target=new THREE.Vector3(a.x,cameraGround+.65,a.z-.65);
     camera.position.copy(target).add(new THREE.Vector3(0,18,13));camera.lookAt(target);camera.updateMatrixWorld();
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);
   }
-  function reset(){simulation.reset();hitFlash=0;student.root.visible=infected.root.visible=true;updateCamera();}
+  function reset(){simulation.reset();hitFlash=0;cameraGround=simulation.player.y;cameraMotionTime=0;student.root.visible=infected.root.visible=true;updateCamera();}
   function render(fade=0){
     updateCamera();animate(student,simulation.player,false);animate(infected,simulation.zombie,true);
     const a=simulation.player;
@@ -398,7 +422,7 @@ export function createGame3D({canvas}) {
       door.traverse(n=>{if(n.isMesh){n.material.opacity=near?.24:1;n.material.depthWrite=!near;n.castShadow=!near;}});
     }
     const z=simulation.zombie;
-    if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.6){actorBox.setFromObject(infected.root);if(!frustum.intersectsBox(actorBox)){z.corpseRemoved=true;infected.root.visible=infected.shadow.visible=false;}}
+    if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.85){actorBox.setFromObject(infected.root);if(!frustum.intersectsBox(actorBox)){z.corpseRemoved=true;infected.root.visible=infected.shadow.visible=false;}}
     spark.visible=hitFlash>0;
     if(spark.visible)spark.position.set(z.x,z.y+1,z.z);
     renderer.render(scene,camera);
@@ -416,7 +440,7 @@ export function createGame3D({canvas}) {
   function update(dt,keys,bagOpen){simulation.update(dt,keys,bagOpen);hitFlash=Math.max(0,hitFlash-dt);}
   function events(){const list=simulation.drainEvents();if(list.some(e=>e.type==='hit'))hitFlash=.16;return list;}
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,corpseRemoved:a.corpseRemoved});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}
@@ -424,7 +448,8 @@ export function createGame3D({canvas}) {
       doorsLocked:simulation.doorsLocked,room:roomAt(a.x,a.z),train:{width:TRAIN.width,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
       visibility:{wall,outside:visibilityAt(a.x,TRAIN.rear-.7,a),farProbe:probe(a.x,TRAIN.rear-3.5),nearProbe,peekPixel},
       rendering:{width:640,height:360,drawCalls:lastRenderStats.calls,triangles:lastRenderStats.triangles,passes:lastRenderStats.passes,camera:'orthographic'},
-      camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},rig:{studentLegAngles:student.legs.map(l=>l.rotation.x),studentScale:student.root.scale.toArray()},time:simulation.time};
+      camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},rig:{studentLegAngles:student.legs.map(l=>l.rotation.x),studentKneeAngles:student.knees.map(l=>l.rotation.x),studentScale:student.root.scale.toArray(),walkBlend:student.walkBlend,phase:a.gait,hip:student.hips.position.y,
+        feet:student.soles.map((p,i)=>{const v=p.getWorldPosition(new THREE.Vector3());return{x:v.x,y:v.y,z:v.z,contact:student.contacts&&student.contacts[i]};}),zombieHip:infected.hips.position.y,zombieFeet:infected.soles.map(p=>p.getWorldPosition(new THREE.Vector3()).toArray()),zombieTorso:[infected.torso.rotation.x,infected.torso.rotation.y,infected.torso.rotation.z]},time:simulation.time};
   }
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});

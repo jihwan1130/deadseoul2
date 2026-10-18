@@ -1,0 +1,10 @@
+Mode: built-in image_gen; transparent sprite atlas.
+
+Use case: stylized-concept.
+Asset type: transparent pixel-art animation SPRITE SHEET to animate an existing static nighttime Seoul title background in DEAD:SEOUL.
+Style reference image 1 is the established detailed dark navy/teal Seoul skyline with distant fires. Do not recreate the skyline; draw isolated effects only.
+EXACT 4 columns by 4 rows equal square-cell atlas on a square 1536x1536 canvas. Sixteen equal 384x384 cells, no grid lines, no text, no numbers. Genuine transparent canvas and gutters. Keep every effect fully contained in its cell, with generous padding.
+Read frames left to right, then next row.
+Cells 1 through 8 (top two rows): eight consecutive frames of ONE subtle plume of charcoal-blue GREY SMOKE rising from a distant city fire. The smoke base anchor stays fixed at bottom center of each cell. Delicate semi-transparent, wispy dissipating edges, billows curl gently to the right while rising, coherent consecutive movement, seamless looping animation rather than unrelated clouds. Smoke is dark grey with a few cool light-grey highlights so it is visible over a dark skyline. No flame and no orange light baked in; those already exist in the background.
+Cells 9 through 16 (bottom two rows): eight consecutive frames of ONE distant small crow viewed from the side, flying to the right, coherent wing flap from upstroke to spread to downstroke and back. Same body center and same scale in every frame. Dark charcoal silhouette with subtle slate edge pixels. No sky, no smoke in crow cells, no flock. Full bird wings fit inside cells. Not cute, not a large eagle.
+Consistent restrained hand-crafted PIXEL ART, square pixel clusters with a little alpha softness only on smoke wisps, compatible with a cinematic survival game. No cartoon puff icons, no bright white clouds, no photorealistic detached photographs, no painterly blur, no border, no watermark. The actual flying paths and smoke drift will be animated separately in game code.

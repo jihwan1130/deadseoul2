@@ -1,0 +1,12 @@
+Mode: built-in image_gen; transparent sprite atlas.
+
+Use case: ui-mockup.
+Asset type: production transparent raster SPRITE ATLAS of hand-drawn title-menu buttons for DEAD:SEOUL.
+Style reference image 1: dark abandoned Seoul night pixel-art atmosphere, understated desaturated teal, aged ivory ink and rust-red emergency marks.
+Draw EXACTLY a 3 column by 3 row regular grid, nine isolated button sprites, equal cells. Desired wide canvas 1536x576, each cell 512x192. Each button centered inside its own cell with at least 24 transparent pixels of safe space. All buttons identical outer dimensions and identical placement in the cell. Strictly no overlap across cells. TRANSPARENT background throughout all gutters.
+Column 1 text exactly: "등교하기"
+Column 2 text exactly: "조작 안내"
+Column 3 text exactly: "설정"
+Row 1: normal state. Row 2: focused/hover state. Row 3: pressed state. Every row uses the SAME exact labels in its columns.
+Visual language: hand-painted survival-game interface; weathered charcoal-blue enamel sign scraps with a few uneven torn-paper/paint edges, a thin scratched dull ivory border, small rust-red painted slash on the left, subtle little exposed metal corners. Strong legible custom HAND-DRAWN Korean ink lettering in warm off-white, irregular brush shapes without excessive distress inside letter counters. NOT a typed font. State 2 adds one restrained warm-ivory marker stroke and a slightly lighter face; state 3 has a slightly darker face and a modest red accent. Keep all state positions and letter scale aligned.
+The shapes are flat painted 2D game assets, limited palette, fine crisp pixel clusters, tactile gouache ink texture, no gradients pretending to be glass. No chrome buttons, no bevel, no rounded web-app pills, no glow, no neon, no floating drop-shadow rectangle. No decorative skulls, no extra icons, no headings, no state labels, no atlas grid lines, no watermark. Only the nine buttons and their exact Korean labels.
