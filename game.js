@@ -337,7 +337,7 @@
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     $('health').style.width = '100%'; $('health-value').textContent = '100';
     $('objective').textContent = game3D?game3D.objective:'열차 안을 확인하세요.';
-    toast(game3D?'열린 문으로 승강장에 나가 보자. WASD 이동 · Space 점프 · Q 주먹':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
+    toast(game3D?'출입문이 잠겨 있다. 객실 안을 먼저 살펴보자. 문 근처에서 E로 확인할 수 있다.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -472,6 +472,7 @@
       }
       $('health').style.width=game3D.player.hp+'%';$('health-value').textContent=game3D.player.hp;
       $('objective').textContent=game3D.objective;$('toast').style.opacity=gameSeconds<toastUntil?1:0;
+      $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
       if(game3D.player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
       return;
     }
@@ -753,6 +754,7 @@
     if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
     if(e.code==='Space'&&!e.repeat){jump();return;}
     if(e.code==='KeyQ'&&!e.repeat){attack();return;}
+    if(e.code==='KeyE'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.interact();return;}
     if(!paused)keys.add(e.code);
   });
   addEventListener('keyup',e=>keys.delete(e.code));
@@ -774,7 +776,7 @@
       lights:{count:lights.length,reachingFloor:lights.filter(l=>zones.some(r=>Math.hypot(clamp(l.x,r.x,r.x+r.w)-l.x,clamp(l.y,r.y,r.y+r.h)-l.y)<l.radius)).length}})
   };
   Promise.all([
-    use3D?import('./game-3d.mjs?v=0.2.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.3.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),

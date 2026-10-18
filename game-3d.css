@@ -2,3 +2,4 @@
 #screen3d{position:absolute;image-rendering:pixelated}
 #app[data-mode="game"] #hud{pointer-events:none}
 #app[data-mode="game"] #hud kbd{white-space:nowrap}
+#interact-prompt{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);margin:0;padding:8px 15px;border:1px solid #92a4a449;background:#0a1013e8;color:#c6c8ba;font-size:12px;letter-spacing:1px}

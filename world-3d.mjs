@@ -1,37 +1,43 @@
 /* Three-dimensional gameplay coordinates: x along train, y up, z towards camera.
  * Shared by collision, navigation and the actual meshes in game-3d.mjs. */
+export const TRAIN = Object.freeze({width:36,depth:6.6,halfWidth:18,halfDepth:3.3,rear:-3.35,front:3.35,floor:.3});
+export const STATION_SHIFT=-1.65;
+export const stationZ=z=>z+STATION_SHIFT;
+const wallIntervals=[[-18,-12.95],[-11.05,-.95],[.95,11.05],[12.95,18]];
 export const LEVEL = {
-  doors: [-6, 0, 6],
+  doors: [-12, 0, 12],
   floors: [
-    {id:'train',x:-12,z:-1.65,w:24,d:3.3,y:.3},
-    {id:'platform',x:-16,z:-10.2,w:32,d:8.25,y:.3},
-    ...[-6,0,6].map(x=>({id:'door',x:x-.95,z:-2.15,w:1.9,d:.65,y:.3})),
-    {id:'stairs',x:-1.8,z:-14.2,w:3.6,d:5,y:.3,rise:2.5},
-    {id:'landing',x:-2,z:-15.6,w:4,d:1.4,y:2.8}
+    {id:'train',x:-18,z:-3.3,w:36,d:6.6,y:.3},
+    {id:'platform',x:-22,z:stationZ(-10.2),w:44,d:8.25,y:.3},
+    ...[-12,0,12].map(x=>({id:'door',x:x-.95,z:stationZ(-2.15),w:1.9,d:.65,y:.3})),
+    {id:'stairs',x:-1.8,z:stationZ(-14.2),w:3.6,d:5,y:.3,rise:2.5},
+    {id:'landing',x:-2,z:stationZ(-15.6),w:4,d:1.4,y:2.8}
   ],
   solids: [],
   seats: [],
-  columns: [-10,-3.7,3.7,10].map(x=>({x,z:-5.8,w:.75,d:.75})),
+  columns: [-16,-7,7,16].map(x=>({x,z:stationZ(-5.8),w:.75,d:.75})),
+  poles: [-15,-9,-3,3,9,15].flatMap(x=>[-1.75,1.75].map(z=>({x,z}))),
 };
 const rect=(id,x,z,w,d,top,bottom=.3)=>({id,x,z,w,d,top,bottom});
-// Train's back wall has real open doorways. Front wall is a low cutaway sill.
-for(const [a,b] of [[-12,-6.95],[-5.05,-.95],[.95,5.05],[6.95,12]])
-  LEVEL.solids.push(rect('train-wall',(a+b)/2,-1.7,b-a,.16,3.05));
-LEVEL.solids.push(rect('train-front',0,1.7,24,.15,Infinity),rect('train-end',-12,0,.15,3.4,3.05),rect('train-end',12,0,.15,3.4,3.05));
-for(const x of [-9.3,-3,3,9.3])for(const side of [-1,1]){
-  const seat={id:side<0?'train-seat':'blocked-seat',x,z:side*1.13,w:3,d:.66,top:.86,bottom:.3};
+// Doors start locked; the same collider can be unlocked by future tutorial logic.
+for(const [a,b] of wallIntervals)LEVEL.solids.push(rect('train-wall',(a+b)/2,TRAIN.rear,b-a,.16,3.35));
+for(const x of LEVEL.doors)LEVEL.solids.push(rect('locked-door',x,TRAIN.rear,1.9,.19,3.35));
+LEVEL.solids.push(rect('train-front',0,TRAIN.front,36,.15,Infinity),rect('train-end',-18,0,.15,6.7,3.35),rect('train-end',18,0,.15,6.7,3.35));
+for(const [a,b] of wallIntervals)for(const side of [-1,1]){
+  const x=(a+b)/2,seat={id:side<0?'train-seat':'blocked-seat',x,z:side*2.76,w:b-a-.7,d:.7,top:.86,bottom:.3};
   LEVEL.seats.push(seat);LEVEL.solids.push({...seat,top:side>0?Infinity:.86});
   if(side<0)LEVEL.solids.push(rect('seat-back',x,seat.z-.27,seat.w,.13,1.45));
 }
 for(const c of LEVEL.columns)LEVEL.solids.push(rect('column',c.x,c.z,c.w,c.d,3.8));
-for(const x of [-11,-6.5,7,11.2]){
-  const seat=rect('station-seat',x,-9.35,3,.65,.87);LEVEL.seats.push(seat);LEVEL.solids.push(seat);
+for(const p of LEVEL.poles)LEVEL.solids.push(rect('pole',p.x,p.z,.07,.07,3.15));
+for(const x of [-17,-11,11,17]){
+  const seat=rect('station-seat',x,stationZ(-9.35),3,.65,.87);LEVEL.seats.push(seat);LEVEL.solids.push(seat);
   LEVEL.solids.push(rect('seat-back',x,seat.z-.27,seat.w,.13,1.45));
 }
-LEVEL.solids.push(rect('vending',5,-9.7,1.1,.85,2.3));
-for(const x of [-2.15,2.15])LEVEL.solids.push(rect('stair-rail',x,-12.2,.25,5.3,Infinity));
-for(const [x,w] of [[-10.25,11.5],[10.25,11.5]])LEVEL.solids.push(rect('back-wall',x,-10.3,w,.22,4));
-LEVEL.solids.push(rect('landing-wall',0,-15.65,4.2,.2,6));
+LEVEL.solids.push(rect('vending',5,stationZ(-9.7),1.1,.85,2.3));
+for(const x of [-2.15,2.15])LEVEL.solids.push(rect('stair-rail',x,stationZ(-12.2),.25,5.3,Infinity));
+for(const [x,w] of [[-13.25,17.5],[13.25,17.5]])LEVEL.solids.push(rect('back-wall',x,stationZ(-10.3),w,.22,4));
+LEVEL.solids.push(rect('landing-wall',0,stationZ(-15.65),4.2,.2,6));
 
 const within=(r,x,z,pad=0)=>x>=r.x-pad&&x<=r.x+r.w+pad&&z>=r.z-pad&&z<=r.z+r.d+pad;
 const inSolid=(r,x,z,radius)=>x>r.x-r.w/2-radius&&x<r.x+r.w/2+radius&&z>r.z-r.d/2-radius&&z<r.z+r.d/2+radius;
@@ -44,19 +50,19 @@ export function floorAt(x,z,maxY=Infinity){
   for(const s of LEVEL.seats)if(s.id!=='blocked-seat'&&inSolid(s,x,z,0)&&s.top<=maxY+.0001&&(!best||s.top>best.y))best={id:s.id,y:s.top};
   return best;
 }
-export function canOccupy(a,x,z){
+export function canOccupy(a,x,z,doorsLocked=true){
   const r=a.radius??.23;
   for(const [px,pz] of [[x,z],[x-r,z],[x+r,z],[x,z-r],[x,z+r]])
     if(!LEVEL.floors.some(f=>within(f,px,pz)))return false;
-  for(const s of LEVEL.solids)if(inSolid(s,x,z,r)&&a.y<s.top-.075&&a.y+1.55>s.bottom+.05)return false;
+  for(const s of LEVEL.solids){if(s.id==='locked-door'&&!doorsLocked)continue;if(inSolid(s,x,z,r)&&a.y<s.top-.075&&a.y+1.8>s.bottom+.05)return false;}
   const floor=floorAt(x,z);
   return !a.grounded||!floor||floor.y<=a.y+.15;
 }
-export function moveActor(a,dx,dz){
+export function moveActor(a,dx,dz,doorsLocked=true){
   const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.055));
   for(let i=0;i<steps;i++){
-    if(canOccupy(a,a.x+dx/steps,a.z))a.x+=dx/steps;
-    if(canOccupy(a,a.x,a.z+dz/steps))a.z+=dz/steps;
+    if(canOccupy(a,a.x+dx/steps,a.z,doorsLocked))a.x+=dx/steps;
+    if(canOccupy(a,a.x,a.z+dz/steps,doorsLocked))a.z+=dz/steps;
     if(a.grounded){
       const floor=floorAt(a.x,a.z,a.y+.15);
       if(floor&&a.y-floor.y<.16){a.y=floor.y;a.surface=floor.id;}
@@ -72,20 +78,40 @@ function vertical(a,dt){
   if(a.vy<=0&&ground&&a.y<=ground.y){a.y=ground.y;a.vy=0;a.grounded=true;a.surface=ground.id;}
 }
 
-// Ground-level navigation uses the same collision geometry as player movement.
-const GRID=.5,MIN_X=-15.5,MIN_Z=-15,WIDTH=63,DEPTH=34;
-const walkable=new Set();
-for(let iz=0;iz<DEPTH;iz++)for(let ix=0;ix<WIDTH;ix++){
-  const x=MIN_X+ix*GRID,z=MIN_Z+iz*GRID,f=floorAt(x,z);
-  if(f&&canOccupy({y:f.y,radius:.25,grounded:true},x,z))walkable.add(iz*WIDTH+ix);
+export function clearLine(a,b,doorsLocked=true){
+  const dx=b.x-a.x,dz=b.z-a.z,chest=Math.min(a.y,b.y)+1.15;
+  for(const s of LEVEL.solids){
+    if((s.id==='locked-door'&&!doorsLocked)||chest>=s.top||chest<=s.bottom)continue;
+    let lo=.02,hi=.98;
+    for(const [origin,delta,min,max] of [[a.x,dx,s.x-s.w/2,s.x+s.w/2],[a.z,dz,s.z-s.d/2,s.z+s.d/2]]){
+      if(Math.abs(delta)<1e-8){if(origin<min||origin>max){hi=-1;break;}}
+      else{const t0=(min-origin)/delta,t1=(max-origin)/delta;lo=Math.max(lo,Math.min(t0,t1));hi=Math.min(hi,Math.max(t0,t1));}
+    }
+    if(lo<=hi)return false;
+  }
+  return true;
 }
-function nearestNode(a){
+
+// Ground-level navigation uses the same collision geometry as player movement.
+const GRID=.5,MIN_X=-21.5,MIN_Z=-17,WIDTH=87,DEPTH=41;
+const navigation=new Map();
+function navigationNodes(doorsLocked){
+  if(navigation.has(doorsLocked))return navigation.get(doorsLocked);
+  const walkable=new Set();
+  for(let iz=0;iz<DEPTH;iz++)for(let ix=0;ix<WIDTH;ix++){
+    const x=MIN_X+ix*GRID,z=MIN_Z+iz*GRID,f=floorAt(x,z);
+    if(f&&canOccupy({y:f.y,radius:.25,grounded:true},x,z,doorsLocked))walkable.add(iz*WIDTH+ix);
+  }
+  navigation.set(doorsLocked,walkable);return walkable;
+}
+function nearestNode(a,walkable){
   let best=-1,d=Infinity;
   for(const n of walkable){const x=MIN_X+(n%WIDTH)*GRID,z=MIN_Z+Math.floor(n/WIDTH)*GRID,s=(x-a.x)**2+(z-a.z)**2;if(s<d){d=s;best=n;}}
   return best;
 }
-function findPath(from,to){
-  const start=nearestNode(from),end=nearestNode(to),queue=[start],parents=new Map([[start,-1]]);
+function findPath(from,to,doorsLocked){
+  const walkable=navigationNodes(doorsLocked);
+  const start=nearestNode(from,walkable),end=nearestNode(to,walkable),queue=[start],parents=new Map([[start,-1]]);
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(n===end)break;
     for(const next of [n-1,n+1,n-WIDTH,n+WIDTH]){
@@ -98,14 +124,17 @@ function findPath(from,to){
   return path.reverse();
 }
 
-export function createSimulation(){
-  let player,zombie,time,hits,events,path,pathTimer,visitedPlatform,reachedExit;
+export function createSimulation({doorsLocked:initialLocked=true}={}){
+  let player,zombie,time,hits,events,path,pathTimer,visitedPlatform,reachedExit,doorsLocked;
+  const move=(a,dx,dz)=>moveActor(a,dx,dz,doorsLocked);
   const emit=(type,text)=>events.push({type,text});
   function reset(){
-    player=body(-6,.35,Math.PI);zombie=body(8,-5,Math.PI*.5);zombie.surface='platform';
+    player=body(-6,.35,Math.PI);zombie=body(13.5,.2,-Math.PI/2);doorsLocked=initialLocked;
     time=0;hits=0;events=[];path=[];pathTimer=0;visitedPlatform=false;reachedExit=false;
   }
   reset();
+  function nearDoor(){return LEVEL.doors.find(x=>Math.abs(player.x-x)<1.25&&Math.abs(player.z-TRAIN.rear)<1.5);}
+  function interact(){if(nearDoor()===undefined)return false;emit('message',doorsLocked?'출입문이 잠겨 있다. 객실 안을 먼저 살펴보자.':'출입문이 열려 있다. 승강장으로 이동할 수 있다.');return true;}
   function jump(){if(!player.grounded||player.attack>0||player.hp<=0)return false;player.grounded=false;player.vy=5.8;emit('jump');return true;}
   function attack(){if(!player.grounded||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=.48;player.cooldown=.6;player.hit=false;emit('swing');return true;}
   function update(dt,keys,bagOpen=false){
@@ -122,21 +151,22 @@ export function createSimulation(){
     if(bagOpen||player.attack>0){dx=0;dz=0;}
     if(dx||dz){
       const n=Math.hypot(dx,dz),x=player.x,z=player.z,speed=player.running?5.8:3.1;
-      player.angle=Math.atan2(dx,dz);moveActor(player,dx/n*speed*dt,dz/n*speed*dt);
+      player.angle=Math.atan2(dx,dz);move(player,dx/n*speed*dt,dz/n*speed*dt);
       const distance=Math.hypot(player.x-x,player.z-z);player.moving=distance>.0001;player.distance+=distance;
       const beat=Math.floor(player.distance/.85);if(player.grounded&&beat!==player.beat){player.beat=beat;emit('step');}
     }
-    if(player.z< -2.2&&!visitedPlatform){visitedPlatform=true;emit('message','승강장이다. 중앙 계단으로 대합실 입구까지 이동해 보자.');}
-    if(player.z< -14.35&&!reachedExit){reachedExit=true;emit('message','대합실 입구에 도착했다. 이번 시제품은 여기까지 탐색할 수 있다.');}
+    if(player.z<stationZ(-2.2)&&!visitedPlatform){visitedPlatform=true;emit('message','승강장이다. 중앙 계단으로 대합실 입구까지 이동해 보자.');}
+    if(player.z<stationZ(-14.35)&&!reachedExit){reachedExit=true;emit('message','대합실 입구에 도착했다. 이번 시제품은 여기까지 탐색할 수 있다.');}
     const zx=player.x-zombie.x,zz=player.z-zombie.z,d=Math.hypot(zx,zz),height=Math.abs(player.y-zombie.y);
+    const unobstructed=d<11&&clearLine(player,zombie,doorsLocked);
     if(zombie.hp>0){
-      if(d<11)zombie.alerted=true;
+      if(unobstructed)zombie.alerted=true;
       zombie.angle=Math.atan2(zx,zz);
-      if(player.attack>.15&&player.attack<.34&&!player.hit&&d<1.65&&height<.72){
+      if(player.attack>.15&&player.attack<.34&&!player.hit&&d<1.65&&height<.72&&unobstructed){
         const dot=(-zx*Math.sin(player.angle)-zz*Math.cos(player.angle))/Math.max(d,.001);
         if(dot>.25){
           player.hit=true;hits++;zombie.hp=Math.max(0,zombie.hp-25);zombie.hurt=.42;zombie.attack=0;zombie.cooldown=.85;
-          if(zombie.hp>0)moveActor(zombie,-zx/Math.max(d,.01)*.42,-zz/Math.max(d,.01)*.42);
+          if(zombie.hp>0)move(zombie,-zx/Math.max(d,.01)*.42,-zz/Math.max(d,.01)*.42);
           else{zombie.vy=0;zombie.grounded=true;zombie.y=floorAt(zombie.x,zombie.z)?.y??.3;zombie.deadAge=0;}
           emit('hit',zombie.hp>0?'주먹이 닿았다. 거리를 유지하자.':'감염자가 쓰러졌다.');
         }
@@ -144,22 +174,24 @@ export function createSimulation(){
       if(zombie.hp>0){
         if(zombie.attack>.25&&zombie.attack<.43&&!zombie.hit){
           zombie.hit=true;
-          if(d<1.1&&height<.72&&player.hurt<=0){player.hp=Math.max(0,player.hp-18);player.hurt=.9;emit('hurt','물렸다! 달리거나 점프해서 거리를 벌리자.');}
+          if(d<1.1&&height<.72&&player.hurt<=0&&unobstructed){player.hp=Math.max(0,player.hp-18);player.hurt=.9;emit('hurt','물렸다! 달리거나 점프해서 거리를 벌리자.');}
         }
         if(zombie.attack===0&&zombie.hurt<=0&&zombie.alerted){
-          if(d<.92&&height<.72&&zombie.cooldown<=0){zombie.attack=.78;zombie.cooldown=1.6;zombie.hit=false;}
+          if(d<.92&&height<.72&&zombie.cooldown<=0&&unobstructed){zombie.attack=.78;zombie.cooldown=1.6;zombie.hit=false;}
           else if(d>.78){
             pathTimer-=dt;
-            if(pathTimer<=0){path=findPath(zombie,player);pathTimer=.65;}
+            if(pathTimer<=0){path=findPath(zombie,player,doorsLocked);pathTimer=.65;}
             while(path.length&&Math.hypot(path[0].x-zombie.x,path[0].z-zombie.z)<.18)path.shift();
             const target=path[0]||(d<1.5?player:null);
-            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){moveActor(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.moving=distance>.0001;}
+            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){move(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.moving=distance>.0001;}
           }
         }
       }
     }
   }
-  return{reset,jump,attack,update,drainEvents:()=>events.splice(0),get player(){return player;},get zombie(){return zombie;},
+  return{reset,jump,attack,interact,update,drainEvents:()=>events.splice(0),get player(){return player;},get zombie(){return zombie;},
+    get doorsLocked(){return doorsLocked;},setDoorsLocked(value){doorsLocked=!!value;path=[];pathTimer=0;},
+    get interactionHint(){return nearDoor()===undefined?'':doorsLocked?'E  출입문 확인 · 잠김':'E  출입문 확인';},
     get time(){return time;},get hits(){return hits;},get reachedExit(){return reachedExit;},
-    get objective(){return reachedExit?'대합실 입구 도착 · 승강장을 더 탐색할 수 있습니다.':visitedPlatform?'기둥 사이를 지나 중앙 계단으로 이동하세요.':'열린 문으로 내려 승강장을 확인하세요.';}};
+    get objective(){return doorsLocked?'객실 안을 살펴보세요. 출입문은 잠겨 있습니다.':reachedExit?'대합실 입구 도착 · 승강장을 더 탐색할 수 있습니다.':visitedPlatform?'기둥 사이를 지나 중앙 계단으로 이동하세요.':'열린 문으로 내려 승강장을 확인하세요.';}};
 }
