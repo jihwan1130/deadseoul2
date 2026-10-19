@@ -192,7 +192,7 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
             if(pathTimer<=0){path=findPath(zombie,player,doorsLocked);pathTimer=.65;}
             while(path.length&&Math.hypot(path[0].x-zombie.x,path[0].z-zombie.z)<.18)path.shift();
             const target=path[0]||(d<1.5?player:null);
-            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){move(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.gait+=distance/.9;zombie.speed=distance/dt;zombie.moving=distance>.0001;}
+            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){move(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.gait+=distance/MOTION.zombieCycle;zombie.speed=distance/dt;zombie.moving=distance>.0001;}
           }
         }
       }

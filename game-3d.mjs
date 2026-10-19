@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LEVEL, TRAIN, STATION_SHIFT, createSimulation, floorAt } from './world-3d.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
-import {gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
+import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
 
 /* Real meshes, articulated characters, depth testing and orthographic projection.
  * No painted map or sprite sheet is used as gameplay geometry. */
@@ -250,7 +250,7 @@ export function createGame3D({canvas}) {
     function part(parent,w,h,d,x,y,z,mat,r=.035){const mesh=new THREE.Mesh(roundedGeometry(w,h,d,r),mat);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
     function oval(parent,w,h,d,x,y,z,mat){const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),mat);mesh.scale.set(w/2,h/2,d/2);mesh.position.set(x,y,z);mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;}
     function limb(parent,top,bottom,length,depth,y,mat){const mesh=new THREE.Mesh(new THREE.CylinderGeometry(top,bottom,length,8),mat);mesh.scale.z=depth;mesh.position.y=y;mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;}
-    const hips=new THREE.Group();hips.position.y=.89;rig.add(hips);
+    const hips=new THREE.Group();hips.position.y=LEG.hipHeight;rig.add(hips);
     part(hips,.37,.2,.25,0,0,0,trousers);
     const torso=new THREE.Group();torso.position.set(0,.15,0);hips.add(torso);
     const chest=part(torso,.46,.58,.265,0,.12,0,vest,.055);
@@ -288,11 +288,11 @@ export function createGame3D({canvas}) {
     if(infected)part(head,.025,.07,.015,.025,-.16,.112,rust,.004);
     const legs=[],knees=[],ankles=[],soles=[],arms=[],elbows=[];
     for(const side of [-1,1]){
-      const leg=new THREE.Group();leg.position.set(side*.11,-.04,0);hips.add(leg);legs.push(leg);
-      limb(leg,.105,.085,.42,1.05,-.2,trousers);
-      const knee=new THREE.Group();knee.position.y=-.4;leg.add(knee);knees.push(knee);
-      limb(knee,.083,.064,.38,1.05,-.19,trousers);
-      const ankle=new THREE.Group();ankle.position.y=-.4;knee.add(ankle);ankles.push(ankle);
+      const leg=new THREE.Group();leg.position.set(side*.11,-LEG.hipOffset,0);hips.add(leg);legs.push(leg);
+      limb(leg,.105,.085,.42*LEG.scale,1.05,-LEG.upper/2,trousers);
+      const knee=new THREE.Group();knee.position.y=-LEG.upper;leg.add(knee);knees.push(knee);
+      limb(knee,.083,.064,.38*LEG.scale,1.05,-.19*LEG.scale,trousers);
+      const ankle=new THREE.Group();ankle.position.y=-LEG.lower;knee.add(ankle);ankles.push(ankle);
       part(ankle,.17,.14,.3,0,.02,.055,shoe,.035);
       part(ankle,.17,.04,.3,0,-.032,.055,sole,.012);
       part(ankle,.09,.016,.08,0,.074,.09,material('#727b7c'),.005);
@@ -361,16 +361,16 @@ export function createGame3D({canvas}) {
       pose.feet[step].z+=localZ*.14*smooth(.02,.28,age)*(1-smooth(.35,.6,age));
       pose.feet[step].y+=.085*Math.sin(Math.PI*clamp(age/.32,0,1));pose.feet[step].contact=age>=.32;
     }
-    for(const f of pose.feet)pose.hip=Math.min(pose.hip,.04+f.y+Math.sqrt(Math.max(.25,.795*.795-f.z*f.z)));
+    for(const f of pose.feet)pose.hip=Math.min(pose.hip,LEG.hipOffset+f.y+Math.sqrt(Math.max(.25*LEG.scale**2,(LEG.upper+LEG.lower-.005)**2-f.z*f.z)));
     model.rig.rotation.set(0,0,0);model.rig.position.set(0,0,0);
     model.hips.position.y=pose.hip+(moving?0:Math.sin(simulation.time*2.5)*.003);
     model.hips.rotation.set(0,0,pose.sway-localX*hit*.045);
-    model.torso.position.set(localX*hit*.025,.15+(.89-pose.hip)*.25,localZ*hit*.035);
+    model.torso.position.set(localX*hit*.025,.15+(LEG.hipHeight-pose.hip)*.25,localZ*hit*.035);
     model.torso.rotation.set(pose.lean+localZ*hit*.28,-pose.twist+localX*hit*.12,-pose.sway*.6);
     model.head.rotation.set((isZombie?.08:0)-localZ*reaction(a.hitAge-.045)*.13,pose.twist*.3,0);
     model.contacts=[];
     for(let i=0;i<2;i++){
-      const f=pose.feet[i],leg=solveLeg(f.y-(model.hips.position.y-.04),f.z);
+      const f=pose.feet[i],leg=solveLeg(f.y-(model.hips.position.y-LEG.hipOffset),f.z);
       model.legs[i].rotation.set(leg.hip,0,0);model.knees[i].rotation.set(leg.knee,0,0);model.ankles[i].rotation.set(-leg.hip-leg.knee+f.pitch,0,0);
       model.contacts.push(a.grounded&&f.contact);
       const wave=Math.sin((a.gait+i*.5)*Math.PI*2),armSwing=-wave*model.walkBlend*mix(.28,.52,model.runBlend);
@@ -388,7 +388,7 @@ export function createGame3D({canvas}) {
     model.shadow.position.set(a.x,ground+.012,a.z);model.shadow.scale.setScalar(a.grounded?1:.75);model.shadow.material.opacity=a.grounded?.4:.23;
     if(a.hp<=0){
       const fall=smooth(.06,.7,a.deadAge);model.rig.rotation.x=-fall*Math.PI/2;model.rig.position.y=fall*.23;
-      model.hips.position.y=.89-.08*Math.sin(Math.PI*fall);model.hips.rotation.set(0,0,0);model.torso.position.set(0,.15,0);model.torso.rotation.set(0,0,0);model.head.rotation.set(0,0,0);
+      model.hips.position.y=LEG.hipHeight-.08*Math.sin(Math.PI*fall);model.hips.rotation.set(0,0,0);model.torso.position.set(0,.15,0);model.torso.rotation.set(0,0,0);model.head.rotation.set(0,0,0);
       model.arms.forEach((arm,i)=>{arm.rotation.x=-.25;arm.rotation.z=i===0?.15:-.2;});model.elbows.forEach(elbow=>{elbow.rotation.x=-.15;});model.legs.forEach(leg=>{leg.rotation.x=0;});model.knees.forEach(k=>{k.rotation.x=0;});model.ankles.forEach(ankle=>ankle.rotation.set(0,0,0));
       if(a.surface==='stairs')model.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.atan(.5)*fall));
     }
