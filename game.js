@@ -340,8 +340,9 @@
     if(game3D)game3D.reset();
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     healthUI(100);
+    show('inventory-crowbar',false);$('equipped-weapon').textContent='맨손';
     $('objective').textContent = game3D?game3D.objective:'열차 안을 확인하세요.';
-    toast(game3D?'출입문이 잠겨 있다. 객실 안을 먼저 살펴보자. 문 근처에서 E로 확인할 수 있다.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
+    toast(game3D?'바로 옆 바닥에 빠루가 있다. E로 줍고, Q로 공격하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -439,7 +440,7 @@
   function toggleBag() {
     if(game3D){
       const p=game3D.player;
-      if(mode!=='game'||paused||!p.grounded||p.jumpPrep>0||p.attack>0)return;
+      if(mode!=='game'||paused||!p.grounded||p.jumpPrep>0||p.attack>0||p.prying)return;
       bagOpen=!bagOpen;keys.clear();show('inventory',bagOpen);sound.noise(.22,.055,1800);return;
     }
     if(mode!=='game'||paused||!player.grounded||player.jump>0||player.attack>0)return;
@@ -473,9 +474,16 @@
         if(e.type==='jump')sound.noise(.07,.035,800);
         if(e.type==='land')sound.noise(.08,.045,420);
         if(e.type==='swing')sound.noise(.14,.09,1400);
+        if(e.type==='crowbar-swing')sound.noise(.22,.12,1900);
+        if(e.type==='crowbar-hit'){sound.noise(.18,.24,580);sound.tone(210,.16,.08,'triangle',65);}
+        if(e.type==='pickup'){sound.tone(650,.12,.045);sound.noise(.12,.04,2300);}
+        if(e.type==='pry-start'||e.type==='pry-creak'){sound.noise(.3,.075,1200);sound.tone(330,.38,.045,'sawtooth',130);}
+        if(e.type==='door-open'){sound.noise(.65,.15,650);sound.tone(170,.45,.065,'sawtooth',48);}
         if(e.type==='hit'||e.type==='hurt')sound.noise(.2,.18,430);
       }
       healthUI(game3D.player.hp);
+      show('inventory-crowbar',!!game3D.player.weapon);
+      $('equipped-weapon').textContent=game3D.player.weapon?'빠루 · 장착 중':'맨손';
       $('objective').textContent=game3D.objective;$('toast').style.opacity=gameSeconds<toastUntil?1:0;
       $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
       if(game3D.player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
@@ -784,7 +792,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.4.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.5.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),

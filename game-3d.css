@@ -2,4 +2,6 @@
 #screen3d{position:absolute;image-rendering:pixelated}
 #app[data-mode="game"] #hud{pointer-events:none}
 #app[data-mode="game"] #hud kbd{white-space:nowrap}
+#equipped-weapon{display:inline-block;margin-left:12px;padding-left:10px;border-left:1px solid #a79868;color:#e0c78e}
+#interact-prompt{max-width:88%;text-align:center;white-space:nowrap}
 #interact-prompt{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);margin:0;padding:9px 17px 11px;background:url('assets/ui/action.svg') center/100% 100% no-repeat;color:#d7d2b8;font-family:"Batang",serif;font-size:12px;letter-spacing:.5px;pointer-events:none}

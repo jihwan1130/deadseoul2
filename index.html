@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#080e13">
   <title>DEAD:SEOUL — 마지막 등교길</title>
   <link rel="stylesheet" href="style.css?v=0.4.0">
-  <link rel="stylesheet" href="game-3d.css?v=0.4.0">
+  <link rel="stylesheet" href="game-3d.css?v=0.5.0">
 </head>
 <body>
   <main id="app">
@@ -30,7 +30,7 @@
     </section>
     <section id="controls" class="modal title-dialog hidden" aria-label="조작 안내" role="dialog" aria-modal="true" aria-labelledby="controls-heading"><div class="paper-sheet">
       <button id="controls-close" class="corner-close" aria-label="조작 안내 닫기">×</button><p class="eyebrow">주머니 속 메모</p><h2 id="controls-heading">살아남는 방법</h2>
-      <dl class="control-list"><div><dt><kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd></dt><dd>주변을 살핀다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>뛰어오른다</dd></div><div><dt><kbd>Q</kbd></dt><dd>주먹을 내지른다</dd></div><div><dt><kbd>E</kbd></dt><dd>가까운 문을 확인한다</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>ESC</kbd></dt><dd>잠시 멈춘다</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
+      <dl class="control-list"><div><dt><kbd>W A S D</kbd> / <kbd>↑ ← ↓ →</kbd></dt><dd>주변을 살핀다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>뛰어오른다</dd></div><div><dt><kbd>Q</kbd></dt><dd>장착한 무기로 공격한다</dd></div><div><dt><kbd>E</kbd></dt><dd>빠루를 줍거나 잠긴 문을 벌린다</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>ESC</kbd></dt><dd>잠시 멈춘다</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
     </div></section>
     <section id="settings" class="modal title-dialog hidden" aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-heading"><div class="paper-sheet">
       <button id="settings-close" class="corner-close" aria-label="설정 닫기">×</button><p class="eyebrow">출발 전 확인</p><h2 id="settings-heading">설정</h2>
@@ -46,11 +46,11 @@
     </section>
     <section id="hud" class="layer hidden" aria-label="플레이 정보">
       <div class="hud-top"><div class="survivor-strip"><span class="survivor-portrait"><svg aria-hidden="true"><use href="assets/ui/icons.svg#person"/></svg></span><div class="survivor-info"><p class="survivor-name">도윤 <small>학생</small></p><div class="vitals"><svg aria-hidden="true"><use href="assets/ui/icons.svg#heart"/></svg><div id="health-meter" class="health-track" role="meter" aria-label="체력" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><i id="health"></i></div><span id="health-value">100</span></div></div></div><div class="objective-note"><span class="note-tab">01</span><div><span class="hud-overline">할 일</span><h2>멈춰버린 등교길</h2><p id="objective">열차 안을 확인하세요.</p></div></div></div>
-      <div class="hud-bottom"><p><kbd>W A S D</kbd> 이동 <kbd>SHIFT</kbd> 달리기 <kbd>SPACE</kbd> 점프 <kbd>Q</kbd> 주먹 <kbd>E</kbd> 확인</p><button id="hud-bag" class="bag-shortcut" aria-label="가방 열기"><svg aria-hidden="true"><use href="assets/ui/icons.svg#bag"/></svg><span>가방 <kbd>TAB</kbd></span></button></div>
+      <div class="hud-bottom"><p><kbd>W A S D</kbd> 이동 <kbd>SHIFT</kbd> 달리기 <kbd>SPACE</kbd> 점프 <kbd>Q</kbd> 공격 <kbd>E</kbd> 상호작용 <span id="equipped-weapon">맨손</span></p><button id="hud-bag" class="bag-shortcut" aria-label="가방 열기"><svg aria-hidden="true"><use href="assets/ui/icons.svg#bag"/></svg><span>가방 <kbd>TAB</kbd></span></button></div>
       <p id="toast" role="status"></p>
       <p id="interact-prompt" class="hidden"></p>
     </section>
-    <aside id="inventory" class="panel hidden" aria-label="가방"><p class="eyebrow">소지품</p><h2>짙은 갈색 가방</h2><p>아침에 챙긴 물건들.</p><div class="inventory-item"><svg aria-hidden="true"><use href="assets/ui/icons.svg#book"/></svg><div><strong>교과서와 공책</strong><small>오늘 시간표가 접혀 있다.</small></div></div><div class="inventory-item"><svg aria-hidden="true"><use href="assets/ui/icons.svg#phone"/></svg><div><strong>휴대전화</strong><small>통신 불가 · 배터리 23%</small></div></div><div class="inventory-item"><svg aria-hidden="true"><use href="assets/ui/icons.svg#card"/></svg><div><strong>교통카드</strong><small>주머니에서 꺼낸 교통카드.</small></div></div><button id="close-bag" class="paper-action">가방 닫기 <kbd>TAB</kbd></button></aside>
+    <aside id="inventory" class="panel hidden" aria-label="가방"><p class="eyebrow">소지품</p><h2>짙은 갈색 가방</h2><p>아침에 챙긴 물건들.</p><div class="inventory-item"><svg aria-hidden="true"><use href="assets/ui/icons.svg#book"/></svg><div><strong>교과서와 공책</strong><small>오늘 시간표가 접혀 있다.</small></div></div><div class="inventory-item"><svg aria-hidden="true"><use href="assets/ui/icons.svg#phone"/></svg><div><strong>휴대전화</strong><small>통신 불가 · 배터리 23%</small></div></div><div class="inventory-item"><svg aria-hidden="true"><use href="assets/ui/icons.svg#card"/></svg><div><strong>교통카드</strong><small>주머니에서 꺼낸 교통카드.</small></div></div><div id="inventory-crowbar" class="inventory-item hidden"><svg viewBox="0 0 32 40" aria-hidden="true"><path d="M11 35L20 9Q23 1 28 5L25 12" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 27L16 16" stroke="#89513e" stroke-width="5"/></svg><div><strong>빠루 · 장착 중</strong><small>Q 공격 · E 잠긴 출입문 열기</small></div></div><button id="close-bag" class="paper-action">가방 닫기 <kbd>TAB</kbd></button></aside>
     <section id="pause" class="modal hidden"><div class="paper-sheet"><p class="eyebrow">잠시 멈춤</p><h2>숨을 고른다.</h2><button id="resume" class="paper-action">계속하기</button><button id="restart" class="paper-action">도입부 다시 보기</button><button id="back-title" class="paper-action">시작 화면으로</button></div></section>
     <section id="gameover" class="modal hidden"><div class="paper-sheet"><p class="eyebrow danger">마지막 기록</p><h2>등교길은 여기서 멈췄다.</h2><p>거리를 벌리고, 타이밍을 맞춰 공격하세요.</p><button id="retry" class="paper-action">다시 시도</button><button id="over-title" class="paper-action">시작 화면으로</button></div></section>
     <div class="utility"><button id="audio-toggle" aria-label="소리 켜기/끄기" aria-pressed="false">소리 켜짐</button><button id="fullscreen" aria-label="전체 화면">전체 화면</button></div>
@@ -60,6 +60,6 @@
   <script src="pixel-grid.js?v=0.1.3"></script>
   <script src="world-physics.js?v=0.1.7"></script>
   <script src="presentation.js?v=0.4.0"></script>
-  <script src="game.js?v=0.4.0"></script>
+  <script src="game.js?v=0.5.0"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { LEVEL, TRAIN, STATION_SHIFT, createSimulation, floorAt } from './world-3d.mjs';
+import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, createSimulation, floorAt } from './world-3d.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
 import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
 
@@ -36,6 +36,17 @@ export function createGame3D({canvas}) {
   }
   function pole(parent,x,y,z,height){
     const mesh=new THREE.Mesh(poleGeometry,silver);mesh.position.set(x,y+height/2,z);mesh.scale.y=height;mesh.castShadow=true;parent.add(mesh);return mesh;
+  }
+  function crowbar(parent){
+    const root=new THREE.Group();parent.add(root);
+    const steel=material('#aab9b7',{metalness:.8,roughness:.32}),paint=material('#a34532',{metalness:.45,roughness:.65});
+    // Hook, long shank, dark grip and a flattened chisel end share one hand pivot.
+    box(root,.065,.82,.065,0,.12,0,paint);
+    box(root,.083,.24,.083,0,-.02,0,black);
+    const neck=box(root,.065,.16,.065,0,.57,.045,steel);neck.rotation.x=.65;
+    const hook=box(root,.065,.065,.19,0,.63,.14,steel);hook.rotation.x=-.2;
+    box(root,.085,.12,.025,0,-.34,0,steel);
+    return root;
   }
   function pixelTexture(kind){
     if(textures.has(kind))return textures.get(kind);
@@ -115,14 +126,17 @@ export function createGame3D({canvas}) {
     box(buildRoot,1.9,.07,.66,x,.32,TRAIN.rear-.16,yellow);
     for(const side of [-1,1])box(buildRoot,.1,2.95,.22,x+side*.99,1.77,TRAIN.rear,silver);
     box(buildRoot,2.1,.18,.23,x,3.32,TRAIN.rear,metal);
-    mountSign('출입문  ·  잠김',x,3.07,TRAIN.rear+.16,1.4,.23);
+    const label=mountSign('출입문  ·  잠김',x,3.07,TRAIN.rear+.16,1.4,.23);
+    const openLabel=sign('승강장  ↑',1.4,.23,'#b8e3ce').material;
     emergency(x+1.25,2.8,TRAIN.rear+.17,false);
     const door=new THREE.Group();staticRoot.add(door);door.position.x=x;
+    door.userData={panels:[],label,lockedLabel:label.material,openLabel};
     for(const side of [-1,1]){
-      box(door,.91,2.72,.13,side*.475,1.67,TRAIN.rear,tiledMaterial('steel',1,2));
-      box(door,.52,.91,.025,side*.475,2.12,TRAIN.rear+.075,black);
-      box(door,.56,.035,.03,side*.475,1.65,TRAIN.rear+.09,silver);
-      box(door,.045,.3,.03,side*.08,1.3,TRAIN.rear+.1,dark);
+      const panel=new THREE.Group();door.add(panel);door.userData.panels.push({panel,side});
+      box(panel,.91,2.72,.13,side*.475,1.67,TRAIN.rear,tiledMaterial('steel',1,2));
+      box(panel,.52,.91,.025,side*.475,2.12,TRAIN.rear+.075,black);
+      box(panel,.56,.035,.03,side*.475,1.65,TRAIN.rear+.09,silver);
+      box(panel,.045,.3,.03,side*.08,1.3,TRAIN.rear+.1,dark);
     }
     door.traverse(n=>{if(n.isMesh){n.userData.fade=true;n.material=n.material.clone();n.material.transparent=true;}});doorModels.push(door);
   }
@@ -309,6 +323,13 @@ export function createGame3D({canvas}) {
     return{root,rig,hips,torso,head,legs,knees,ankles,soles,arms,elbows,shadow,walkBlend:0,runBlend:0};
   }
   const student=character(false),infected=character(true);
+  const heldCrowbar=crowbar(student.elbows[1]);heldCrowbar.position.set(0,-.29,.02);heldCrowbar.rotation.x=-.3;
+  const droppedCrowbar=crowbar(staticRoot);droppedCrowbar.position.set(CROWBAR.x,TRAIN.floor+.08,CROWBAR.z);droppedCrowbar.rotation.set(Math.PI/2,0,-.65);
+  const pickupRing=new THREE.Mesh(new THREE.RingGeometry(.46,.49,32),new THREE.MeshBasicMaterial({color:'#dcbd72',transparent:true,opacity:.65,depthWrite:false,side:THREE.DoubleSide}));
+  pickupRing.rotation.x=-Math.PI/2;pickupRing.position.set(CROWBAR.x,TRAIN.floor+.012,CROWBAR.z);staticRoot.add(pickupRing);
+  const pickupLabel=new THREE.Group();staticRoot.add(pickupLabel);buildRoot=pickupLabel;
+  mountSign('E  빠루',CROWBAR.x,.7,CROWBAR.z,.95,.24,'#efd69b');buildRoot=staticRoot;
+  const pryCrowbar=crowbar(staticRoot);
   const spark=new THREE.Group();scene.add(spark);
   for(let i=0;i<5;i++){const m=box(spark,.04,.04,.15,Math.sin(i*1.8)*.25,i*.07,Math.cos(i*1.8)*.25,yellow);m.rotation.x=i*.5;}
   spark.visible=false;
@@ -336,6 +357,13 @@ export function createGame3D({canvas}) {
       mat.customProgramCacheKey=()=> 'dead-seoul-room-visibility-v1';mat.needsUpdate=true;
     }
   });
+  // The replacement signs are assigned only after a door opens, so include
+  // these off-scene materials in the same room-visibility shader contract.
+  for(const door of doorModels){
+    const {lockedLabel,openLabel}=door.userData;
+    openLabel.onBeforeCompile=lockedLabel.onBeforeCompile;
+    openLabel.customProgramCacheKey=lockedLabel.customProgramCacheKey;openLabel.needsUpdate=true;
+  }
   // A small second pass shows only the dim local peek through the occluding
   // wall. Current-room fragments discard, so the wall cannot hide this hint.
   const peekTarget=new THREE.WebGLRenderTarget(640,360,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter});
@@ -379,11 +407,28 @@ export function createGame3D({canvas}) {
       if(hit>.01){model.arms[i].rotation.x-=hit*.25;model.elbows[i].rotation.x-=hit*.3;}
     }
     if(a.attack>0){
-      const duration=isZombie?.78:.48,progress=1-a.attack/duration;
+      const duration=isZombie?.78:a.weapon?CROWBAR.duration:.48,progress=1-a.attack/duration;
       const thrust=smooth(.12,.43,progress)*(1-smooth(.48,1,progress));
       model.torso.rotation.y-=thrust*.3;model.torso.rotation.x+=thrust*.05;
       model.arms[1].rotation.x=-.55-thrust*.9;model.elbows[1].rotation.x=-.95+thrust*.85;
       model.arms[0].rotation.x=-.45;model.elbows[0].rotation.x=-.9;
+      if(!isZombie&&a.weapon){
+        const wind=smooth(0,.28,progress),strike=smooth(.28,.57,progress),recover=smooth(.62,1,progress);
+        const swing=wind*(1-recover);
+        model.torso.rotation.y+=(.65-1.3*strike)*swing;
+        model.arms[1].rotation.set(-.5-1.7*swing+1.35*strike*(1-recover),0,-.25*swing);
+        model.elbows[1].rotation.x=-.5+.35*strike;
+        model.arms[0].rotation.x=-.4-.4*swing;
+      }
+    }else if(!isZombie&&a.weapon){
+      model.arms[1].rotation.x-=.22;model.elbows[1].rotation.x=-.45;
+    }
+    if(!isZombie&&a.prying){
+      const progress=simulation.opening?.progress??0,pull=Math.sin(progress*Math.PI*8),effort=smooth(0,.18,progress);
+      model.torso.rotation.x=.12+effort*(.09+pull*.06);model.torso.rotation.y=pull*.08;
+      model.arms[1].rotation.set(-1.1+pull*.18,0,-.1);model.elbows[1].rotation.x=-.65-pull*.15;
+      model.arms[0].rotation.set(-1.05+pull*.18,0,.25);model.elbows[0].rotation.x=-.65;
+      model.head.rotation.x=.1;
     }
     model.shadow.position.set(a.x,ground+.012,a.z);model.shadow.scale.setScalar(a.grounded?1:.75);model.shadow.material.opacity=a.grounded?.4:.23;
     if(a.hp<=0){
@@ -410,6 +455,16 @@ export function createGame3D({canvas}) {
   function render(fade=0){
     updateCamera();animate(student,simulation.player,false);animate(infected,simulation.zombie,true);
     const a=simulation.player;
+    heldCrowbar.visible=!!a.weapon&&!a.prying;
+    droppedCrowbar.visible=pickupRing.visible=!a.weapon;
+    pickupLabel.visible=!a.weapon&&Math.hypot(a.x-CROWBAR.x,a.z-CROWBAR.z)<3;
+    pickupRing.material.opacity=.4+.22*Math.sin(simulation.time*3);
+    const opening=simulation.opening;pryCrowbar.visible=!!opening;
+    if(opening){
+      const pull=Math.sin(opening.progress*Math.PI*8),side=a.z>TRAIN.rear?1:-1;
+      pryCrowbar.position.set(opening.x,.99,TRAIN.rear+side*(.16+.12*opening.progress));
+      pryCrowbar.rotation.set(side*(.7+pull*.23),0,-.22+pull*.12);
+    }
     roomUniforms.uRoomPlayer.value.set(a.x,a.z);roomUniforms.uActiveRoom.value=roomAt(a.x,a.z)==='train'?0:1;
     for(const o of occluders){
       const cut=o.z>a.z&&o.z-a.z<2.6&&Math.abs(o.x-a.x)<o.w/2+.4;
@@ -417,9 +472,13 @@ export function createGame3D({canvas}) {
       o.group.traverse(n=>{if(n.isMesh){n.material.opacity=cut?.17:near?.32:1;n.material.depthWrite=!(cut||near);n.castShadow=!(cut||near);}});
     }
     for(const door of doorModels){
-      door.visible=simulation.doorsLocked;
+      const state=simulation.doorStates.find(d=>d.x===door.position.x);
+      const slide=.87*(.18*smooth(0,.78,state.progress)+.82*smooth(.72,1,state.progress));
+      for(const {panel,side} of door.userData.panels)panel.position.x=side*slide;
+      door.userData.label.material=state.locked?door.userData.lockedLabel:door.userData.openLabel;
       const near=Math.abs(a.z-TRAIN.rear)<.95&&Math.abs(a.x-door.position.x)<1.3;
-      door.traverse(n=>{if(n.isMesh){n.material.opacity=near?.24:1;n.material.depthWrite=!near;n.castShadow=!near;}});
+      const opacity=opening?.x===door.position.x?1:near?.24:1;
+      door.traverse(n=>{if(n.isMesh){n.material.opacity=opacity;n.material.depthWrite=opacity===1;n.castShadow=opacity===1;}});
     }
     const z=simulation.zombie;
     if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.85){actorBox.setFromObject(infected.root);if(!frustum.intersectsBox(actorBox)){z.corpseRemoved=true;infected.root.visible=infected.shadow.visible=false;}}
@@ -438,14 +497,15 @@ export function createGame3D({canvas}) {
     canvas.style.filter=fade>0?`brightness(${Math.max(0,1-fade)})`:'';
   }
   function update(dt,keys,bagOpen){simulation.update(dt,keys,bagOpen);hitFlash=Math.max(0,hitFlash-dt);}
-  function events(){const list=simulation.drainEvents();if(list.some(e=>e.type==='hit'))hitFlash=.16;return list;}
+  function events(){const list=simulation.drainEvents();if(list.some(e=>e.type==='hit'||e.type==='crowbar-hit'))hitFlash=.16;return list;}
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,weapon:a.weapon,prying:a.prying});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}
     return{renderer:'3d',engine:'Three.js r180 / WebGL2',player:clean(a),zombie:clean(simulation.zombie),punchHits:simulation.hits,reachedExit:simulation.reachedExit,
-      doorsLocked:simulation.doorsLocked,room:roomAt(a.x,a.z),train:{width:TRAIN.width,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
+      doorsLocked:simulation.doorsLocked,doors:simulation.doorStates,opening:simulation.opening,interactionHint:simulation.interactionHint,objective:simulation.objective,
+      crowbar:{...CROWBAR,collected:!!a.weapon,heldVisible:heldCrowbar.visible},room:roomAt(a.x,a.z),train:{width:TRAIN.width,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
       visibility:{wall,outside:visibilityAt(a.x,TRAIN.rear-.7,a),farProbe:probe(a.x,TRAIN.rear-3.5),nearProbe,peekPixel},
       rendering:{width:640,height:360,drawCalls:lastRenderStats.calls,triangles:lastRenderStats.triangles,passes:lastRenderStats.passes,camera:'orthographic'},
       camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},rig:{studentLegAngles:student.legs.map(l=>l.rotation.x),studentKneeAngles:student.knees.map(l=>l.rotation.x),studentScale:student.root.scale.toArray(),walkBlend:student.walkBlend,phase:a.gait,hip:student.hips.position.y,
