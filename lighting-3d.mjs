@@ -17,7 +17,7 @@ export const LIGHT_SOURCES=Object.freeze([
   {id:'s-stairs',room:'station',x:0,y:5.6,z:-14,rx:4.2,rz:4.8,kind:'live',seed:14,color:'#c4d5c3'},
 ].map(Object.freeze));
 export const BLACKOUT_ZONES=Object.freeze(LIGHT_SOURCES.filter(l=>l.kind!=='live'));
-export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.55,nearFade:1.1,outerCos:Math.cos(Math.PI/3),innerCos:Math.cos(Math.PI/6)});
+export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.75,nearFade:1.5,outerCos:Math.cos(Math.PI/3),innerCos:Math.cos(Math.PI/6)});
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const fract=x=>x-Math.floor(x);
 export function lampPower(l,time=0){

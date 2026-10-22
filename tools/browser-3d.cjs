@@ -142,6 +142,7 @@ async function main(){
       assert.ok(eastPixels.front>15,'turning moves the actual visible cone');assert.ok(eastPixels.lit>15);
       if(probe(east,'west').sight<.15)assert.ok(eastPixels.back<eastPixels.front*.85,'unlit rear stays dim after turning');
       await fs.writeFile(path.join(out,'world-lighting.json'),JSON.stringify({west,east,westPixels,eastPixels},null,2));
+      if(process.argv.includes('--lighting-only')){assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);console.log('PASS: directional light, connected near-field visibility and lit areas in real WebGL.');return;}
       await key('ShiftLeft');await hold('KeyD',s=>s.player.x> -6,'return to lit starting section');await key('ShiftLeft','keyUp');
     }
     if(process.argv.includes('--crowbar')||process.argv.includes('--world')||process.argv.includes('--art')){

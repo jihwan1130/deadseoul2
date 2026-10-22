@@ -270,13 +270,17 @@ export function createGame3D({canvas}) {
     l.shadow.intensity=.48;
     scene.add(l,l.target);return l;
   });
-  const sightLight=new THREE.SpotLight('#d0dbc9',38,8.5,.68,.85,2);
+  const sightLight=new THREE.SpotLight('#d0dbc9',38,8.5,.95,.85,2);
   sightLight.castShadow=true;sightLight.shadow.mapSize.set(1024,1024);
   sightLight.shadow.camera.near=.12;sightLight.shadow.camera.far=10;
   sightLight.shadow.bias=-.00015;sightLight.shadow.normalBias=.035;sightLight.shadow.radius=3;
   sightLight.shadow.intensity=.5;
   scene.add(sightLight,sightLight.target);
-  const footLight=new THREE.PointLight('#a7b9b6',.5,1.5,2);scene.add(footLight);
+  // A short near-field beam starts exactly at the feet and joins the main
+  // shadow-casting beam, avoiding a detached bright patch farther ahead.
+  const sightBaseLight=new THREE.SpotLight('#d0dbc9',.65,3.5,Math.PI/3,.85,2);
+  scene.add(sightBaseLight,sightBaseLight.target);
+  const footLight=new THREE.PointLight('#a7b9b6',2,2.3,2);scene.add(footLight);
   function updateLighting(a){
     const time=simulation.time,room=roomAt(a.x,a.z);
     LIGHT_SOURCES.forEach((l,i)=>{roomUniforms.uLampPower.value[i]=lampPower(l,time);});
@@ -292,8 +296,13 @@ export function createGame3D({canvas}) {
       fixture.material.color.set(power>.1?fixture.source.color:'#273330');
     }
     const fx=Math.sin(student.facing),fz=Math.cos(student.facing);
-    sightLight.position.set(a.x+fx*.55,a.y+1.35,a.z+fz*.55);
-    sightLight.target.position.set(a.x+fx*4.8,a.y+.35,a.z+fz*4.8);
+    // Keep the emitter just outside the chest to avoid self-occlusion. The
+    // wider downward cone overlaps the foot glow right from the player's base.
+    sightLight.position.set(a.x+fx*.18,a.y+1.35,a.z+fz*.18);
+    sightLight.target.position.set(a.x+fx*4.8,a.y+.15,a.z+fz*4.8);
+    sightBaseLight.position.set(a.x,a.y+.16,a.z);
+    sightBaseLight.target.position.set(a.x+fx*3,a.y+.1,a.z+fz*3);
+    sightBaseLight.intensity=a.hp>0?.65:0;
     sightLight.intensity=a.hp>0?38:0;footLight.position.set(a.x,a.y+.55,a.z);
   }
 
