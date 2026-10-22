@@ -4,7 +4,7 @@ import {roomAt,visibilityAt} from '../room-visibility.mjs';
 import {MOTION} from '../character-motion.mjs';
 const keys=(...codes)=>new Set(codes);
 function step(sim,seconds,input=keys()){for(let t=0;t<seconds;t+=1/120)sim.update(1/120,input);}
-function isolated(open=false){const s=createSimulation({doorsLocked:!open});s.zombie.x=21;s.zombie.z=stationZ(-9);return s;}
+function isolated(open=false){const s=createSimulation({doorsLocked:!open,stationZombies:false});s.zombie.x=21;s.zombie.z=stationZ(-9);return s;}
 assert.ok(Math.abs(TRAIN.width*TRAIN.depth/(24*3.3)-3)<1e-10,'tutorial floor area is three times the previous train');
 assert.ok(TRAIN.depth>=6.6,'width increases usable space rather than only elongating the corridor');
 const locked=isolated();Object.assign(locked.player,{x:0,z:0});step(locked,2,keys('KeyW'));

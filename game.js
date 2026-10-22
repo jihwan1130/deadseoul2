@@ -484,6 +484,7 @@
       healthUI(game3D.player.hp);
       show('inventory-crowbar',!!game3D.player.weapon);
       $('equipped-weapon').textContent=game3D.player.weapon?'빠루 · 장착 중':'맨손';
+      $('sight-status').textContent=game3D.inBlackout?'정전 구역 · 앞쪽 시야':'';
       $('objective').textContent=game3D.objective;$('toast').style.opacity=gameSeconds<toastUntil?1:0;
       $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
       if(game3D.player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
@@ -792,7 +793,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.5.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.6.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createSimulation,TRAIN,PRY_DURATION,canOccupy,stationZ} from '../world-3d.mjs';
 const keys=(...codes)=>new Set(codes);
 function step(s,seconds,input=keys()){for(let t=0;t<seconds;t+=1/120)s.update(1/120,input);}
-function quiet(){const s=createSimulation();Object.assign(s.zombie,{x:21,z:stationZ(-9)});return s;}
+function quiet(){const s=createSimulation({stationZombies:false});Object.assign(s.zombie,{x:21,z:stationZ(-9)});return s;}
 function equipped(){const s=quiet();assert.equal(s.interact(),true);return s;}
 const pickup=quiet();assert.match(pickup.interactionHint,/E.*빠루/);
 assert.equal(pickup.player.weapon,null);assert.equal(pickup.interact(),true);

@@ -1,10 +1,11 @@
 /* Three-dimensional gameplay coordinates: x along train, y up, z towards camera.
  * Shared by collision, navigation and the actual meshes in game-3d.mjs. */
 import {MOTION} from './character-motion.mjs';
+import {ZOMBIE_TYPES,STATION_ZOMBIES} from './zombie-types.mjs';
 export const TRAIN = Object.freeze({width:36,depth:6.6,halfWidth:18,halfDepth:3.3,rear:-3.35,front:3.35,floor:.3});
 export const STATION_SHIFT=-1.65;
 export const stationZ=z=>z+STATION_SHIFT;
-export const CROWBAR=Object.freeze({x:-5.2,z:.05,reach:2.2,damage:50,duration:.64,cooldown:.78});
+export const CROWBAR=Object.freeze({x:-5.2,z:.05,reach:2.4,damage:50,duration:.64,cooldown:.78,lengthScale:1.12,gripFromEnd:.1});
 export const PRY_DURATION=2.8;
 const doorLocked=(locks,x)=>locks instanceof Set?locks.has(x):locks;
 const wallIntervals=[[-18,-12.95],[-11.05,-.95],[.95,11.05],[12.95,18]];
@@ -58,7 +59,7 @@ export function canOccupy(a,x,z,doorsLocked=true){
   const r=a.radius??.23;
   for(const [px,pz] of [[x,z],[x-r,z],[x+r,z],[x,z-r],[x,z+r]])
     if(!LEVEL.floors.some(f=>within(f,px,pz)))return false;
-  for(const s of LEVEL.solids){if(s.id==='locked-door'&&!doorLocked(doorsLocked,s.x))continue;if(inSolid(s,x,z,r)&&a.y<s.top-.075&&a.y+1.8>s.bottom+.05)return false;}
+  for(const s of LEVEL.solids){if(s.id==='locked-door'&&!doorLocked(doorsLocked,s.x))continue;if(inSolid(s,x,z,r)&&a.y<s.top-.075&&a.y+(a.bodyHeight??1.8)>s.bottom+.05)return false;}
   const floor=floorAt(x,z);
   return !a.grounded||!floor||floor.y<=a.y+.15;
 }
@@ -129,14 +130,22 @@ function findPath(from,to,doorsLocked){
   return path.reverse();
 }
 
-export function createSimulation({doorsLocked:initialLocked=true}={}){
-  let player,zombie,time,hits,events,path,pathTimer,visitedPlatform,reachedExit,doorsLocked,opening;
+export function createSimulation({doorsLocked:initialLocked=true,stationZombies=true}={}){
+  let player,zombie,zombies,time,hits,events,visitedPlatform,reachedExit,doorsLocked,opening;
   const move=(a,dx,dz)=>moveActor(a,dx,dz,doorsLocked);
-  const emit=(type,text)=>events.push({type,text});
+  const emit=(type,text,extra={})=>events.push({type,text,...extra});
+  const invalidatePaths=()=>{for(const z of zombies){z.path=[];z.pathTimer=0;}};
+  function spawnZombie(type,x,z,id,region){
+    const style=ZOMBIE_TYPES[type],a=body(x,z,Math.PI*(id%3)/2);
+    return Object.assign(a,{id,type,region,scale:style.scale,bodyHeight:1.8*style.scale,radius:.23*Math.min(1,style.scale),
+      surface:region==='station'?'platform':'train',path:[],pathTimer:id*.07,gait:id*.17,hitBySwing:-1});
+  }
   function reset(){
-    player=body(-6,.35,Math.PI);player.weapon=null;player.prying=false;
-    zombie=body(13.5,.2,-Math.PI/2);doorsLocked=new Set(initialLocked?LEVEL.doors:[]);opening=null;
-    time=0;hits=0;events=[];path=[];pathTimer=0;visitedPlatform=false;reachedExit=false;
+    player=body(-6,.35,Math.PI);player.weapon=null;player.prying=false;player.swingId=0;
+    zombie=spawnZombie('student',13.5,.2,0,'train');zombie.angle=-Math.PI/2;
+    zombies=[zombie,...(stationZombies?STATION_ZOMBIES.map((s,i)=>spawnZombie(s.type,s.x,s.z,i+1,'station')):[])];
+    doorsLocked=new Set(initialLocked?LEVEL.doors:[]);opening=null;
+    time=0;hits=0;events=[];visitedPlatform=false;reachedExit=false;
   }
   reset();
   function nearDoor(){return LEVEL.doors.find(x=>Math.abs(player.x-x)<1.25&&Math.abs(player.z-TRAIN.rear)<1.5);}
@@ -157,11 +166,11 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
     emit('pry-start','빠루를 문틈에 끼웠다. 힘을 주어 벌리는 중…');return true;
   }
   function jump(){if(player.prying||!player.grounded||player.jumpPrep>0||player.landing>0||player.attack>0||player.hp<=0)return false;player.jumpPrep=MOTION.preparation;emit('jump');return true;}
-  function attack(){if(player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=player.weapon?CROWBAR.duration:.48;player.cooldown=player.weapon?CROWBAR.cooldown:.6;player.hit=false;emit(player.weapon?'crowbar-swing':'swing');return true;}
+  function attack(){if(player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=player.weapon?CROWBAR.duration:.48;player.cooldown=player.weapon?CROWBAR.cooldown:.6;player.hit=false;player.swingId++;emit(player.weapon?'crowbar-swing':'swing');return true;}
   function recoil(a,dx,dz){a.hitAge=0;a.hitDirX=dx;a.hitDirZ=dz;a.knockX=dx*2.1;a.knockZ=dz*2.1;}
   function update(dt,keys,bagOpen=false){
     dt=Math.min(dt,.05);time+=dt;
-    for(const a of [player,zombie]){
+    for(const a of [player,...zombies]){
       a.hurt=Math.max(0,a.hurt-dt);a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,a.attack-dt);
       a.moving=false;a.speed=0;a.hitAge+=dt;a.landing=Math.max(0,a.landing-dt);
       if(a.hp>0){
@@ -178,7 +187,7 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
       const beat=Math.floor(opening.elapsed/.55);
       if(beat>opening.beat){opening.beat=beat;emit('pry-creak');}
       if(opening.elapsed>=PRY_DURATION){
-        doorsLocked.delete(opening.x);opening=null;player.prying=false;path=[];pathTimer=0;
+        doorsLocked.delete(opening.x);opening=null;player.prying=false;invalidatePaths();
         emit('door-open','끼이익… 출입문이 열렸다. 승강장으로 나가자.');
       }
     }
@@ -193,21 +202,22 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
       player.speed=distance/dt;if(player.grounded)player.gait+=distance/(player.running?MOTION.runCycle:MOTION.walkCycle);
       const beat=Math.floor(player.gait*2);if(player.grounded&&beat!==player.beat){player.beat=beat;emit('step');}
     }
-    if(player.z<stationZ(-2.2)&&!visitedPlatform){visitedPlatform=true;emit('message','승강장이다. 중앙 계단으로 대합실 입구까지 이동해 보자.');}
+    if(player.z<stationZ(-2.2)&&!visitedPlatform){visitedPlatform=true;emit('message','넓은 승강장 곳곳에 감염자들이 있다. 빠루로 거리를 유지하며 중앙 계단으로 이동하자.');}
     if(player.z<stationZ(-14.35)&&!reachedExit){reachedExit=true;emit('message','대합실 입구에 도착했다. 이번 시제품은 여기까지 탐색할 수 있다.');}
+    for(const zombie of zombies){
     const zx=player.x-zombie.x,zz=player.z-zombie.z,d=Math.hypot(zx,zz),height=Math.abs(player.y-zombie.y);
     const unobstructed=d<11&&clearLine(player,zombie,doorsLocked);
     if(zombie.hp>0){
-      if(unobstructed)zombie.alerted=true;
-      zombie.angle=Math.atan2(zx,zz);
+      if(unobstructed&&(zombie.region==='train'||visitedPlatform))zombie.alerted=true;
+      if(zombie.alerted)zombie.angle=Math.atan2(zx,zz);
       const armed=player.weapon==='crowbar',duration=armed?CROWBAR.duration:.48,progress=1-player.attack/duration;
-      if(player.attack>0&&progress>.3&&progress<.69&&!player.hit&&d<(armed?CROWBAR.reach:1.65)&&height<.72&&unobstructed){
+      if(player.attack>0&&progress>.3&&progress<.69&&(!player.hit||armed)&&zombie.hitBySwing!==player.swingId&&d<(armed?CROWBAR.reach:1.65)&&height<.72&&unobstructed){
         const dot=(-zx*Math.sin(player.angle)-zz*Math.cos(player.angle))/Math.max(d,.001);
         if(dot>.25){
-          player.hit=true;hits++;zombie.hp=Math.max(0,zombie.hp-(armed?CROWBAR.damage:25));zombie.hurt=armed?.6:.42;zombie.attack=0;zombie.cooldown=.85;
+          player.hit=true;zombie.hitBySwing=player.swingId;hits++;zombie.hp=Math.max(0,zombie.hp-(armed?CROWBAR.damage:25));zombie.hurt=armed?.6:.42;zombie.attack=0;zombie.cooldown=.85;
           recoil(zombie,-zx/Math.max(d,.01),-zz/Math.max(d,.01));
           if(zombie.hp<=0){zombie.knockX=zombie.knockZ=0;zombie.vy=0;zombie.grounded=true;zombie.y=floorAt(zombie.x,zombie.z)?.y??.3;zombie.deadAge=0;}
-          emit(armed?'crowbar-hit':'hit',zombie.hp>0?(armed?'빠루가 명중했다. 한 번 더!':'주먹이 닿았다. 거리를 유지하자.'):'감염자가 쓰러졌다.');
+          emit(armed?'crowbar-hit':'hit',zombie.hp>0?(armed?'빠루가 명중했다. 한 번 더!':'주먹이 닿았다. 거리를 유지하자.'):'감염자가 쓰러졌다.',{targetId:zombie.id,x:zombie.x,y:zombie.y+zombie.scale,z:zombie.z});
         }
       }
       if(zombie.hp>0){
@@ -218,21 +228,35 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
         if(zombie.attack===0&&zombie.hurt<=0&&zombie.alerted){
           if(d<.92&&height<.72&&zombie.cooldown<=0&&unobstructed){zombie.attack=.78;zombie.cooldown=1.6;zombie.hit=false;}
           else if(d>.78){
-            pathTimer-=dt;
-            if(pathTimer<=0){path=findPath(zombie,player,doorsLocked);pathTimer=.65;}
-            while(path.length&&Math.hypot(path[0].x-zombie.x,path[0].z-zombie.z)<.18)path.shift();
-            const target=path[0]||(d<1.5?player:null);
-            if(target){const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);if(n>.01){move(zombie,tx/n*1.45*dt,tz/n*1.45*dt);zombie.angle=Math.atan2(tx,tz);}const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.gait+=distance/MOTION.zombieCycle;zombie.speed=distance/dt;zombie.moving=distance>.0001;}
+            zombie.pathTimer-=dt;
+            if(zombie.pathTimer<=0){zombie.path=findPath(zombie,player,doorsLocked);zombie.pathTimer=.65+zombie.id*.015;}
+            while(zombie.path.length&&Math.hypot(zombie.path[0].x-zombie.x,zombie.path[0].z-zombie.z)<.18)zombie.path.shift();
+            const target=zombie.path[0]||(d<1.5?player:null);
+            if(target){
+              const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);
+              if(n>.01){
+                // Personal space stops the crowd collapsing into one body.
+                let sx=0,sz=0;
+                for(const other of zombies){if(other===zombie||other.hp<=0||Math.abs(other.y-zombie.y)>.5)continue;
+                  const ox=x-other.x,oz=z-other.z,separation=Math.hypot(ox,oz),gap=zombie.radius+other.radius+.15;
+                  if(separation<gap){const push=(gap-separation)/gap;sx+=(separation>.001?ox/separation:(zombie.id<other.id?-1:1))*push;sz+=separation>.001?oz/separation*push:0;}
+                }
+                let vx=tx/n+sx*1.7,vz=tz/n+sz*1.7;const length=Math.max(1,Math.hypot(vx,vz));
+                move(zombie,vx/length*1.45*dt,vz/length*1.45*dt);zombie.angle=Math.atan2(tx,tz);
+              }
+              const distance=Math.hypot(zombie.x-x,zombie.z-z);zombie.distance+=distance;zombie.gait+=distance/(MOTION.zombieCycle*zombie.scale);zombie.speed=distance/dt;zombie.moving=distance>.0001;
+            }
           }
         }
       }
     }
+    }
   }
-  return{reset,jump,attack,interact,update,drainEvents:()=>events.splice(0),get player(){return player;},get zombie(){return zombie;},
+  return{reset,jump,attack,interact,update,drainEvents:()=>events.splice(0),get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},
     get doorsLocked(){return doorsLocked.size>0;},isDoorLocked:x=>doorsLocked.has(x),
     get doorStates(){return LEVEL.doors.map(x=>({x,locked:doorsLocked.has(x),progress:opening?.x===x?Math.min(1,opening.elapsed/PRY_DURATION):doorsLocked.has(x)?0:1}));},
     get opening(){return opening&&{x:opening.x,progress:Math.min(1,opening.elapsed/PRY_DURATION)};},
-    setDoorsLocked(value){doorsLocked=new Set(value?LEVEL.doors:[]);opening=null;player.prying=false;path=[];pathTimer=0;},
+    setDoorsLocked(value){doorsLocked=new Set(value?LEVEL.doors:[]);opening=null;player.prying=false;invalidatePaths();},
     get interactionHint(){
       if(opening)return `빠루로 문을 벌리는 중… ${Math.floor(opening.elapsed/PRY_DURATION*100)}%`;
       if(!player.grounded||player.jumpPrep>0||player.attack>0)return '';
@@ -240,5 +264,5 @@ export function createSimulation({doorsLocked:initialLocked=true}={}){
       const x=nearDoor();return x===undefined?'':!doorsLocked.has(x)?'열린 출입문 · W / S로 통과':player.weapon?'E  빠루로 출입문 열기':'E  출입문 확인 · 빠루 필요';
     },
     get time(){return time;},get hits(){return hits;},get reachedExit(){return reachedExit;},
-    get objective(){return !player.weapon?'시작 지점 옆의 빠루를 E로 주워 장착하세요.':opening?'빠루로 문을 벌리는 중입니다.':reachedExit?'대합실 입구 도착 · 승강장을 더 탐색할 수 있습니다.':visitedPlatform?'기둥 사이를 지나 중앙 계단으로 이동하세요.':doorsLocked.size===LEVEL.doors.length?'Q로 감염자를 제압하거나, 출입문 앞에서 E로 문을 여세요.':'열린 문으로 나가 지하철 역사를 탐색하세요.';}};
+    get objective(){return !player.weapon?'시작 지점 옆의 빠루를 E로 주워 장착하세요.':opening?'빠루로 문을 벌리는 중입니다.':reachedExit?'대합실 입구 도착 · 승강장을 더 탐색할 수 있습니다.':visitedPlatform?'승강장의 감염자를 경계하며 중앙 계단으로 이동하세요.':doorsLocked.size===LEVEL.doors.length?'Q로 감염자를 제압하거나, 출입문 앞에서 E로 문을 여세요.':'열린 문으로 나가 지하철 역사를 탐색하세요.';}};
 }

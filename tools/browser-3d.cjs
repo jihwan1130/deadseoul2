@@ -68,7 +68,28 @@ async function main(){
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),false);
     await screenshot('02-train');
     const train=await state();assert.ok(train.rendering.triangles>1000);assert.equal(train.rendering.camera,'orthographic');
-    if(process.argv.includes('--crowbar')){
+    if(process.argv.includes('--world')){
+      assert.equal(train.zombies.length,9);assert.equal(new Set(train.zombies.map(z=>z.type)).size,6);
+      assert.ok(train.zombies.filter(z=>z.region==='station').every(z=>!z.visible),'station enemies remain hidden from the train');
+      assert.ok(train.lighting.failedLamps>=5);
+      await key('KeyE');await key('KeyE','keyUp');
+      await key('ShiftLeft');await hold('KeyA',s=>s.player.x< -12,'enter western train blackout');await key('ShiftLeft','keyUp');
+      const west=await until(s=>s.lighting.inBlackout&&Math.sin(s.lighting.facing)<-.99,'face west in darkness');
+      await screenshot('world-01-dark-west');
+      const mean=(file,p)=>{const png=readPNG(path.join(out,file+'.png'));let sum=0,n=0;for(let y=p.y*2-3;y<=p.y*2+3;y++)for(let x=p.x*2-3;x<=p.x*2+3;x++){const i=(Math.round(y)*png.width+Math.round(x))*4;sum+=png.data[i]+png.data[i+1]+png.data[i+2];n+=3;}return sum/n;};
+      const probe=(s,name)=>s.lighting.probes.find(p=>p.name===name);
+      const westPixels={front:mean('world-01-dark-west',probe(west,'west').screen),back:mean('world-01-dark-west',probe(west,'east').screen),lit:mean('world-01-dark-west',probe(west,'lit-safe').screen)};
+      assert.ok(westPixels.front>15&&westPixels.back<5,'GPU reveals the facing direction and hides the dark rear');
+      assert.ok(westPixels.lit>15,'GPU keeps a lit section bright behind an observer standing in darkness');
+      await key('KeyD');await until(s=>s.player.angle>1,'turn east');await key('KeyD','keyUp');
+      const east=await until(s=>Math.sin(s.lighting.facing)>.99,'facing interpolation');
+      await screenshot('world-02-dark-east');
+      const eastPixels={front:mean('world-02-dark-east',probe(east,'east').screen),back:mean('world-02-dark-east',probe(east,'west').screen),lit:mean('world-02-dark-east',probe(east,'lit-safe').screen)};
+      assert.ok(eastPixels.front>15&&eastPixels.back<5,'turning moves the actual visible cone');assert.ok(eastPixels.lit>15);
+      await fs.writeFile(path.join(out,'world-lighting.json'),JSON.stringify({west,east,westPixels,eastPixels},null,2));
+      await key('ShiftLeft');await hold('KeyD',s=>s.player.x> -6,'return to lit starting section');await key('ShiftLeft','keyUp');
+    }
+    if(process.argv.includes('--crowbar')||process.argv.includes('--world')){
       assert.match(train.interactionHint,/빠루 줍기/);
       await key('KeyE');await key('KeyE','keyUp');
       await until(s=>s.player.weapon==='crowbar'&&s.crowbar.heldVisible,'equip crowbar');
@@ -96,14 +117,25 @@ async function main(){
       await screenshot('crowbar-06-open');
       await hold('KeyW',s=>s.room==='station'&&s.player.z< -5,'exit to station');
       await screenshot('crowbar-07-platform');
+      if(process.argv.includes('--world')){
+        const crowd=await state();
+        assert.ok(crowd.zombies.filter(z=>z.region==='station'&&z.visible).length===8,'all platform actors render in the current room');
+        assert.ok(crowd.zombies.filter(z=>z.region==='station'&&z.alerted).length>=2,'multiple enemies react to arrival');
+        assert.ok(crowd.zombies.find(z=>z.type==='child').height<crowd.zombies.find(z=>z.type==='office').height*.85,'rendered child has a smaller silhouette');
+        await screenshot('world-03-station-crowd');
+        await fs.writeFile(path.join(out,'world-crowd.json'),JSON.stringify(crowd,null,2));
+      }
+      await key('ShiftLeft');
       await hold('KeyW',s=>s.reachedExit,'climb station stairs');
+      await key('ShiftLeft','keyUp');
       assert.ok(Math.abs((await state()).player.y-2.8)<.02);await screenshot('crowbar-08-stairs');
-      await hold('KeyS',s=>s.room==='train'&&s.player.z>-.6,'return through opened door');
+      await key('ShiftLeft');await hold('KeyS',s=>s.room==='train'&&s.player.z>-.6,'return through opened door');await key('ShiftLeft','keyUp');
       assert.equal((await state()).player.weapon,'crowbar');
       await key('Escape');await key('Escape','keyUp');await evaluate("document.getElementById('restart').click()");
       await until(s=>s.mode==='intro','restart intro');await evaluate("document.getElementById('skip').click()");
       await until(s=>s.mode==='game','restart game');
       const reset=await state();assert.equal(reset.player.weapon,null);assert.ok(reset.doors.every(d=>d.locked));
+      assert.equal(reset.zombies.length,9);assert.ok(reset.zombies.every(z=>z.hp===100&&!z.alerted));
       assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
       await fs.writeFile(path.join(out,'crowbar-results.json'),JSON.stringify({passed:true,reset,errors,failed},null,2));
       console.log('PASS: rendered crowbar pickup, inventory, two-hit kill, prying, pause, individual door opening, platform/stairs, return and reset. Screenshots: '+out);

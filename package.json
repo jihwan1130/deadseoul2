@@ -1,11 +1,11 @@
 {
   "name": "dead-seoul-prototype",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "description": "DEAD:SEOUL title, subway opening cinematic and playable browser prototype",
   "scripts": {
     "start": "python -m http.server 8080 --bind 127.0.0.1",
-    "check": "node --check game.js && node --check presentation.js && node --check world-physics.js && node --check game-3d.mjs && node --check world-3d.mjs && node --check room-visibility.mjs && node --check character-motion.mjs",
-    "test": "node tools/check-pixel-grid.cjs && node tools/check-gait.cjs && node tools/check-world.cjs && node tools/smoke-test.cjs && node tools/check-3d.mjs && node tools/check-motion.mjs && node tools/check-crowbar.mjs"
+    "check": "node --check game.js && node --check presentation.js && node --check world-physics.js && node --check game-3d.mjs && node --check world-3d.mjs && node --check room-visibility.mjs && node --check character-motion.mjs && node --check zombie-types.mjs && node --check lighting-3d.mjs",
+    "test": "node tools/check-pixel-grid.cjs && node tools/check-gait.cjs && node tools/check-world.cjs && node tools/smoke-test.cjs && node tools/check-3d.mjs && node tools/check-motion.mjs && node tools/check-crowbar.mjs && node tools/check-zombies.mjs && node tools/check-lighting.mjs"
   }
 }
