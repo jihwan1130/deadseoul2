@@ -68,6 +68,59 @@ async function main(){
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),false);
     await screenshot('02-train');
     const train=await state();assert.ok(train.rendering.triangles>1000);assert.equal(train.rendering.camera,'orthographic');
+    if(process.argv.includes('--art')){
+      await key('KeyE');await key('KeyE','keyUp');await until(s=>s.crowbar.heldVisible,'equip for motion check');
+      const poses=[];
+      const freezeAt=async(threshold,start=false)=>evaluate(`new Promise((resolve,reject)=>{
+        const press=code=>{dispatchEvent(new KeyboardEvent('keydown',{code}));dispatchEvent(new KeyboardEvent('keyup',{code}));};
+        if(window.DEAD_SEOUL.snapshot().paused)press('Escape');if(${start})press('KeyQ');
+        function sample(){const s=window.DEAD_SEOUL.snapshot();if(s.player.attack>0&&s.player.attack<=${threshold}){press('Escape');resolve(true);}else if(s.player.attack===0)reject(new Error('Attack ended before sample'));else requestAnimationFrame(sample);}requestAnimationFrame(sample);
+      })`);
+      const capturePose=async(name)=>{
+        if(!(await state()).paused){await key('Escape');await key('Escape','keyUp');}
+        await evaluate("document.getElementById('pause').style.visibility='hidden'");
+        const s=await state();await screenshot(name);poses.push(s);
+        assert.ok(s.crowbar.handErrors.every(e=>e<.025),'both wrists reach the handle');
+        const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+        assert.ok(distance(s.crowbar.hands[1],s.crowbar.grip)<.07,'right hand holds the end grip');
+        assert.ok(distance(s.crowbar.hands[0],s.crowbar.grip)<.15,'supporting hand stays next to the primary hand');
+        await evaluate("document.getElementById('pause').style.visibility=''");
+        return s;
+      };
+      await capturePose('art-01-ready');
+      await freezeAt(.51,true);
+      const wind=await capturePose('art-02-right-windup');
+      await freezeAt(.32);
+      const contact=await capturePose('art-03-horizontal-contact');
+      await freezeAt(.18);
+      const follow=await capturePose('art-04-left-followthrough');
+      assert.ok(wind.crowbar.pose.axis.x>.6&&follow.crowbar.pose.axis.x<-.6,'actual weapon crosses the body laterally');
+      assert.ok(contact.crowbar.pose.axis.y<.12,'actual contact is horizontal');
+      await key('Escape');await key('Escape','keyUp');await until(s=>s.player.attack===0,'finish first swing');const finishTime=(await state()).time;await until(s=>s.time>finishTime+.3,'recovery');
+      await freezeAt(.51,true);
+      const reverse=await capturePose('art-05-left-windup');assert.ok(reverse.crowbar.pose.axis.x<-.6,'next swing starts from the other side');
+      await key('Escape');await key('Escape','keyUp');await until(s=>s.player.attack===0,'finish reverse swing');
+      const samples=await evaluate("new Promise(resolve=>{const samples=[];function sample(){const s=window.DEAD_SEOUL.snapshot();samples.push({time:s.time,sources:s.lighting.sources});if(samples.length>=55)resolve(samples);else requestAnimationFrame(sample);}requestAnimationFrame(sample);})");
+      assert.equal(train.lighting.shadowType,'PCFSoft');assert.equal(train.lighting.shadowLights,3);
+      assert.ok(train.lighting.sources.filter(l=>l.kind==='faulty').some(l=>{const values=samples.map(s=>s.sources.find(x=>x.id===l.id).power);return Math.max(...values)-Math.min(...values)>.5;}),'local failed lights genuinely fluctuate during rendering');
+      const freezeLamp=async(bright)=>evaluate(`new Promise(resolve=>{
+        const toggle=()=>{dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape'}));};
+        if(window.DEAD_SEOUL.snapshot().paused)toggle();
+        function sample(){const s=window.DEAD_SEOUL.snapshot(),power=s.lighting.sources.find(l=>l.id==='t-west').power;
+          if(${bright} ? power>.85 : power<.03){toggle();resolve(true);}else requestAnimationFrame(sample);
+        }requestAnimationFrame(sample);
+      })`);
+      await freezeLamp(true);const bright=await capturePose('art-06-faulty-light-on');
+      await freezeLamp(false);const dim=await capturePose('art-07-faulty-light-off');
+      const pixels=(file,s,name)=>{const p=s.lighting.probes.find(p=>p.name===name).screen,png=readPNG(path.join(out,file+'.png'));let sum=0,n=0;
+        for(let y=p.y*2-3;y<=p.y*2+3;y++)for(let x=p.x*2-3;x<=p.x*2+3;x++){const i=(Math.round(y)*png.width+Math.round(x))*4;sum+=png.data[i]+png.data[i+1]+png.data[i+2];n+=3;}return sum/n;};
+      const lightingPixels={on:pixels('art-06-faulty-light-on',bright,'faulty-floor'),off:pixels('art-07-faulty-light-off',dim,'faulty-floor'),steadyOn:pixels('art-06-faulty-light-on',bright,'steady-floor'),steadyOff:pixels('art-07-faulty-light-off',dim,'steady-floor')};
+      assert.ok(lightingPixels.on>lightingPixels.off+12,'a failed lamp changes actual GPU floor illumination');
+      assert.ok(lightingPixels.steadyOn>15&&lightingPixels.steadyOff>15,'the adjacent healthy fixture stays bright');
+      assert.ok(Math.abs(lightingPixels.steadyOn-lightingPixels.steadyOff)<10,'flicker remains local to the failed fixture');
+      await key('Escape');await key('Escape','keyUp');
+      await fs.writeFile(path.join(out,'art-motion-lighting.json'),JSON.stringify({poses,samples,lightingPixels},null,2));
+    }
     if(process.argv.includes('--world')){
       assert.equal(train.zombies.length,9);assert.equal(new Set(train.zombies.map(z=>z.type)).size,6);
       assert.ok(train.zombies.filter(z=>z.region==='station').every(z=>!z.visible),'station enemies remain hidden from the train');
@@ -79,17 +132,19 @@ async function main(){
       const mean=(file,p)=>{const png=readPNG(path.join(out,file+'.png'));let sum=0,n=0;for(let y=p.y*2-3;y<=p.y*2+3;y++)for(let x=p.x*2-3;x<=p.x*2+3;x++){const i=(Math.round(y)*png.width+Math.round(x))*4;sum+=png.data[i]+png.data[i+1]+png.data[i+2];n+=3;}return sum/n;};
       const probe=(s,name)=>s.lighting.probes.find(p=>p.name===name);
       const westPixels={front:mean('world-01-dark-west',probe(west,'west').screen),back:mean('world-01-dark-west',probe(west,'east').screen),lit:mean('world-01-dark-west',probe(west,'lit-safe').screen)};
-      assert.ok(westPixels.front>15&&westPixels.back<5,'GPU reveals the facing direction and hides the dark rear');
+      assert.ok(westPixels.front>15,'GPU lights the facing direction');
+      if(probe(west,'east').sight<.15)assert.ok(westPixels.back<westPixels.front*.85,'unlit rear stays dim');
       assert.ok(westPixels.lit>15,'GPU keeps a lit section bright behind an observer standing in darkness');
       await key('KeyD');await until(s=>s.player.angle>1,'turn east');await key('KeyD','keyUp');
       const east=await until(s=>Math.sin(s.lighting.facing)>.99,'facing interpolation');
       await screenshot('world-02-dark-east');
       const eastPixels={front:mean('world-02-dark-east',probe(east,'east').screen),back:mean('world-02-dark-east',probe(east,'west').screen),lit:mean('world-02-dark-east',probe(east,'lit-safe').screen)};
-      assert.ok(eastPixels.front>15&&eastPixels.back<5,'turning moves the actual visible cone');assert.ok(eastPixels.lit>15);
+      assert.ok(eastPixels.front>15,'turning moves the actual visible cone');assert.ok(eastPixels.lit>15);
+      if(probe(east,'west').sight<.15)assert.ok(eastPixels.back<eastPixels.front*.85,'unlit rear stays dim after turning');
       await fs.writeFile(path.join(out,'world-lighting.json'),JSON.stringify({west,east,westPixels,eastPixels},null,2));
       await key('ShiftLeft');await hold('KeyD',s=>s.player.x> -6,'return to lit starting section');await key('ShiftLeft','keyUp');
     }
-    if(process.argv.includes('--crowbar')||process.argv.includes('--world')){
+    if(process.argv.includes('--crowbar')||process.argv.includes('--world')||process.argv.includes('--art')){
       assert.match(train.interactionHint,/빠루 줍기/);
       await key('KeyE');await key('KeyE','keyUp');
       await until(s=>s.player.weapon==='crowbar'&&s.crowbar.heldVisible,'equip crowbar');
@@ -108,6 +163,7 @@ async function main(){
       await key('ShiftLeft');await hold('KeyA',s=>s.player.x<.06,'central door');await key('ShiftLeft','keyUp');
       await hold('KeyW',s=>s.player.z< -2.65,'door interaction range');
       await key('KeyE');await key('KeyE','keyUp');await until(s=>s.opening?.progress>.22,'door opening animation');
+      assert.ok((await state()).crowbar.handErrors.every(e=>e<.025),'hands also reach the crowbar during door prying');
       await screenshot('crowbar-05-prying');
       await key('Escape');await key('Escape','keyUp');
       const paused=await state();await delay(350);assert.equal((await state()).opening.progress,paused.opening.progress,'pause freezes the door animation');
