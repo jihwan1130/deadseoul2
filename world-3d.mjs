@@ -7,6 +7,9 @@ export const STATION_SHIFT=-1.65;
 export const stationZ=z=>z+STATION_SHIFT;
 export const CROWBAR=Object.freeze({x:-5.2,z:.05,reach:2.4,damage:50,duration:.64,cooldown:.78,lengthScale:1.12,gripFromEnd:.1});
 export const PRY_DURATION=2.8;
+export const VENDING=Object.freeze({x:5,z:stationZ(-9.7),reach:1.65,cooldown:.9,maxDrops:8});
+export const DRINKS=Object.freeze({cola:{name:'콜라',restore:10},water:{name:'물',restore:15}});
+export const SURVIVAL=Object.freeze({maxThirst:100,drain:.12,runDrain:.22,crouchSpeed:.85,crouchCycle:.65,sightDot:Math.cos(Math.PI/3),searchTime:4});
 const doorLocked=(locks,x)=>locks instanceof Set?locks.has(x):locks;
 const wallIntervals=[[-18,-12.95],[-11.05,-.95],[.95,11.05],[12.95,18]];
 export const LEVEL = {
@@ -131,7 +134,7 @@ function findPath(from,to,doorsLocked){
 }
 
 export function createSimulation({doorsLocked:initialLocked=true,stationZombies=true}={}){
-  let player,zombie,zombies,time,hits,events,visitedPlatform,reachedExit,doorsLocked,opening;
+  let player,zombie,zombies,time,hits,events,visitedPlatform,reachedExit,doorsLocked,opening,drinks,dispensed,vendingCooldown;
   const move=(a,dx,dz)=>moveActor(a,dx,dz,doorsLocked);
   const emit=(type,text,extra={})=>events.push({type,text,...extra});
   const invalidatePaths=()=>{for(const z of zombies){z.path=[];z.pathTimer=0;}};
@@ -142,16 +145,33 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
   }
   function reset(){
     player=body(-6,.35,Math.PI);player.weapon=null;player.prying=false;player.swingId=0;
+    player.thirst=SURVIVAL.maxThirst;player.crouching=false;player.noiseTime=0;
     zombie=spawnZombie('student',13.5,.2,0,'train');zombie.angle=-Math.PI/2;
     zombies=[zombie,...(stationZombies?STATION_ZOMBIES.map((s,i)=>spawnZombie(s.type,s.x,s.z,i+1,'station')):[])];
     doorsLocked=new Set(initialLocked?LEVEL.doors:[]);opening=null;
-    time=0;hits=0;events=[];visitedPlatform=false;reachedExit=false;
+    time=0;hits=0;events=[];visitedPlatform=false;reachedExit=false;drinks=[];dispensed=0;vendingCooldown=0;
   }
   reset();
   function nearDoor(){return LEVEL.doors.find(x=>Math.abs(player.x-x)<1.25&&Math.abs(player.z-TRAIN.rear)<1.5);}
   const nearCrowbar=()=>!player.weapon&&Math.hypot(player.x-CROWBAR.x,player.z-CROWBAR.z)<1.3&&Math.abs(player.y-TRAIN.floor)<.25;
+  const nearVending=()=>Math.hypot(player.x-VENDING.x,player.z-VENDING.z)<VENDING.reach&&player.z>VENDING.z+.425&&Math.abs(player.y-TRAIN.floor)<.25&&clearLine(player,{x:VENDING.x,z:VENDING.z+.6,y:TRAIN.floor},doorsLocked);
+  const nearDrink=()=>drinks.filter(d=>d.settled&&Math.hypot(player.x-d.x,player.z-d.z)<1.1&&Math.abs(player.y-TRAIN.floor)<.25&&clearLine(player,d,doorsLocked)).sort((a,b)=>Math.hypot(player.x-a.x,player.z-a.z)-Math.hypot(player.x-b.x,player.z-b.z))[0];
   function interact(){
     if(player.hp<=0||!player.grounded||player.jumpPrep>0||player.attack>0||opening)return false;
+    const drink=nearDrink();
+    if(drink){
+      if(player.thirst>=SURVIVAL.maxThirst){emit('message','아직 목마르지 않다. 음료는 여기에 두자.');return true;}
+      const previous=player.thirst;player.thirst=Math.min(SURVIVAL.maxThirst,player.thirst+DRINKS[drink.type].restore);
+      drinks.splice(drinks.indexOf(drink),1);emit('drink',`${DRINKS[drink.type].name}을 마셨다. 수분 +${Math.round((player.thirst-previous)*10)/10}`,{drinkType:drink.type});return true;
+    }
+    if(nearVending()){
+      if(vendingCooldown>0){emit('message','음료가 나오는 중이다…');return true;}
+      if(drinks.length>=VENDING.maxDrops){emit('message','바닥의 음료를 먼저 마시자.');return true;}
+      const type=dispensed%2===0?'cola':'water',id=++dispensed;
+      drinks.push({id,type,x:VENDING.x+(id%3-1)*.16,y:.74,z:VENDING.z+.58,vy:0,vz:.9,age:0,bounces:0,settled:false,rotation:0});
+      vendingCooldown=VENDING.cooldown;player.noiseTime=.8;
+      emit('vend',`${DRINKS[type].name}이 나왔다. 바닥에 떨어지면 E로 마시기 · 수분 +${DRINKS[type].restore}`);return true;
+    }
     if(nearCrowbar()){
       player.weapon='crowbar';emit('pickup','빠루를 들었다. Q로 공격하고, 출입문 앞에서 E로 문을 벌릴 수 있다.');return true;
     }
@@ -163,13 +183,24 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(Math.abs(player.y-TRAIN.floor)>.2||!canOccupy(player,x,targetZ,doorsLocked)){emit('message','문 중앙의 바닥으로 내려와 빠루를 끼우자.');return true;}
     player.x=x;player.z=targetZ;player.angle=side>0?Math.PI:0;player.knockX=player.knockZ=0;
     player.prying=true;opening={x,elapsed:0,beat:0};
+    player.noiseTime=PRY_DURATION;
     emit('pry-start','빠루를 문틈에 끼웠다. 힘을 주어 벌리는 중…');return true;
   }
-  function jump(){if(player.prying||!player.grounded||player.jumpPrep>0||player.landing>0||player.attack>0||player.hp<=0)return false;player.jumpPrep=MOTION.preparation;emit('jump');return true;}
-  function attack(){if(player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=player.weapon?CROWBAR.duration:.48;player.cooldown=player.weapon?CROWBAR.cooldown:.6;player.hit=false;player.swingId++;emit(player.weapon?'crowbar-swing':'swing');return true;}
+  function jump(){if(player.prying||player.crouching||!player.grounded||player.jumpPrep>0||player.landing>0||player.attack>0||player.hp<=0)return false;player.jumpPrep=MOTION.preparation;player.noiseTime=.9;emit('jump');return true;}
+  function attack(){if(player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;player.attack=player.weapon?CROWBAR.duration:.48;player.cooldown=player.weapon?CROWBAR.cooldown:.6;player.hit=false;player.swingId++;player.noiseTime=.9;emit(player.weapon?'crowbar-swing':'swing');return true;}
   function recoil(a,dx,dz){a.hitAge=0;a.hitDirX=dx;a.hitDirZ=dz;a.knockX=dx*2.1;a.knockZ=dz*2.1;}
   function update(dt,keys,bagOpen=false){
     dt=Math.min(dt,.05);time+=dt;
+    vendingCooldown=Math.max(0,vendingCooldown-dt);player.noiseTime=Math.max(0,player.noiseTime-dt);
+    for(const drink of drinks){
+      if(drink.settled)continue;
+      drink.age+=dt;drink.vy-=9.8*dt;drink.y+=drink.vy*dt;drink.z+=drink.vz*dt;drink.rotation+=dt*5;
+      if(drink.y<=TRAIN.floor+.09){
+        drink.y=TRAIN.floor+.09;drink.bounces++;emit('drink-land',undefined,{drinkType:drink.type});
+        if(drink.bounces>=2){drink.settled=true;drink.vy=drink.vz=0;drink.rotation=Math.PI/2;}
+        else{drink.vy=Math.abs(drink.vy)*.28;drink.vz*=.35;}
+      }
+    }
     for(const a of [player,...zombies]){
       a.hurt=Math.max(0,a.hurt-dt);a.cooldown=Math.max(0,a.cooldown-dt);a.attack=Math.max(0,a.attack-dt);
       a.moving=false;a.speed=0;a.hitAge+=dt;a.landing=Math.max(0,a.landing-dt);
@@ -193,28 +224,38 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     }
     let dx=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
     let dz=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));
-    player.running=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    player.crouching=keys.has('KeyC')&&player.grounded&&player.jumpPrep===0&&!player.prying&&player.attack===0;
+    player.bodyHeight=player.crouching?1.3:1.8;
+    player.running=!player.crouching&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));
     if(bagOpen||player.attack>0||player.prying){dx=0;dz=0;}
     if(dx||dz){
-      const n=Math.hypot(dx,dz),x=player.x,z=player.z,speed=(player.running?MOTION.runSpeed:MOTION.walkSpeed)*(player.jumpPrep>0?.35:1)*(player.landing>0?.65:1);
+      const n=Math.hypot(dx,dz),x=player.x,z=player.z,speed=(player.crouching?SURVIVAL.crouchSpeed:player.running?MOTION.runSpeed:MOTION.walkSpeed)*(player.jumpPrep>0?.35:1)*(player.landing>0?.65:1);
       player.angle=Math.atan2(dx,dz);move(player,dx/n*speed*dt,dz/n*speed*dt);
       const distance=Math.hypot(player.x-x,player.z-z);player.moving=distance>.0001;player.distance+=distance;
-      player.speed=distance/dt;if(player.grounded)player.gait+=distance/(player.running?MOTION.runCycle:MOTION.walkCycle);
-      const beat=Math.floor(player.gait*2);if(player.grounded&&beat!==player.beat){player.beat=beat;emit('step');}
+      player.speed=distance/dt;if(player.grounded)player.gait+=distance/(player.running?MOTION.runCycle:MOTION.walkCycle*(player.crouching?SURVIVAL.crouchCycle:1));
+      const beat=Math.floor(player.gait*2);if(player.grounded&&beat!==player.beat){player.beat=beat;emit(player.crouching?'quiet-step':'step');}
     }
+    player.thirst=Math.max(0,player.thirst-dt*(player.running&&player.moving?SURVIVAL.runDrain:SURVIVAL.drain));
     if(player.z<stationZ(-2.2)&&!visitedPlatform){visitedPlatform=true;emit('message','넓은 승강장 곳곳에 감염자들이 있다. 빠루로 거리를 유지하며 중앙 계단으로 이동하자.');}
     if(player.z<stationZ(-14.35)&&!reachedExit){reachedExit=true;emit('message','대합실 입구에 도착했다. 이번 시제품은 여기까지 탐색할 수 있다.');}
     for(const zombie of zombies){
     const zx=player.x-zombie.x,zz=player.z-zombie.z,d=Math.hypot(zx,zz),height=Math.abs(player.y-zombie.y);
     const unobstructed=d<11&&clearLine(player,zombie,doorsLocked);
     if(zombie.hp>0){
-      if(unobstructed&&(zombie.region==='train'||visitedPlatform))zombie.alerted=true;
-      if(zombie.alerted)zombie.angle=Math.atan2(zx,zz);
+      const inFront=(zx*Math.sin(zombie.angle)+zz*Math.cos(zombie.angle))/Math.max(d,.001)>=SURVIVAL.sightDot;
+      const detected=unobstructed&&(zombie.region==='train'||visitedPlatform)&&(!player.crouching||inFront||player.noiseTime>0);
+      if(detected){zombie.alerted=true;zombie.lastKnown={x:player.x,z:player.z};zombie.searchLeft=SURVIVAL.searchTime;}
+      else if(zombie.alerted){
+        zombie.searchLeft=(zombie.searchLeft??SURVIVAL.searchTime)-dt;
+        if(zombie.searchLeft<=0){zombie.alerted=false;zombie.path=[];zombie.pathTimer=0;}
+      }
+      const pursuitTarget=detected?player:zombie.lastKnown;
       const armed=player.weapon==='crowbar',duration=armed?CROWBAR.duration:.48,progress=1-player.attack/duration;
       if(player.attack>0&&progress>.3&&progress<.69&&(!player.hit||armed)&&zombie.hitBySwing!==player.swingId&&d<(armed?CROWBAR.reach:1.65)&&height<.72&&unobstructed){
         const dot=(-zx*Math.sin(player.angle)-zz*Math.cos(player.angle))/Math.max(d,.001);
         if(dot>.25){
           player.hit=true;zombie.hitBySwing=player.swingId;hits++;zombie.hp=Math.max(0,zombie.hp-(armed?CROWBAR.damage:25));zombie.hurt=armed?.6:.42;zombie.attack=0;zombie.cooldown=.85;
+          zombie.alerted=true;zombie.lastKnown={x:player.x,z:player.z};zombie.searchLeft=SURVIVAL.searchTime;
           recoil(zombie,-zx/Math.max(d,.01),-zz/Math.max(d,.01));
           if(zombie.hp<=0){zombie.knockX=zombie.knockZ=0;zombie.vy=0;zombie.grounded=true;zombie.y=floorAt(zombie.x,zombie.z)?.y??.3;zombie.deadAge=0;}
           emit(armed?'crowbar-hit':'hit',zombie.hp>0?(armed?'빠루가 명중했다. 한 번 더!':'주먹이 닿았다. 거리를 유지하자.'):'감염자가 쓰러졌다.',{targetId:zombie.id,x:zombie.x,y:zombie.y+zombie.scale,z:zombie.z});
@@ -227,11 +268,11 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
         }
         if(zombie.attack===0&&zombie.hurt<=0&&zombie.alerted){
           if(d<.92&&height<.72&&zombie.cooldown<=0&&unobstructed){zombie.attack=.78;zombie.cooldown=1.6;zombie.hit=false;}
-          else if(d>.78){
+          else if(pursuitTarget&&Math.hypot(pursuitTarget.x-zombie.x,pursuitTarget.z-zombie.z)>.3){
             zombie.pathTimer-=dt;
-            if(zombie.pathTimer<=0){zombie.path=findPath(zombie,player,doorsLocked);zombie.pathTimer=.65+zombie.id*.015;}
+            if(zombie.pathTimer<=0){zombie.path=findPath(zombie,pursuitTarget,doorsLocked);zombie.pathTimer=.65+zombie.id*.015;}
             while(zombie.path.length&&Math.hypot(zombie.path[0].x-zombie.x,zombie.path[0].z-zombie.z)<.18)zombie.path.shift();
-            const target=zombie.path[0]||(d<1.5?player:null);
+            const target=zombie.path[0]||(Math.hypot(pursuitTarget.x-zombie.x,pursuitTarget.z-zombie.z)<1.5?pursuitTarget:null);
             if(target){
               const x=zombie.x,z=zombie.z,tx=target.x-x,tz=target.z-z,n=Math.hypot(tx,tz);
               if(n>.01){
@@ -252,7 +293,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     }
     }
   }
-  return{reset,jump,attack,interact,update,drainEvents:()=>events.splice(0),get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},
+  return{reset,jump,attack,interact,update,drainEvents:()=>events.splice(0),get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},get drinks(){return drinks;},get vendingCooldown(){return vendingCooldown;},
     get doorsLocked(){return doorsLocked.size>0;},isDoorLocked:x=>doorsLocked.has(x),
     get doorStates(){return LEVEL.doors.map(x=>({x,locked:doorsLocked.has(x),progress:opening?.x===x?Math.min(1,opening.elapsed/PRY_DURATION):doorsLocked.has(x)?0:1}));},
     get opening(){return opening&&{x:opening.x,progress:Math.min(1,opening.elapsed/PRY_DURATION)};},
@@ -261,6 +302,8 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       if(opening)return `빠루로 문을 벌리는 중… ${Math.floor(opening.elapsed/PRY_DURATION*100)}%`;
       if(!player.grounded||player.jumpPrep>0||player.attack>0)return '';
       if(nearCrowbar())return 'E  빠루 줍기 · 바로 장착';
+      const drink=nearDrink();if(drink)return player.thirst>=SURVIVAL.maxThirst?`${DRINKS[drink.type].name} · 수분이 가득 찼다`:`E  ${DRINKS[drink.type].name} 마시기 · 수분 +${DRINKS[drink.type].restore}`;
+      if(nearVending())return vendingCooldown>0?'자판기 · 음료가 나오는 중…':`E  자판기 · ${DRINKS[dispensed%2===0?'cola':'water'].name} 꺼내기`;
       const x=nearDoor();return x===undefined?'':!doorsLocked.has(x)?'열린 출입문 · W / S로 통과':player.weapon?'E  빠루로 출입문 열기':'E  출입문 확인 · 빠루 필요';
     },
     get time(){return time;},get hits(){return hits;},get reachedExit(){return reachedExit;},

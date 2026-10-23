@@ -340,6 +340,7 @@
     if(game3D)game3D.reset();
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     healthUI(100);
+    show('thirst-vitals',!!game3D);$('stealth-status').textContent='';
     show('inventory-crowbar',false);$('equipped-weapon').textContent='맨손';
     $('objective').textContent = game3D?game3D.objective:'열차 안을 확인하세요.';
     toast(game3D?'바로 옆 바닥에 빠루가 있다. E로 줍고, Q로 공격하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
@@ -471,6 +472,10 @@
       for(const e of game3D.events()){
         if(e.text)toast(e.text,4);
         if(e.type==='step')sound.noise(.055,.025,620);
+        if(e.type==='quiet-step')sound.noise(.04,.004,480);
+        if(e.type==='vend'){sound.tone(150,.25,.035,'sawtooth',90);sound.noise(.16,.04,750);}
+        if(e.type==='drink-land')sound.noise(.07,.045,950);
+        if(e.type==='drink')sound.tone(420,.16,.03,'sine',650);
         if(e.type==='jump')sound.noise(.07,.035,800);
         if(e.type==='land')sound.noise(.08,.045,420);
         if(e.type==='swing')sound.noise(.14,.09,1400);
@@ -482,6 +487,11 @@
         if(e.type==='hit'||e.type==='hurt')sound.noise(.2,.18,430);
       }
       healthUI(game3D.player.hp);
+      const thirst=game3D.player.thirst;
+      $('thirst').style.width=thirst+'%';$('thirst-value').textContent=String(Math.ceil(thirst));
+      $('thirst-meter').setAttribute('aria-valuenow',String(Math.round(thirst)));
+      $('thirst-vitals').classList.toggle('low-thirst',thirst<=25);
+      $('stealth-status').textContent=game3D.player.crouching?'은신 자세 · 정면 시야 주의':'';
       show('inventory-crowbar',!!game3D.player.weapon);
       $('equipped-weapon').textContent=game3D.player.weapon?'빠루 · 장착 중':'맨손';
       $('sight-status').textContent=game3D.inBlackout?'정전 구역 · 앞쪽 시야':'';
@@ -793,7 +803,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.7.1').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.8.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),

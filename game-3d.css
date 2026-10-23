@@ -4,5 +4,13 @@
 #app[data-mode="game"] #hud kbd{white-space:nowrap}
 #equipped-weapon{display:inline-block;margin-left:12px;padding-left:10px;border-left:1px solid #a79868;color:#e0c78e}
 #sight-status:not(:empty){display:inline-block;margin-left:12px;color:#90c2bf}
+.thirst-vitals{margin-top:9px;color:#9cc8d2}
+.thirst-label{font-family:"Malgun Gothic",sans-serif;font-size:9px;white-space:nowrap}
+.thirst-track{flex:1;height:5px;background:#233c47;box-shadow:0 0 0 1px #0d1614}
+.thirst-track i{display:block;width:100%;height:100%;background:#82bccb;transition:width .2s}
+#thirst-value{min-width:20px;text-align:right}
+.low-thirst .thirst-track i{background:#c99460}
+.stealth-status{margin:7px 0 0;font-size:9px;line-height:1.4;color:#a3c6b2;word-break:keep-all}
+.stealth-status:empty{display:none}
 #interact-prompt{max-width:88%;text-align:center;white-space:nowrap}
 #interact-prompt{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);margin:0;padding:9px 17px 11px;background:url('assets/ui/action.svg') center/100% 100% no-repeat;color:#d7d2b8;font-family:"Batang",serif;font-size:12px;letter-spacing:.5px;pointer-events:none}

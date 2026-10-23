@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, createSimulation, floorAt } from './world-3d.mjs';
+import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, DRINKS, SURVIVAL, VENDING, createSimulation, floorAt } from './world-3d.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
 import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
 import {ZOMBIE_TYPES} from './zombie-types.mjs';
@@ -446,6 +446,31 @@ export function createGame3D({canvas}) {
   const pickupLabel=new THREE.Group();staticRoot.add(pickupLabel);buildRoot=pickupLabel;
   mountSign('E  빠루',CROWBAR.x,.7,CROWBAR.z,.95,.24,'#efd69b');buildRoot=staticRoot;
   const pryCrowbar=crowbar(staticRoot);
+  // Pool both silhouettes before materials receive the room/lighting shaders.
+  const drinkModels=Array.from({length:VENDING.maxDrops},()=>{
+    const root=new THREE.Group();scene.add(root);root.visible=false;
+    const variants={};
+    const cylinder=(parent,radius,height,y,mat)=>{
+      const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,10),mat);
+      mesh.position.y=y;mesh.castShadow=mesh.receiveShadow=true;parent.add(mesh);return mesh;
+    };
+    for(const type of ['cola','water']){
+      const model=new THREE.Group();root.add(model);variants[type]=model;
+      if(type==='cola'){
+        cylinder(model,.082,.25,0,material('#ae302b'));
+        cylinder(model,.084,.012,.125,silver);cylinder(model,.084,.012,-.125,silver);
+        box(model,.13,.065,.012,0,.005,.08,white);
+      }else{
+        cylinder(model,.074,.27,0,material('#77bbd1',{metalness:.15,roughness:.3}));
+        cylinder(model,.043,.065,.16,white);cylinder(model,.046,.035,.205,seatTop);
+        cylinder(model,.077,.075,-.015,material('#d1dfe0'));
+      }
+    }
+    const label=new THREE.Group();scene.add(label);buildRoot=label;
+    mountSign('E  음료',0,.68,0,.86,.21,'#b6d9de');buildRoot=staticRoot;
+    label.visible=false;
+    return{root,variants,label};
+  });
   const spark=new THREE.Group();scene.add(spark);
   for(let i=0;i<5;i++){const m=box(spark,.04,.04,.15,Math.sin(i*1.8)*.25,i*.07,Math.cos(i*1.8)*.25,yellow);m.rotation.x=i*.5;}
   spark.visible=false;
@@ -507,16 +532,22 @@ export function createGame3D({canvas}) {
   }
   function animate(model,a,isZombie){
     model.root.visible=!a.corpseRemoved;model.shadow.visible=!a.corpseRemoved;
-    if(model.actor!==a){model.actor=a;model.motionTime=simulation.time;model.facing=a.angle;model.walkBlend=0;model.runBlend=0;}
+    if(model.actor!==a){model.actor=a;model.motionTime=simulation.time;model.facing=a.angle;model.walkBlend=0;model.runBlend=0;model.crouchBlend=0;}
     const dt=clamp(simulation.time-model.motionTime,0,.05);model.motionTime=simulation.time;
     const moving=a.moving&&a.grounded&&!a.jumpPrep&&!a.landing&&a.hp>0;
     model.walkBlend=THREE.MathUtils.damp(model.walkBlend,moving?1:0,moving?12:16,dt);
     model.runBlend=THREE.MathUtils.damp(model.runBlend,a.running?1:0,10,dt);
+    model.crouchBlend=THREE.MathUtils.damp(model.crouchBlend,!isZombie&&a.crouching?1:0,14,dt);
     model.facing+=Math.atan2(Math.sin(a.angle-model.facing),Math.cos(a.angle-model.facing))*(1-Math.exp(-18*dt));
     model.root.position.set(a.x,a.y,a.z);model.root.rotation.set(0,model.facing,0);
     const ground=floorAt(a.x,a.z,a.y+.025)?.y??.3;
     const base=gaitPose(a.gait,model.walkBlend,model.runBlend,isZombie),jump=jumpPose(a,Math.max(0,a.y-ground));
     const pose=jump?{...base,...jump,sway:0,twist:0}:base;
+    const crouch=model.crouchBlend;
+    if(crouch>0&&!jump){
+      pose.hip-=.25*crouch;pose.lean+=.48*crouch;pose.sway*=1-.65*crouch;pose.twist*=1-.6*crouch;
+      for(const f of pose.feet){f.z*=mix(1,SURVIVAL.crouchCycle,crouch);f.y=mix(f.y,.052+(f.y-.052)*.55,crouch);}
+    }
     const hit=reaction(a.hitAge),localX=a.hitDirX*Math.cos(model.facing)-a.hitDirZ*Math.sin(model.facing),localZ=a.hitDirX*Math.sin(model.facing)+a.hitDirZ*Math.cos(model.facing);
     if(a.hp>0&&a.hitAge<.6){
       const age=a.hitAge,planted=0,step=1,backTravel=.19*(1-Math.exp(-11*age));
@@ -530,7 +561,7 @@ export function createGame3D({canvas}) {
     model.hips.rotation.set(0,0,pose.sway-localX*hit*.045);
     model.torso.position.set(localX*hit*.025,.15+(LEG.hipHeight-pose.hip)*.25,localZ*hit*.035);
     model.torso.rotation.set(pose.lean+localZ*hit*.28,-pose.twist+localX*hit*.12,-pose.sway*.6);
-    model.head.rotation.set((isZombie?.08:0)-localZ*reaction(a.hitAge-.045)*.13,pose.twist*.3,0);
+    model.head.rotation.set((isZombie?.08:-.25*crouch)-localZ*reaction(a.hitAge-.045)*.13,pose.twist*.3,0);
     model.contacts=[];
     for(let i=0;i<2;i++){
       const f=pose.feet[i],leg=solveLeg(f.y-(model.hips.position.y-LEG.hipOffset),f.z);
@@ -539,6 +570,7 @@ export function createGame3D({canvas}) {
       const wave=Math.sin((a.gait+i*.5)*Math.PI*2),armSwing=-wave*model.walkBlend*mix(.28,.52,model.runBlend);
       model.arms[i].rotation.set(jump?pose.arms:armSwing-(isZombie?(i===0?.48:.27):model.runBlend*.16),0,(i===0?1:-1)*.06);
       model.elbows[i].rotation.set(jump?-.38:isZombie?-.28:-.12-model.runBlend*.55,0,0);
+      if(crouch>0&&!jump){model.arms[i].rotation.x-=.28*crouch;model.elbows[i].rotation.x-=.25*crouch;}
       if(hit>.01){model.arms[i].rotation.x-=hit*.25;model.elbows[i].rotation.x-=hit*.3;}
     }
     if(a.attack>0){
@@ -585,6 +617,14 @@ export function createGame3D({canvas}) {
   function render(fade=0){
     updateCamera();animate(student,simulation.player,false);
     const a=simulation.player;
+    drinkModels.forEach(({root,variants,label},i)=>{
+      const drink=simulation.drinks[i];root.visible=!!drink;label.visible=false;
+      if(!drink)return;
+      root.position.set(drink.x,drink.y,drink.z);root.rotation.set(drink.rotation,drink.id*.9,0);
+      for(const type of Object.keys(variants))variants[type].visible=type===drink.type;
+      label.position.set(drink.x,0,drink.z);
+      label.visible=drink.settled&&Math.hypot(a.x-drink.x,a.z-drink.z)<2.5;
+    });
     roomUniforms.uSightDirection.value.set(Math.sin(student.facing),Math.cos(student.facing));
     updateLighting(a);
     simulation.zombies.forEach((z,i)=>{
@@ -641,7 +681,7 @@ export function createGame3D({canvas}) {
   function update(dt,keys,bagOpen){simulation.update(dt,keys,bagOpen);hitFlash=Math.max(0,hitFlash-dt);}
   function events(){const list=simulation.drainEvents();const hit=list.findLast(e=>e.type==='hit'||e.type==='crowbar-hit');if(hit){hitFlash=.16;hitPoint=hit;}return list;}
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,thirst:a.thirst,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}
@@ -650,6 +690,7 @@ export function createGame3D({canvas}) {
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
       doorsLocked:simulation.doorsLocked,doors:simulation.doorStates,opening:simulation.opening,interactionHint:simulation.interactionHint,objective:simulation.objective,
+      vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
       crowbar:{...CROWBAR,collected:!!a.weapon,heldVisible:heldCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
         grip:heldCrowbar.getWorldPosition(new THREE.Vector3()).toArray(),tip:heldCrowbar.userData.tip.getWorldPosition(new THREE.Vector3()).toArray(),hands:student.elbows.map(e=>e.localToWorld(new THREE.Vector3(0,-.29,.015)).toArray())},room:roomAt(a.x,a.z),train:{width:TRAIN.width,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
       visibility:{wall,outside:visibilityAt(a.x,TRAIN.rear-.7,a),farProbe:probe(a.x,TRAIN.rear-3.5),nearProbe,peekPixel},
@@ -660,7 +701,7 @@ export function createGame3D({canvas}) {
           {name:'west',x:a.x-2,z:a.z+.45},{name:'east',x:a.x+2,z:a.z+.45},{name:'lit-safe',x:-6,z:.8}].map(p=>({...p,screen:probe(p.x,p.z),sight:sightAt(p.x,p.z,{...a,angle:student.facing},simulation.time)}))},
       rendering:{width:640,height:360,drawCalls:lastRenderStats.calls,triangles:lastRenderStats.triangles,passes:lastRenderStats.passes,camera:'orthographic'},
       camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z},rig:{studentLegAngles:student.legs.map(l=>l.rotation.x),studentKneeAngles:student.knees.map(l=>l.rotation.x),studentScale:student.root.scale.toArray(),walkBlend:student.walkBlend,phase:a.gait,hip:student.hips.position.y,
-        feet:student.soles.map((p,i)=>{const v=p.getWorldPosition(new THREE.Vector3());return{x:v.x,y:v.y,z:v.z,contact:student.contacts&&student.contacts[i]};}),zombieHip:infected.hips.position.y,zombieFeet:infected.soles.map(p=>p.getWorldPosition(new THREE.Vector3()).toArray()),zombieTorso:[infected.torso.rotation.x,infected.torso.rotation.y,infected.torso.rotation.z]},time:simulation.time};
+        crouchBlend:student.crouchBlend,torsoLean:student.torso.rotation.x,feet:student.soles.map((p,i)=>{const v=p.getWorldPosition(new THREE.Vector3());return{x:v.x,y:v.y,z:v.z,contact:student.contacts&&student.contacts[i]};}),zombieHip:infected.hips.position.y,zombieFeet:infected.soles.map(p=>p.getWorldPosition(new THREE.Vector3()).toArray()),zombieTorso:[infected.torso.rotation.x,infected.torso.rotation.y,infected.torso.rotation.z]},time:simulation.time};
   }
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});
