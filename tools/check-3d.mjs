@@ -21,7 +21,7 @@ assert.equal(throughDoor.zombie.alerted,false,'closed room boundary blocks initi
 const route=isolated(true);Object.assign(route.player,{x:0,z:0});step(route,18/MOTION.walkSpeed+1,keys('KeyW'));
 assert.ok(route.reachedExit,'unlocked geometry still connects to the elevated landing');
 assert.ok(Math.abs(route.player.y-2.8)<.01,'stairs change physical height');
-step(route,8,keys('KeyW'));assert.ok(route.player.z>stationZ(-15.4),'landing rear wall blocks movement');
+step(route,8,keys('KeyW'));assert.ok(route.player.z<stationZ(-16),'landing now continues into the expanded concourse');
 const lower=isolated();Object.assign(lower.player,{x:-6,z:0});step(lower,2,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'lower bench approach is blocked');lower.jump();step(lower,1,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'jump cannot enter the foreground benches');

@@ -15,6 +15,7 @@ export const LIGHT_SOURCES=Object.freeze([
   {id:'s-broken-east',room:'station',x:12,y:3.8,z:-7,rx:5.8,rz:5.3,kind:'faulty',seed:12,color:'#a8d0c9'},
   {id:'s-end',room:'station',x:19,y:3.8,z:-8,rx:5.8,rz:5.3,kind:'live',seed:13,color:'#d8c5a1'},
   {id:'s-stairs',room:'station',x:0,y:5.6,z:-14,rx:4.2,rz:4.8,kind:'live',seed:14,color:'#c4d5c3'},
+  ...[-45,-27,-9,9,27,45].flatMap((x,i)=>[-21,-29,-37,-43].map((z,j)=>({id:`hall-${i}-${j}`,room:'station',hall:true,x,y:6,z,rx:12,rz:8,kind:'live',seed:20+i*4+j,color:i<2?'#d8c8a1':'#b5d2cc'}))),
 ].map(Object.freeze));
 export const BLACKOUT_ZONES=Object.freeze(LIGHT_SOURCES.filter(l=>l.kind!=='live'));
 export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.75,nearFade:1.5,outerCos:Math.cos(Math.PI/3),innerCos:Math.cos(Math.PI/6)});
@@ -28,21 +29,21 @@ export function lampPower(l,time=0){
   const noise=fract(Math.sin(Math.floor(time*9)+l.seed*17.17)*43758.5453);
   return .012+.988*burst*(noise<.3?.025:noise<.5?.3:1);
 }
-export function illuminationAt(x,z,time=0){
+export function illuminationAt(x,z,time=0,hallPower=true){
   let light=0;const room=z>=-3.5?'train':'station';
-  for(const l of LIGHT_SOURCES){if(l.room!==room)continue;
+  for(const l of LIGHT_SOURCES){if(l.room!==room||(l.hall&&!hallPower))continue;
     const r2=((x-l.x)/l.rx)**2+((z-l.z)/l.rz)**2;
     light+=lampPower(l,time)*Math.exp(-3.4*r2)*(1-smooth(.75,1.25,Math.sqrt(r2)))*1.35;
   }
   return Math.min(1,light);
 }
-export function darknessAt(x,z,time=0){return 1-smooth(.025,.32,illuminationAt(x,z,time));}
-export function sightAt(x,z,player,time=0){
+export function darknessAt(x,z,time=0,hallPower=true){return 1-smooth(.025,.32,illuminationAt(x,z,time,hallPower));}
+export function sightAt(x,z,player,time=0,hallPower=true){
   const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);
   const dot=(dx*Math.sin(player.angle)+dz*Math.cos(player.angle))/Math.max(d,.00001);
   const cone=smooth(SIGHT.outerCos,SIGHT.innerCos,dot)*(1-smooth(SIGHT.fadeStart,SIGHT.range,d));
   const close=.65*(1-smooth(SIGHT.near,SIGHT.nearFade,d));
-  return .018+.982*(1-darknessAt(x,z,time)*(1-Math.max(cone,close)));
+  return .018+.982*(1-darknessAt(x,z,time,hallPower)*(1-Math.max(cone,close)));
 }
 // Shared fixture data keeps the CPU and GPU visibility fields in agreement.
 const gl=n=>Number(n).toFixed(6);

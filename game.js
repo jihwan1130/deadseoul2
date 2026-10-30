@@ -340,7 +340,7 @@
     if(game3D)game3D.reset();
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     healthUI(100);
-    show('thirst-vitals',!!game3D);$('stealth-status').textContent='';
+    show('thirst-vitals',!!game3D);show('hunger-vitals',!!game3D);$('stealth-status').textContent='';
     show('inventory-crowbar',false);$('equipped-weapon').textContent='맨손';
     $('objective').textContent = game3D?game3D.objective:'열차 안을 확인하세요.';
     toast(game3D?'바로 옆 바닥에 빠루가 있다. E로 줍고, Q로 공격하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
@@ -438,11 +438,33 @@
   function faceFrom(dx,dy,fallback=0) {if(Math.abs(dx)+Math.abs(dy)<.01)return fallback;return Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}
   function direction(face) {return [[0,1],[-1,0],[1,0],[0,-1]][face];}
   function toast(text,seconds=3) {$('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;}
+  let bagTab='items',bagSignature='';
+  function renderBag(force=false){
+    if(!game3D)return;
+    const inventory=game3D.inventory,items=game3D.items,p=game3D.player;
+    const signature=JSON.stringify([inventory,p.weapon,bagTab]);
+    $('bag-vitals').textContent=`체력 ${Math.ceil(p.hp)} / 수분 ${Math.ceil(p.thirst)} / 포만감 ${Math.ceil(p.hunger)} · 장착: ${items[p.weapon]?.name??'맨손'}`;
+    show('bag-workbench',true);
+    if(!force&&signature===bagSignature)return;bagSignature=signature;
+    $('bag-count').textContent=String(Object.values(inventory).reduce((n,v)=>n+v,0));
+    $('bag-items-tab').setAttribute('aria-selected',String(bagTab==='items'));
+    $('bag-craft-tab').setAttribute('aria-selected',String(bagTab==='craft'));
+    show('bag-items',bagTab==='items');show('bag-recipes',bagTab==='craft');
+    const groups=[['weapon','무기'],['food','식량 · 음료'],['medical','응급 처치'],['material','제작 재료']];
+    $('bag-items').innerHTML=groups.map(([kind,label])=>{
+      const entries=Object.entries(inventory).filter(([id,n])=>n>0&&items[id].kind===kind);
+      return entries.length?`<section class="bag-group"><h3>${label}</h3><div class="bag-grid">${entries.map(([id,n])=>`<article class="supply-card"><div><strong>${items[id].name} <em>×${n}</em></strong><small>${items[id].description}</small></div>${kind==='material'?'<span class="material-tag">재료</span>':`<button data-use-item="${id}" ${p.weapon===id?'disabled':''}>${kind==='weapon'?(p.weapon===id?'장착 중':'장착'):'사용'}</button>`}</article>`).join('')}</div></section>`:'';
+    }).join('')||'<p class="bag-empty">아직 수집한 물건이 없다.<br>승강장 중앙 계단을 올라 서쪽 편의점과 동쪽 정비 창고를 수색하자.</p>';
+    $('bag-recipes').innerHTML='<p class="recipe-intro">모든 재료는 제작 시 소모된다. 완성된 음료나 빠루는 수색으로 구한다.</p>'+game3D.recipes.map(r=>{
+      const ready=Object.entries(r.ingredients).every(([id,n])=>(inventory[id]??0)>=n);
+      return `<article class="recipe-card"><div class="recipe-title"><strong>${r.name}</strong><span>${items[r.id].description}</span></div><p>${r.description}</p><div class="recipe-ingredients">${Object.entries(r.ingredients).map(([id,n])=>`<span class="${(inventory[id]??0)>=n?'has-material':'missing-material'}">${items[id].name} ${inventory[id]??0}/${n}</span>`).join('')}</div><button data-craft-item="${r.id}" ${ready?'':'disabled'}>${ready?'제작하기':'재료 부족'}</button></article>`;
+    }).join('');
+  }
   function toggleBag() {
     if(game3D){
       const p=game3D.player;
       if(mode!=='game'||paused||!p.grounded||p.jumpPrep>0||p.attack>0||p.prying)return;
-      bagOpen=!bagOpen;keys.clear();show('inventory',bagOpen);sound.noise(.22,.055,1800);return;
+      bagOpen=!bagOpen;keys.clear();show('inventory',bagOpen);if(bagOpen){renderBag(true);$('bag-feedback').textContent='';$('close-bag').focus();}sound.noise(.22,.055,1800);return;
     }
     if(mode!=='game'||paused||!player.grounded||player.jump>0||player.attack>0)return;
     bagOpen=!bagOpen;bagTime=0;keys.clear();
@@ -491,9 +513,14 @@
       $('thirst').style.width=thirst+'%';$('thirst-value').textContent=String(Math.ceil(thirst));
       $('thirst-meter').setAttribute('aria-valuenow',String(Math.round(thirst)));
       $('thirst-vitals').classList.toggle('low-thirst',thirst<=25);
+      const hunger=game3D.player.hunger;
+      $('hunger').style.width=hunger+'%';$('hunger-value').textContent=String(Math.ceil(hunger));
+      $('hunger-meter').setAttribute('aria-valuenow',String(Math.round(hunger)));
+      $('hunger-vitals').classList.toggle('low-thirst',hunger<=25);
       $('stealth-status').textContent=game3D.player.crouching?'은신 자세 · 정면 시야 주의':'';
       show('inventory-crowbar',!!game3D.player.weapon);
-      $('equipped-weapon').textContent=game3D.player.weapon?'빠루 · 장착 중':'맨손';
+      $('equipped-weapon').textContent=game3D.player.weapon?game3D.items[game3D.player.weapon].name+' · 장착 중':'맨손';
+      if(bagOpen)renderBag();
       $('sight-status').textContent=game3D.inBlackout?'정전 구역 · 앞쪽 시야':'';
       $('objective').textContent=game3D.objective;$('toast').style.opacity=gameSeconds<toastUntil?1:0;
       $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
@@ -764,6 +791,17 @@
     try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen();}catch(_){toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
   });
   $('close-bag').addEventListener('click',toggleBag);
+  $('bag-items-tab').addEventListener('click',()=>{bagTab='items';renderBag(true);});
+  $('bag-craft-tab').addEventListener('click',()=>{bagTab='craft';renderBag(true);});
+  $('inventory').addEventListener('click',e=>{
+    if(!game3D||!bagOpen||paused||mode!=='game')return;
+    const button=e.target.closest('button[data-use-item],button[data-craft-item]');if(!button||button.disabled)return;
+    const craft=button.dataset.craftItem,id=craft||button.dataset.useItem;
+    const success=craft?game3D.craft(id):game3D.useItem(id);
+    $('bag-feedback').textContent=success?`${game3D.items[id].name} ${craft?'제작 완료':game3D.items[id].kind==='weapon'?'장착 완료':'사용 완료'}`:'현재는 사용할 수 없다. 상태와 재료를 확인하자.';
+    if(success)sound.tone(craft?760:520,.12,.035);
+    renderBag(true);
+  });
   $('hud-bag').addEventListener('click',toggleBag);
   $('resume').addEventListener('click',()=>setPause(false));
   $('restart').addEventListener('click',startIntro);
@@ -803,7 +841,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.8.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.9.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),
