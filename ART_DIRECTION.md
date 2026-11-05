@@ -1,5 +1,11 @@
 # DEAD:SEOUL — 아트 제작 기준
 
+## v0.10.0 — 생존 인터페이스
+
+- 현재 HUD·가방·프로필의 기준은 `output/ui/dead-seoul-hud-concept-v2.png`, `dead-seoul-inventory-concept-v1.png`, `dead-seoul-profile-concept-v1.png`다. 탁한 올리브와 짙은 회색, 마모된 금속 프레임, 아이보리 한글, 황토색 강조와 청록색 수분 막대를 공유한다. 아이콘은 실제 픽셀 PNG로 렌더링하며 이모지를 쓰지 않는다.
+- 프로필 전신과 초상화는 `assets/ui/doyun-profile.png`의 같은 인물을 사용한다. 양손을 내린 무기 없는 고정 자세이며 실제 장비 정보는 오른쪽 목록에만 반영한다. 출혈·감염·성장 등 구현되지 않은 수치를 UI에 추가하지 않는다.
+- 현재 시작 화면은 새로 생성한 `assets/ui/title-seoul-regenerated.png`를 화면 전체에 채우고, `title-logo-regenerated.png`의 독립 로고와 선명한 버튼·한글을 겹친다. 아래 v0.9.1은 이전 원본 적용 방식의 기록이다.
+
 ## v0.9.1 — 현재 시작 화면
 
 - 현재 기준은 `output/dead-seoul-menu-v1/full.png`다. 중앙 상단 로고, 중앙 하단의 게임시작·조작키·설정 버튼과 배경 구도를 원본 비율로 표시한다.

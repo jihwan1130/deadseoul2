@@ -10,7 +10,7 @@ assert.ok(TRAIN.depth>=6.6,'width increases usable space rather than only elonga
 const locked=isolated();Object.assign(locked.player,{x:0,z:0});step(locked,2,keys('KeyW'));
 assert.ok(locked.player.z>TRAIN.rear+.3,'locked entrance blocks walking');
 locked.jump();step(locked,1,keys('KeyW'));assert.ok(locked.player.z>TRAIN.rear+.3,'jump cannot bypass a locked entrance');
-assert.equal(locked.interact(),true);assert.equal(locked.doorsLocked,true);assert.match(locked.drainEvents().at(-1).text,/잠겨/);
+assert.equal(locked.interact(),true);assert.equal(locked.doorsLocked,true);assert.match(locked.drainEvents().at(-1).text,/무너진 잔해/);
 assert.ok(locked.interactionHint.includes('E'));locked.setDoorsLocked(false);step(locked,.7,keys('KeyW'));
 assert.equal(locked.player.surface,'platform','future tutorial unlock uses the same door collider');
 locked.reset();assert.equal(locked.doorsLocked,true,'new game restores locked state');
@@ -27,12 +27,12 @@ assert.ok(lower.player.z<2.2,'lower bench approach is blocked');lower.jump();ste
 assert.ok(lower.player.z<2.2,'jump cannot enter the foreground benches');
 const seat=isolated();Object.assign(seat.player,{x:-6,z:-2.1});assert.equal(seat.jump(),true);assert.equal(seat.jump(),false);
 step(seat,.5,keys('KeyW'));step(seat,.7);assert.equal(seat.player.surface,'train-seat');assert.equal(seat.player.y,.86);
-const diagonal=isolated(),straight=isolated();step(diagonal,.2,keys('KeyD','KeyW'));step(straight,.2,keys('KeyD'));
+const diagonal=isolated(),straight=isolated();Object.assign(diagonal.player,{x:-6,z:.35});Object.assign(straight.player,{x:-6,z:.35});step(diagonal,.2,keys('KeyD','KeyW'));step(straight,.2,keys('KeyD'));
 assert.ok(Math.abs(Math.hypot(diagonal.player.x+6,diagonal.player.z-.35)-(straight.player.x+6))<.02,'diagonal speed is normalized');
-const bag=isolated();for(let i=0;i<120;i++)bag.update(1/120,keys('KeyD'),true);assert.equal(bag.player.x,-6);
-const fight=createSimulation();Object.assign(fight.player,{x:0,z:-6,angle:Math.PI/2});Object.assign(fight.zombie,{x:1.1,z:-6});
-for(let i=0;i<4;i++){assert.equal(fight.attack(),true);step(fight,.7);if(fight.zombie.hp>0)Object.assign(fight.zombie,{x:fight.player.x+1.1,z:-6,attack:0});}
-assert.equal(fight.zombie.hp,0);assert.equal(fight.hits,4);
+const bag=isolated();for(let i=0;i<120;i++)bag.update(1/120,keys('KeyD'),true);assert.equal(bag.player.x,-15.475);
+const fight=createSimulation({stationZombies:false});Object.assign(fight.player,{x:0,z:-6,angle:Math.PI/2});Object.assign(fight.zombie,{x:1.1,z:-6});
+for(let i=0;i<20;i++){assert.equal(fight.attack(),true);step(fight,.7);if(fight.zombie.hp>0)Object.assign(fight.zombie,{x:fight.player.x+1.1,z:-6,attack:0});}
+assert.equal(fight.zombie.hp,0);assert.equal(fight.hits,20);
 const corpse={x:fight.zombie.x,y:fight.zombie.y,z:fight.zombie.z};step(fight,15);
 for(const k of ['x','y','z'])assert.equal(fight.zombie[k],corpse[k],'corpse stays at death location without a timer');
 assert.equal(fight.zombie.corpseRemoved,false);fight.reset();assert.equal(fight.zombie.hp,100);

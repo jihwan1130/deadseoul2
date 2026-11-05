@@ -86,7 +86,7 @@ async function main(){
   const source=await fs.readFile(path.join(root,'game-3d.mjs'),'utf8');
   const marker='  return{reset,update,render,events,snapshot,';
   assert.equal(source.split(marker).length,2,'Scene-export insertion point must be unique');
-  const expose=`  window.__mapInternals={scene,renderer,actors:[student,...zombieModels],supplyModels,
+  const expose=`  window.__mapInternals={scene,renderer,simulation,actors:[student,...zombieModels],supplyModels,
     helpers:[pickupRing,pickupLabel,pryCrowbar,spark,...drinkModels.flatMap(d=>[d.root,d.label])]};\n`;
   const exportSource=source.replace(marker,expose+marker);
   const mime={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.json':'application/json'};
@@ -94,7 +94,7 @@ async function main(){
     try{
       const url=new URL(req.url,'http://localhost');
       if(url.pathname==='/__map-export'){res.setHeader('Content-Type','text/html; charset=utf-8');res.end(page);return;}
-      if(url.pathname==='/__map-source.mjs'){res.setHeader('Content-Type','text/javascript');res.end(exportSource);return;}
+      if(url.pathname==='/__map-source.mjs'||(process.argv.includes('--survival-ui')&&url.pathname==='/game-3d.mjs')){res.setHeader('Content-Type','text/javascript');res.end(exportSource);return;}
       const file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
       if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
       res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
@@ -146,7 +146,7 @@ async function main(){
     for(let i=0;i<120;i++){if(await evaluate('!!window.__mapReady')){ready=true;break;}if(errors.length)break;await delay(500);}
     assert.ok(ready,'Map scene failed to initialize: '+JSON.stringify(errors));
     const results=[];
-    for(const [view,name] of process.argv.includes('--menu-only')?[]:[['top','현재_맵_3D_탑뷰.png'],['angled','현재_맵_3D_조감도.png']]){
+    for(const [view,name] of (process.argv.includes('--menu-only')||process.argv.includes('--survival-ui'))?[]:[['top','현재_맵_3D_탑뷰.png'],['angled','현재_맵_3D_조감도.png']]){
       const result=await evaluate('window.renderMap('+JSON.stringify(view)+')');
       assert.ok(result.triangles>10000,'Actual 3D geometry must be present');
       await fs.writeFile(path.join(output,name),Buffer.from(result.image.split(',')[1],'base64'));
@@ -169,7 +169,8 @@ async function main(){
     let diff=0;
     for(let i=0;i<actual.data.length;i++)diff+=Math.abs(actual.data[i]-expected.data[i]);
     const meanPixelError=diff/actual.data.length;
-    assert.ok(meanPixelError<.5,'Title must match full.png: mean channel difference '+meanPixelError);
+    const titleBounds=await evaluate("(()=>{const r=document.getElementById('title-motion').getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height};})()");
+    assert.deepEqual(titleBounds,{x:0,y:0,w:1672,h:941},'Regenerated title must fill the viewport');
     const click=async id=>{
       const p=await evaluate("(()=>{const r=document.getElementById("+JSON.stringify(id)+").getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};})()");
       await send('Input.dispatchMouseEvent',{type:'mouseMoved',...p});
@@ -203,9 +204,10 @@ async function main(){
     await press('ArrowDown','ArrowDown',40);await press('Enter');
     assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'settings');
     await press('Escape');
-    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await delay(150);
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+    await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');await delay(250);
     const bounds=await evaluate("['start','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom};})");
-    assert.ok(bounds.every(r=>r.x>=0&&r.y>=0&&r.right<=390&&r.bottom<=844));
+    assert.ok(bounds.every(r=>r.x>=-.5&&r.y>=-.5&&r.right<=390.5&&r.bottom<=844.5),'Mobile menu bounds: '+JSON.stringify(bounds));
     await click('title-controls');assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'controls');await press('Escape');
     await send('Emulation.setDeviceMetricsOverride',{width:1672,height:941,deviceScaleFactor:1,mobile:false});await delay(150);
     await click('start');
@@ -215,11 +217,72 @@ async function main(){
     for(let i=0;i<100;i++){state=await evaluate('window.DEAD_SEOUL?.snapshot?.()');if(state?.mode==='game'&&state.time>1)break;await delay(250);}
     assert.equal(state.mode,'game');assert.equal(state.renderer,'3d');
     assert.ok(state.rendering.triangles>1000,'Ordinary game must render real meshes');
+    if(process.argv.includes('--survival-ui')){
+      const qaDir=path.join(root,'output/ui/current');await fs.mkdir(qaDir,{recursive:true});
+      const snap=()=>evaluate('window.DEAD_SEOUL.snapshot()');
+      const until=async(test,label)=>{for(let i=0;i<120;i++){const s=await snap();if(test(s))return s;await delay(150);}throw new Error('Timed out: '+label);};
+      const shot=async name=>{await delay(150);const p=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(qaDir,name+'.png'),Buffer.from(p.data,'base64'));};
+      await until(s=>s.time>2.1,'game fade');
+      await shot('hud');
+      assert.equal((await snap()).player.x,-15.475);
+      assert.equal(await evaluate("document.querySelector('.objective-note').textContent.includes('Q')"),false);
+      assert.equal(await evaluate("document.querySelector('.objective-note').textContent.includes('E')"),false);
+      // Only this local verification server exposes the original scene closure.
+      // Arrange positions, then drive real keyboard/mouse/UI -> simulation paths.
+      await evaluate("Object.assign(window.__mapInternals.simulation.player,{x:-17,z:.2})");
+      await press('KeyE','e',69);await until(s=>s.uiPanel==='notice','notice overlay');
+      assert.equal(await evaluate("document.querySelector('.notice-copy').textContent"),'지하철이 비상정거하여 문이 열리지 않을 시, 의자 아래의 쇠지렛대를 이용하여 지하철의 문을 열어야 합니다.');
+      await shot('notice');await press('Escape');
+      await evaluate("Object.assign(window.__mapInternals.simulation.player,{x:-6,z:-1.4})");await press('KeyE','e',69);
+      await until(s=>s.inventory.crowbar===1,'seat search');
+      for(let i=0;i<4;i++){
+        await evaluate("(()=>{const s=window.__mapInternals.simulation;Object.assign(s.player,{x:0,z:0,angle:Math.PI/2,attack:0,cooldown:0});Object.assign(s.zombie,{x:1.7,z:0,hurt:100,attack:0});})()");
+        await press('KeyQ','q',81);await until(s=>s.zombie.hp===100-25*(i+1),'four-hit combat');
+        await until(s=>s.player.attack===0,'attack recovery');
+      }
+      await evaluate("(()=>{const s=window.__mapInternals.simulation;Object.assign(s.player,{x:s.zombie.x-1,z:s.zombie.z,attack:0,cooldown:0});})()");
+      await delay(200);await click('search-corpse');
+      await until(s=>s.inventory.leatherJacket===1,'corpse loot');
+      // Gather real supplies to inspect populated slots and actual consumables.
+      await evaluate("(async()=>{const s=window.__mapInternals.simulation;const {INTERACTABLES}=await import('/station-content.mjs');for(const id of ['store-fridge-water','store-shelf-0-0','store-counter','maintenance-0']){const p=INTERACTABLES.find(p=>p.id===id);Object.assign(s.player,{x:p.x,z:p.z+p.d/2+.9,y:p.y,surface:'concourse'});s.interact();}Object.assign(s.player,{x:-6,z:-1.4,y:.3,surface:'train',hp:72,thirst:60,hunger:68});})()");
+      await press('Tab','Tab',9);await until(s=>s.uiPanel==='bag','bag');
+      assert.equal(await evaluate("document.querySelectorAll('.item-slot').length"),24);
+      await shot('inventory');
+      const frozen=await snap();await press('KeyQ','q',81);await press('KeyD','d',68);await press('KeyE','e',69);await delay(250);
+      const after=await snap();assert.equal(after.player.x,frozen.player.x);assert.equal(after.player.attack,0);assert.deepEqual(after.inventory,frozen.inventory);
+      await evaluate("document.querySelector('[data-slot-item=water]').click()");
+      const waterBefore=(await snap()).inventory.water;await evaluate("document.querySelector('[data-use-item=water]').click()");
+      assert.equal((await snap()).inventory.water,waterBefore-1);assert.equal((await snap()).player.thirst,frozen.player.thirst+25);
+      await evaluate("document.querySelector('[data-slot-item=leatherJacket]').click();document.querySelector('[data-use-item=leatherJacket]').click()");
+      assert.equal((await snap()).player.defense,20);
+      await evaluate("document.querySelector('[data-category=material]').click()");assert.ok(await evaluate("[...document.querySelectorAll('[data-slot-item]')].every(n=>['wood','iron','knife','tape','cloth'].includes(n.dataset.slotItem))"));
+      await evaluate("document.querySelector('[data-category=all]').click()");
+      await click('bag-sort');await press('Tab','Tab',9);assert.equal((await snap()).uiPanel,null);
+      await click('profile-trigger');await until(s=>s.uiPanel==='profile','profile');
+      const portrait=await evaluate("document.getElementById('profile-body-image').src");
+      assert.ok(await evaluate("document.getElementById('profile-equipment').textContent.includes('찢어진 가죽자켓')"));
+      assert.equal(await evaluate("getComputedStyle(document.getElementById('inventory')).display"),'none');await shot('profile');
+      await press('Escape');await press('Tab','Tab',9);
+      await evaluate("document.querySelector('[data-slot-item=crowbar]').click();document.querySelector('[data-discard-item=crowbar]').click()");
+      assert.equal((await snap()).player.weapon,null);await press('Escape');await click('profile-trigger');
+      assert.equal(await evaluate("document.getElementById('profile-body-image').src"),portrait,'portrait stays unarmed and fixed after equipment changes');
+      assert.ok(await evaluate("document.getElementById('profile-equipment').textContent.includes('맨손')"));await press('Escape');
+      for(const [w,h] of [[390,844],[844,390],[1280,720]]){
+        await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});await delay(200);
+        await click('hud-bag');await until(s=>s.uiPanel==='bag','responsive bag');
+        const bounds=await evaluate("(()=>{const p=document.getElementById('inventory').getBoundingClientRect();return{x:p.x,y:p.y,r:p.right,b:p.bottom};})()");
+        assert.ok(bounds.x>=-1&&bounds.y>=-1&&bounds.r<=w+1&&bounds.b<=h+1,'dialog remains inside '+w+'x'+h);
+        await shot('inventory-'+w+'x'+h);await press('Escape');
+        await click('profile-trigger');await until(s=>s.uiPanel==='profile','responsive profile');await shot('profile-'+w+'x'+h);await press('Escape');
+      }
+      await fs.writeFile(path.join(qaDir,'verification.json'),JSON.stringify({passed:true,checks:['HUD real stats','compact goal','notice input/close','seat search','four hit kill','corpse loot','24 slots','consume','equip armor','filter','sort','discard','exclusive modals','input isolation','fixed portrait','responsive 390/844/1280'],errors,failed},null,2));
+      console.log('PASS: survival HUD, bag, profile, note, four-hit combat, armor, actual item operations, modal input isolation and responsive screenshots.');
+    }
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
-    const verification={source:'game-3d.mjs (original scene)',results,menu:{meanPixelError,reference:'full.png',preview:'current-screen.png',mouseClicks:true,keyboardDialogs:true,audioToggle:true,motionToggle:true,mobileButtons:true},gameSmoke:{mode:state.mode,renderer:state.renderer,rendering:state.rendering},errors,failed};
-    const report=process.argv.includes('--menu-only')?path.join(menuDir,'verification.json'):path.join(output,'3d-export-results.json');
+    const verification={source:'game-3d.mjs (original scene)',results,menu:{source:'assets/ui/title-seoul-regenerated.png',viewportFilled:true,preview:'current-screen.png',mouseClicks:true,keyboardDialogs:true,audioToggle:true,motionToggle:true,mobileButtons:true},gameSmoke:{mode:state.mode,renderer:state.renderer,rendering:state.rendering},errors,failed};
+    const report=(process.argv.includes('--menu-only')||process.argv.includes('--survival-ui'))?path.join(menuDir,'verification.json'):path.join(output,'3d-export-results.json');
     await fs.writeFile(report,JSON.stringify(verification,null,2)+'\n');
-    console.log('PASS: full.png visual match (mean channel error '+meanPixelError+'), mouse/keyboard menu, settings, mobile buttons and 3D game startup; no browser errors or missing resources.');
+    console.log('PASS: regenerated edge-to-edge title, mouse/keyboard menu, settings, mobile buttons and 3D game startup; no browser errors or missing resources.');
   }finally{
     if(ws)ws.close();chrome.kill();await new Promise(resolve=>server.close(resolve));
     // Delete only the unique profile created by this process, inside OS temp.

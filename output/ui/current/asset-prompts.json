@@ -1,0 +1,41 @@
+{
+  "tool": "built-in image_gen",
+  "final_assets": [
+    "assets/ui/doyun-profile.png",
+    "assets/ui/title-seoul-regenerated.png",
+    "assets/ui/title-logo-regenerated.png"
+  ],
+  "prompts": [
+    {
+      "asset": "assets/ui/doyun-profile.png",
+      "references": ["output/ui/dead-seoul-profile-concept-v1.png", "output/ui/dead-seoul-hud-concept-v2.png"],
+      "transparent_background": true,
+      "prompt": "Use case: background-extraction / identity-preserve. Create ONE isolated full-body game portrait sprite of the black-haired Korean male high-school student Doyun shown in the left profile panel of reference image 1; reference image 2 shows his small face portrait. Match that exact person, black tousled hair, pale warm skin, ivory short-sleeve school shirt with dark tie, dark charcoal trousers, dark sneakers and worn dark olive school backpack. Stand naturally in a straight relaxed neutral pose, facing slightly toward the viewer (same angle as reference), BOTH hands hanging comfortably empty at his sides, fingers relaxed. REMOVE the crowbar and all weapons/tools completely. NO hand-held object, NO raised hands. Preserve his face, hair, uniform identity and crisp pixel-art style from the reference. Transparent alpha background, no frame, no panel, no letters, no labels, no shadows outside character, no additional objects or people. Whole body including shoes and all hair visible with margins. He should look a late-teen student, not a toddler. Tall narrow silhouette in a centered portrait canvas, stepped square pixel clusters, restrained warm ivory / charcoal / olive palette, low-resolution RPG sprite aesthetic, no blur or painterly smoothing. This will be a STATIC equipment-independent portrait asset."
+    },
+    {
+      "stage": "initial title scene with logo; intermediate reference",
+      "references": ["output/dead-seoul-menu-v1/full.png"],
+      "transparent_background": false,
+      "prompt": "Use case: identity-preserve / precise-object-edit. Regenerate this exact DEAD:SEOUL title-screen artwork as a clean sharp high-resolution 4K wide 3840x2160 production game background. The reference is the approved original composition; match its Seoul Han River cityscape, N Seoul Tower upper right, bridges, foreground abandoned vehicles and tiny silhouettes, distant fires, smoke, dusky blue sky and warm reflections, and distressed ivory and dark-red DEAD:SEOUL logo centered across the upper quarter. Preserve the original layout and palette as faithfully as possible, no new scene or redesign. IMPORTANT remove the THREE CENTRAL MENU BUTTONS and all Korean menu text and arrow; seamlessly reconstruct the matching river there. The real game will draw crisp interactive buttons in that exact central-lower area. Retain the DEAD:SEOUL logo as part of the artwork, exact spelling with colon. Extremely crisp detailed pixel-art aesthetic with deliberate tiny stepped pixels, no blurry resampling, no photograph, no painterly blur, no UI frame, no outer border, no black margins. Wide edge-to-edge full-bleed scene, high-resolution 3840x2160 requested. Keep original composition safe so logo and button area remain legible when background fills different screen sizes. Deliver one finished background.",
+      "actual_dimensions": [1672, 941]
+    },
+    {
+      "asset": "assets/ui/title-seoul-regenerated.png",
+      "references": ["initial title scene with logo"],
+      "transparent_background": false,
+      "prompt": "Use case: precise-object-edit. The input is the approved DEAD:SEOUL Seoul pixel-art title backdrop. Remove ONLY the large DEAD:SEOUL lettering at the top and reconstruct the dark blue dusk sky, distant skyline and smoke behind it. Preserve every other element, original viewpoint, Han River, N Seoul Tower at upper right, bridges, vehicles, people, fires, smoke, original sharp square pixel-art style, colors and composition exactly. No menu panels, no text, no logo, no borders, no UI. Clean full-bleed background scene. The game will overlay the original logo as a separate responsive asset. Do not crop or blur the scene. If possible output at 3840x2160 for the final background, wide 16:9."
+    },
+    {
+      "stage": "separate logo extraction; intermediate reference",
+      "references": ["initial title scene with logo"],
+      "transparent_background": true,
+      "prompt": "Use case: background-extraction. Extract and faithfully recreate ONLY the large distressed ivory-and-dark-red DEAD:SEOUL logo from the top of the reference as a separate transparent alpha game logo sprite. Exact spelling DEAD:SEOUL with colon. Preserve the same strong heavy condensed squared block letter shapes, irregular chipped distressed pixels, ivory upper letter areas and dark blood-red weathered bottom edges; not a font redesign. Transparent background, no sky, no city, no buttons, no frame, no extra text, no dark rectangular backdrop, no shadows outside letters. Wide horizontal 5:1 logo composition, centered with small transparent margin. High resolution around 2400x480, preserve very sharp deliberate square pixel clusters for a crisp game title."
+    },
+    {
+      "asset": "assets/ui/title-logo-regenerated.png",
+      "references": ["separate logo extraction", "output/dead-seoul-menu-v1/full.png"],
+      "transparent_background": true,
+      "prompt": "Precise logo cleanup. Image 1 is the transparent extracted logo to repair. Image 2 shows the desired original logo appearance. Keep the exact DEAD:SEOUL spelling and wide horizontal block-letter silhouette, but REMOVE ALL white outlines, ALL gray beveled edges, ALL yellow outlines/fringes, ALL red glow or neon halos and ALL light gray 3D extrusion. The logo must have FLAT unoutlined cutout edges just like the logo in image 2. Original is heavy, nearly straight-edged condensed block letters with distressed ivory upper areas and dark dried-blood red wear only at the bottom. No glowing yellow pixels anywhere. No shadow or bounding box outside the lettering. No typography redesign or new font. Transparent alpha background. Preserve distressed little chips inside letters. Deliver clean crisp original-style flat pixel-art lettering with no outline and no glow."
+    }
+  ]
+}

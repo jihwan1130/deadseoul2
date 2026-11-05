@@ -15,8 +15,8 @@ assert.ok(CROWBAR.lengthScale>1&&CROWBAR.lengthScale<1.2,'only a modest length i
 assert.ok(CROWBAR.gripFromEnd<.15,'hand pivot is near the end');
 assert.ok(CROWBAR.reach>2.2&&CROWBAR.reach<2.6,'medium range remains controlled');
 
-s.interact();Object.assign(s.player,{x:0,z:TRAIN.rear+.72});s.interact();step(s,PRY_DURATION+.1);
-assert.equal(s.isDoorLocked(0),false);
+Object.assign(s.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});s.interact();s.zombie.hp=0;Object.assign(s.player,{x:12,z:TRAIN.rear+.72});s.interact();
+assert.equal(s.isDoorLocked(12),false);
 assert.ok(s.zombies.filter(z=>z.region==='station').every(z=>!z.alerted),'station crowd does not flood the train during the opening');
 step(s,1.2,keys('KeyW'));
 assert.ok(s.player.z<TRAIN.rear-.5);
@@ -25,15 +25,15 @@ const previous=s.zombies.map(z=>({x:z.x,z:z.z}));step(s,.5);
 assert.ok(s.zombies.filter((z,i)=>z.region==='station'&&Math.hypot(z.x-previous[i].x,z.z-previous[i].z)>.1).length>=2,'independent enemies pursue');
 assert.notEqual(s.zombies[3].path,s.zombies[4].path,'navigation state is not shared');
 
-const fight=createSimulation();fight.interact();Object.assign(fight.player,{x:0,z:0,angle:Math.PI/2});
+const fight=createSimulation();Object.assign(fight.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});fight.interact();Object.assign(fight.player,{x:0,z:0,angle:Math.PI/2});
 for(const z of fight.zombies)Object.assign(z,{x:21,z:-10,hurt:10});
 Object.assign(fight.zombies[1],{x:2.25,z:-.2});Object.assign(fight.zombies[2],{x:2.25,z:.2});
 fight.attack();step(fight,.65);
-assert.equal(fight.zombies[1].hp,50);assert.equal(fight.zombies[2].hp,50,'a crowbar sweep can catch adjacent enemies');
+assert.equal(fight.zombies[1].hp,75);assert.equal(fight.zombies[2].hp,75,'a crowbar sweep can catch adjacent enemies');
 assert.equal(fight.hits,2,'a swing cannot hit the same target repeatedly');
 assert.deepEqual(new Set(fight.drainEvents().filter(e=>e.type==='crowbar-hit').map(e=>e.targetId)),new Set([1,2]),'hit effects identify their actual victims');
 step(fight,.25);Object.assign(fight.zombies[1],{x:2.25,z:-.2});Object.assign(fight.zombies[2],{x:2.25,z:.2});
-fight.attack();step(fight,.65);assert.equal(fight.zombies[1].hp,0);assert.equal(fight.zombies[2].hp,0);
+for(let i=0;i<3;i++){Object.assign(fight.zombies[1],{x:2.25,z:-.2,hurt:10});Object.assign(fight.zombies[2],{x:2.25,z:.2,hurt:10});fight.attack();step(fight,.85);}assert.equal(fight.zombies[1].hp,0);assert.equal(fight.zombies[2].hp,0);
 const corpses=fight.zombies.slice(1,3).map(z=>({x:z.x,z:z.z}));step(fight,3);
 assert.deepEqual(fight.zombies.slice(1,3).map(z=>({x:z.x,z:z.z})),corpses,'each corpse persists at its own death position');
 

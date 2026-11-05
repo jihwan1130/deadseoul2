@@ -59,10 +59,9 @@ Object.assign(s.zombie,{x:3.1,z:-30,y:2.8,hp:100,attack:0,cooldown:2,grounded:tr
 s.attack();step(s,.6);assert.equal(s.zombie.hp,35,'spear deals 65 damage beyond crowbar range');
 step(s,.6);s.attack();step(s,.6);assert.equal(s.zombie.hp,0);
 // Owning a spear does not grant the crowbar or make the pickup disappear.
-Object.assign(s.player,{x:-6,z:.35,y:.3,attack:0,cooldown:0});assert.match(s.interactionHint,/빠루 줍기/);
+Object.assign(s.player,{x:-6,z:-1.4,y:.3,attack:0,cooldown:0});assert.match(s.interactionHint,/의자 수색/);
 s.interact();assert.equal(s.inventory.crowbar,1);assert.equal(s.useItem('scrapSpear'),true);
-Object.assign(s.player,{x:0,z:-2.7});s.interact();assert.ok(s.opening);assert.equal(s.player.weapon,'crowbar','door prying equips the retained crowbar');
-step(s,3);assert.equal(s.isDoorLocked(0),false);
+Object.assign(s.player,{x:12,z:-2.7});s.interact();assert.equal(s.player.weapon,'crowbar','door interaction equips the retained crowbar');assert.equal(s.isDoorLocked(12),false);
 // Shop walls stop movement and remote interaction. Open doorway admits walking.
 const walker={x:-23,z:-23,y:2.8,radius:.23,grounded:true};moveActor(walker,0,-4,false);assert.ok(walker.z<-26.9);
 const wall={x:-29,z:-23,y:2.8,radius:.23,grounded:true};moveActor(wall,0,-4,false);assert.ok(wall.z>-24.7);

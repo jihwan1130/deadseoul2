@@ -2,8 +2,8 @@
   "source": "game-3d.mjs (original scene)",
   "results": [],
   "menu": {
-    "meanPixelError": 0,
-    "reference": "full.png",
+    "source": "assets/ui/title-seoul-regenerated.png",
+    "viewportFilled": true,
     "preview": "current-screen.png",
     "mouseClicks": true,
     "keyboardDialogs": true,
@@ -17,8 +17,8 @@
     "rendering": {
       "width": 640,
       "height": 360,
-      "drawCalls": 180,
-      "triangles": 36710,
+      "drawCalls": 150,
+      "triangles": 35166,
       "passes": 1,
       "camera": "orthographic"
     }

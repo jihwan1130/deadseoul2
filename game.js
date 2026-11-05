@@ -320,6 +320,7 @@
     currentLine = ''; show('dialog', false);
   }
   function startIntro() {
+    survivorUI?.close();
     if (!ready) return;
     keys.clear(); mode = 'intro'; elapsed = 0; paused = false; bagOpen = false;
     introEvents = new Set(); sound.stopSpeech(); sound.nextAlarm = 0; sound.nextClack = 0;
@@ -327,10 +328,12 @@
     $('chapter').textContent = '01 — 평범한 아침';
   }
   function toTitle() {
+    survivorUI?.close();
     keys.clear(); mode = 'title'; paused = false; bagOpen = false;
     sound.stopSpeech(); sound.stopRail(); resetCinemaUI(); layers(['title']);
   }
   function startGame() {
+    survivorUI?.close();
     if (!ready) return;
     mode = 'game'; gameSeconds = 0; gameFade = 1; paused = false; bagOpen = false;
     sound.stopSpeech(); sound.stopRail(); keys.clear(); layers(['hud']);
@@ -341,9 +344,9 @@
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     healthUI(100);
     show('thirst-vitals',!!game3D);show('hunger-vitals',!!game3D);$('stealth-status').textContent='';
-    show('inventory-crowbar',false);$('equipped-weapon').textContent='맨손';
+    $('equipped-weapon').textContent='맨손';
     $('objective').textContent = game3D?game3D.objective:'열차 안을 확인하세요.';
-    toast(game3D?'바로 옆 바닥에 빠루가 있다. E로 줍고, Q로 공격하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
+    toast(game3D?'객차 앞의 비상 하차 안내문을 E로 확인하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -438,38 +441,17 @@
   function faceFrom(dx,dy,fallback=0) {if(Math.abs(dx)+Math.abs(dy)<.01)return fallback;return Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}
   function direction(face) {return [[0,1],[-1,0],[1,0],[0,-1]][face];}
   function toast(text,seconds=3) {$('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;}
-  let bagTab='items',bagSignature='';
-  function renderBag(force=false){
-    if(!game3D)return;
-    const inventory=game3D.inventory,items=game3D.items,p=game3D.player;
-    const signature=JSON.stringify([inventory,p.weapon,bagTab]);
-    $('bag-vitals').textContent=`체력 ${Math.ceil(p.hp)} / 수분 ${Math.ceil(p.thirst)} / 포만감 ${Math.ceil(p.hunger)} · 장착: ${items[p.weapon]?.name??'맨손'}`;
-    show('bag-workbench',true);
-    if(!force&&signature===bagSignature)return;bagSignature=signature;
-    $('bag-count').textContent=String(Object.values(inventory).reduce((n,v)=>n+v,0));
-    $('bag-items-tab').setAttribute('aria-selected',String(bagTab==='items'));
-    $('bag-craft-tab').setAttribute('aria-selected',String(bagTab==='craft'));
-    show('bag-items',bagTab==='items');show('bag-recipes',bagTab==='craft');
-    const groups=[['weapon','무기'],['food','식량 · 음료'],['medical','응급 처치'],['material','제작 재료']];
-    $('bag-items').innerHTML=groups.map(([kind,label])=>{
-      const entries=Object.entries(inventory).filter(([id,n])=>n>0&&items[id].kind===kind);
-      return entries.length?`<section class="bag-group"><h3>${label}</h3><div class="bag-grid">${entries.map(([id,n])=>`<article class="supply-card"><div><strong>${items[id].name} <em>×${n}</em></strong><small>${items[id].description}</small></div>${kind==='material'?'<span class="material-tag">재료</span>':`<button data-use-item="${id}" ${p.weapon===id?'disabled':''}>${kind==='weapon'?(p.weapon===id?'장착 중':'장착'):'사용'}</button>`}</article>`).join('')}</div></section>`:'';
-    }).join('')||'<p class="bag-empty">아직 수집한 물건이 없다.<br>승강장 중앙 계단을 올라 서쪽 편의점과 동쪽 정비 창고를 수색하자.</p>';
-    $('bag-recipes').innerHTML='<p class="recipe-intro">모든 재료는 제작 시 소모된다. 완성된 음료나 빠루는 수색으로 구한다.</p>'+game3D.recipes.map(r=>{
-      const ready=Object.entries(r.ingredients).every(([id,n])=>(inventory[id]??0)>=n);
-      return `<article class="recipe-card"><div class="recipe-title"><strong>${r.name}</strong><span>${items[r.id].description}</span></div><p>${r.description}</p><div class="recipe-ingredients">${Object.entries(r.ingredients).map(([id,n])=>`<span class="${(inventory[id]??0)>=n?'has-material':'missing-material'}">${items[id].name} ${inventory[id]??0}/${n}</span>`).join('')}</div><button data-craft-item="${r.id}" ${ready?'':'disabled'}>${ready?'제작하기':'재료 부족'}</button></article>`;
-    }).join('');
-  }
-  function toggleBag() {
-    if(game3D){
-      const p=game3D.player;
-      if(mode!=='game'||paused||!p.grounded||p.jumpPrep>0||p.attack>0||p.prying)return;
-      bagOpen=!bagOpen;keys.clear();show('inventory',bagOpen);if(bagOpen){renderBag(true);$('bag-feedback').textContent='';$('close-bag').focus();}sound.noise(.22,.055,1800);return;
-    }
+  const survivorUI=window.DeadSeoulUI?.create({
+    getGame:()=>game3D,
+    canOpen:()=>mode==='game'&&!paused&&!!game3D&&game3D.player.hp>0&&!game3D.player.prying,
+    onPanelChange:panel=>{bagOpen=!!panel;keys.clear();},
+    notify:toast
+  });
+  function renderBag(){survivorUI?.update();}
+  function toggleBag(){
+    if(game3D){survivorUI?.open('bag');return;}
     if(mode!=='game'||paused||!player.grounded||player.jump>0||player.attack>0)return;
-    bagOpen=!bagOpen;bagTime=0;keys.clear();
-    show('inventory',bagOpen);sound.noise(.22,.055,1800);
-    if(bagOpen)toast('가방을 앞으로 옮겼다. 주변을 조심하자.',3);
+    bagOpen=!bagOpen;bagTime=0;keys.clear();show('inventory',bagOpen);
   }
   function attack() {
     if(game3D){if(mode==='game'&&!paused&&!bagOpen)game3D.attack();return;}
@@ -488,11 +470,13 @@
   }
   function updateGame(dt) {
     if(paused)return;
+    if(survivorUI?.panel){survivorUI.update();return;}
     gameSeconds+=dt;bagTime+=dt;gameFade=Math.max(0,gameFade-dt*.55);
     if(game3D){
       game3D.update(dt,keys,bagOpen);
       for(const e of game3D.events()){
-        if(e.text)toast(e.text,4);
+        if(e.type==='notice')survivorUI?.open('notice');
+        else if(e.text)toast(e.text,4);
         if(e.type==='step')sound.noise(.055,.025,620);
         if(e.type==='quiet-step')sound.noise(.04,.004,480);
         if(e.type==='vend'){sound.tone(150,.25,.035,'sawtooth',90);sound.noise(.16,.04,750);}
@@ -518,9 +502,8 @@
       $('hunger-meter').setAttribute('aria-valuenow',String(Math.round(hunger)));
       $('hunger-vitals').classList.toggle('low-thirst',hunger<=25);
       $('stealth-status').textContent=game3D.player.crouching?'은신 자세 · 정면 시야 주의':'';
-      show('inventory-crowbar',!!game3D.player.weapon);
-      $('equipped-weapon').textContent=game3D.player.weapon?game3D.items[game3D.player.weapon].name+' · 장착 중':'맨손';
-      if(bagOpen)renderBag();
+      $('equipped-weapon').textContent=game3D.player.weapon?game3D.items[game3D.player.weapon].name:'맨손';
+      survivorUI?.update();
       $('sight-status').textContent=game3D.inBlackout?'정전 구역 · 앞쪽 시야':'';
       $('objective').textContent=game3D.objective;$('toast').style.opacity=gameSeconds<toastUntil?1:0;
       $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
@@ -790,19 +773,6 @@
   $('fullscreen').addEventListener('click',async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen();}catch(_){toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
   });
-  $('close-bag').addEventListener('click',toggleBag);
-  $('bag-items-tab').addEventListener('click',()=>{bagTab='items';renderBag(true);});
-  $('bag-craft-tab').addEventListener('click',()=>{bagTab='craft';renderBag(true);});
-  $('inventory').addEventListener('click',e=>{
-    if(!game3D||!bagOpen||paused||mode!=='game')return;
-    const button=e.target.closest('button[data-use-item],button[data-craft-item]');if(!button||button.disabled)return;
-    const craft=button.dataset.craftItem,id=craft||button.dataset.useItem;
-    const success=craft?game3D.craft(id):game3D.useItem(id);
-    $('bag-feedback').textContent=success?`${game3D.items[id].name} ${craft?'제작 완료':game3D.items[id].kind==='weapon'?'장착 완료':'사용 완료'}`:'현재는 사용할 수 없다. 상태와 재료를 확인하자.';
-    if(success)sound.tone(craft?760:520,.12,.035);
-    renderBag(true);
-  });
-  $('hud-bag').addEventListener('click',toggleBag);
   $('resume').addEventListener('click',()=>setPause(false));
   $('restart').addEventListener('click',startIntro);
   $('back-title').addEventListener('click',toTitle);
@@ -823,7 +793,7 @@
   });
   addEventListener('keyup',e=>keys.delete(e.code));
   addEventListener('resize',fitGameCanvas);
-  addEventListener('blur',()=>{keys.clear();if(mode==='game'&&!paused)setPause(true);});
+  addEventListener('blur',()=>{keys.clear();if(mode==='game'&&!paused&&!bagOpen)setPause(true);});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden){keys.clear();sound.stopRail();if(mode==='intro'&&'speechSynthesis' in window)speechSynthesis.pause();}
     else{last=performance.now();if(mode==='intro'&&!muted&&'speechSynthesis' in window)speechSynthesis.resume();}
@@ -833,7 +803,7 @@
     atlasMetrics:()=>Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.frames.map(row=>row.map(f=>({width:f.pixelWidth,height:f.pixelHeight})))])),
     terrain:()=>({surfaces:terrain.surfaces.map(s=>({...s})),walls:terrain.walls.map(s=>({...s})),gaps:terrain.gaps.map(s=>({...s}))}),
     foreground:()=>foregroundArt.map(({id,kind,x,y,w,h,depth})=>({id,kind,x,y,w,h,depth})),
-    snapshot:()=>game3D?({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,presentation:presentation&&presentation.snapshot(),...game3D.snapshot()}):({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
+    snapshot:()=>game3D?({ready,mode,uiPanel:survivorUI?.panel,selectedItem:survivorUI?.selected,introTime:Math.round(elapsed*10)/10,paused,bagOpen,presentation:presentation&&presentation.snapshot(),...game3D.snapshot()}):({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
       player:player&&{x:Math.round(player.x),y:Math.round(player.y),z:player.z,vz:player.vz,grounded:player.grounded,surface:player.surface,supportZ:player.supportZ,hp:player.hp,face:player.face,moving:player.moving,jump:player.jump,jumpHeight:player.jumpHeight,attack:player.attack,pose:player.renderPose,occluders:player.renderOccluders,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},
       camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),y:Math.round(zombie.y),z:zombie.z,hp:zombie.hp,corpseRemoved:zombie.corpseRemoved,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),
       rendering:{width:canvas.width,height:canvas.height,integerZoom:displayZoom,logicalWidth:PIXELS.width,logicalHeight:PIXELS.height,worldPerPixel:PIXELS.worldPerPixel,atlasScale:1,atlasHeights:Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.standardHeight]))},
@@ -841,7 +811,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.9.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.10.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),

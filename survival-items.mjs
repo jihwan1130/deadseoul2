@@ -12,7 +12,8 @@ export const ITEMS=Object.freeze({
   water:{name:'생수',kind:'food',thirst:25,description:'수분 +25'},
   cola:{name:'콜라',kind:'food',thirst:15,hunger:5,description:'수분 +15 / 허기 +5'},
   bandage:{name:'붕대',kind:'medical',hp:30,description:'체력 +30'},
-  crowbar:{name:'빠루',kind:'weapon',reach:2.4,damage:50,duration:.64,cooldown:.78,description:'공격력 50 · 사거리 2.4 · 잠긴 문 열기'},
+  crowbar:{name:'쇠지렛대',kind:'weapon',reach:2.4,damage:25,knockback:.2,duration:.64,cooldown:.78,description:'근접 무기 · 공격력 25 · 넉백 강도 20%'},
+  leatherJacket:{name:'찢어진 가죽자켓',kind:'armor',defense:20,description:'방어력 +20 · 받는 피해 20% 감소'},
   woodSpear:{name:'나무 창',kind:'weapon',reach:2.9,damage:35,duration:.72,cooldown:.88,description:'공격력 35 · 사거리 2.9'},
   scrapSpear:{name:'사제 창',kind:'weapon',reach:3.5,damage:65,duration:.76,cooldown:.95,description:'공격력 65 · 사거리 3.5'},
 });

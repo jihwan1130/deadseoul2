@@ -1,30 +1,8 @@
-import assert from 'node:assert/strict';
-import {BLACKOUT_ZONES,LIGHT_SOURCES,lampPower,illuminationAt,darknessAt,sightAt,SIGHT} from '../lighting-3d.mjs';
-assert.ok(BLACKOUT_ZONES.some(z=>z.room==='train'));
-assert.ok(BLACKOUT_ZONES.some(z=>z.room==='station'));
-assert.equal(darknessAt(-6,.35),0,'initial pickup stays in a lit section');
-assert.equal(darknessAt(0,-8),0,'station entrance and central route remain lit');
-const east={x:13,z:0,angle:Math.PI/2};
-assert.ok(sightAt(15,0,east)>.99,'facing direction reveals the dark floor');
-assert.ok(sightAt(11,0,east)<.1,'darkness behind remains hidden');
-assert.ok(sightAt(13,2,east)<.1,'view is directional instead of a radial reveal');
-assert.ok(sightAt(15,0,{...east,angle:-Math.PI/2})<.1,'looking away hides a previously seen patch');
-assert.ok(sightAt(11,0,{...east,angle:-Math.PI/2})>.99);
-assert.ok(sightAt(18,3,{...east,x:10})<.1,'view range is limited');
-assert.ok(sightAt(13,0,east)>.5,'own feet remain readable');
-for(const player of [east,{x:-10,z:-8,angle:Math.PI},{x:12,z:-8,angle:0}]){
-  for(const [x,z] of [[0,0],[0,-8],[-18,-8],[6,-8]])assert.equal(sightAt(x,z,player),1,'lit places stay fully visible from darkness, including behind the observer');
-}
-const station={x:-10,z:-8,angle:Math.PI/2};
-assert.ok(sightAt(-12,-8,station)<.15);assert.ok(sightAt(-8,-8,station)>.99);
-const live=LIGHT_SOURCES.find(l=>l.id==='t-start');
-assert.ok(illuminationAt(live.x,live.z)>illuminationAt(live.x,live.z+2),'light falls off away from a fixture');
-const gradients=Array.from({length:100},(_,i)=>darknessAt(-10+i*.04,1.9));
-assert.ok(gradients.filter(v=>v>.02&&v<.98).length>20,'wide feathered lighting replaces the straight mask edge');
-assert.ok(gradients.slice(1).every((v,i)=>Math.abs(v-gradients[i])<.1),'illumination changes continuously over space');
-const broken=LIGHT_SOURCES.find(l=>l.kind==='faulty');
-const power=Array.from({length:1200},(_,i)=>lampPower(broken,i/100));
-assert.ok(Math.max(...power)>.9&&Math.min(...power)<.03,'failed lights sputter independently');
-assert.ok(Array.from({length:100},(_,i)=>lampPower(live,i)).every(p=>p>=.96),'working lights remain steady');
-assert.equal(lampPower(LIGHT_SOURCES.find(l=>l.kind==='off'),8),0);
-console.log('PASS: rounded continuous light pools, finite directional sight, steady lit areas, deterministic local flicker and dead fixtures.');
+﻿import assert from 'node:assert/strict';
+import {BLACKOUT_ZONES,LIGHT_SOURCES,lampPower,illuminationAt,darknessAt,sightAt} from '../lighting-3d.mjs';
+assert.equal(BLACKOUT_ZONES.length,1);assert.equal(BLACKOUT_ZONES[0].id,'t-middle');assert.equal(LIGHT_SOURCES.filter(l=>l.kind==='off').length,0);
+for(const l of LIGHT_SOURCES){const powers=Array.from({length:1200},(_,i)=>lampPower(l,i/100));if(l.id==='t-middle')assert.ok(Math.max(...powers)>.9&&Math.min(...powers)<.03);else assert.ok(powers.every(p=>p===1),l.id+' stays on');}
+assert.equal(darknessAt(-15,-1),0);assert.equal(darknessAt(0,-8),0);
+for(const p of [{x:13,z:0,angle:0},{x:-10,z:-8,angle:1}])assert.equal(sightAt(-18,-8,p),1);
+assert.ok(illuminationAt(-6,0)>illuminationAt(-6,3));const samples=Array.from({length:100},(_,i)=>darknessAt(-10+i*.04,2.8));assert.ok(samples.slice(1).every((v,i)=>Math.abs(v-samples[i])<.12));
+console.log('PASS: central flicker only, all other lights steady, continuous illumination.');

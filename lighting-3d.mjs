@@ -16,14 +16,14 @@ export const LIGHT_SOURCES=Object.freeze([
   {id:'s-end',room:'station',x:19,y:3.8,z:-8,rx:5.8,rz:5.3,kind:'live',seed:13,color:'#d8c5a1'},
   {id:'s-stairs',room:'station',x:0,y:5.6,z:-14,rx:4.2,rz:4.8,kind:'live',seed:14,color:'#c4d5c3'},
   ...[-45,-27,-9,9,27,45].flatMap((x,i)=>[-21,-29,-37,-43].map((z,j)=>({id:`hall-${i}-${j}`,room:'station',hall:true,x,y:6,z,rx:12,rz:8,kind:'live',seed:20+i*4+j,color:i<2?'#d8c8a1':'#b5d2cc'}))),
-].map(Object.freeze));
+].map(l=>Object.freeze({...l,kind:l.id==='t-middle'?'faulty':'live'})));
 export const BLACKOUT_ZONES=Object.freeze(LIGHT_SOURCES.filter(l=>l.kind!=='live'));
 export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.75,nearFade:1.5,outerCos:Math.cos(Math.PI/3),innerCos:Math.cos(Math.PI/6)});
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const fract=x=>x-Math.floor(x);
 export function lampPower(l,time=0){
   if(l.kind==='off')return 0;
-  if(l.kind==='live')return .985+.015*Math.sin(time*1.7+l.seed);
+  if(l.kind==='live')return 1;
   const phase=((time+l.seed*.71)%10.7+10.7)%10.7;
   const burst=smooth(5.7,6.05,phase)*(1-smooth(8.45,8.7,phase));
   const noise=fract(Math.sin(Math.floor(time*9)+l.seed*17.17)*43758.5453);

@@ -25,7 +25,7 @@ const airborne=machine();airborne.jump();assert.equal(airborne.interact(),false)
 const drain=isolated();step(drain,10);assert.ok(Math.abs(drain.player.thirst-(100-SURVIVAL.drain*10))<1e-7);
 drain.player.thirst=.001;step(drain,1);assert.equal(drain.player.thirst,0,'hydration never becomes negative');
 
-const sneak=isolated(),walk=isolated();step(sneak,1,keys('KeyD','KeyC','ShiftLeft'));step(walk,1,keys('KeyD'));
+const sneak=isolated(),walk=isolated();Object.assign(sneak.player,{x:-6,z:.35});Object.assign(walk.player,{x:-6,z:.35});step(sneak,1,keys('KeyD','KeyC','ShiftLeft'));step(walk,1,keys('KeyD'));
 assert.equal(sneak.player.crouching,true);assert.equal(sneak.player.running,false,'C takes priority over sprint');
 assert.ok(Math.abs(sneak.player.x+6-SURVIVAL.crouchSpeed)<1e-7);assert.ok(sneak.player.x<walk.player.x);
 assert.equal(sneak.jump(),false,'jump requires releasing crouch');

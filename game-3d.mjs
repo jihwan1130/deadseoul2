@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, DRINKS, SURVIVAL, VENDING, ITEMS, RECIPES, createSimulation, floorAt } from './world-3d.mjs';
+import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, NOTICE, DRINKS, SURVIVAL, VENDING, ITEMS, RECIPES, createSimulation, floorAt } from './world-3d.mjs';
 import {CONCOURSE,STORE,HALL_SOLIDS,INTERACTABLES} from './station-content.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
 import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
@@ -508,10 +508,15 @@ export function createGame3D({canvas}) {
   box(heldSpear,.09,.18,.09,0,1.76,0,material('#b3ac8c'));
   const spearTip=new THREE.Mesh(new THREE.ConeGeometry(.13,.45,4),silver);spearTip.position.y=2;heldSpear.add(spearTip);
   const droppedCrowbar=crowbar(staticRoot);droppedCrowbar.position.set(CROWBAR.x,TRAIN.floor+.08,CROWBAR.z);droppedCrowbar.rotation.set(-Math.PI/2,0,-.65);
+  const noticeModel=new THREE.Group();staticRoot.add(noticeModel);noticeModel.position.set(NOTICE.x,TRAIN.floor+.025,NOTICE.z);noticeModel.rotation.y=.22;
+  box(noticeModel,.45,.012,.32,0,0,0,material('#bcb295'));
+  for(let i=0;i<5;i++)box(noticeModel,i===0?.3:.33,.002,.008,0,.008,-.105+i*.045,material(i===0?'#6b4837':'#797565'));
+  const noticeLabel=new THREE.Group();staticRoot.add(noticeLabel);buildRoot=noticeLabel;
+  mountSign('E  안내문 줍기',NOTICE.x,.7,NOTICE.z,1.7,.26,'#e9d9b3');buildRoot=staticRoot;
   const pickupRing=new THREE.Mesh(new THREE.RingGeometry(.46,.49,32),new THREE.MeshBasicMaterial({color:'#dcbd72',transparent:true,opacity:.65,depthWrite:false,side:THREE.DoubleSide}));
   pickupRing.rotation.x=-Math.PI/2;pickupRing.position.set(CROWBAR.x,TRAIN.floor+.012,CROWBAR.z);staticRoot.add(pickupRing);
   const pickupLabel=new THREE.Group();staticRoot.add(pickupLabel);buildRoot=pickupLabel;
-  mountSign('E  빠루',CROWBAR.x,.7,CROWBAR.z,.95,.24,'#efd69b');buildRoot=staticRoot;
+  mountSign('E  의자 수색',CROWBAR.x,.7,CROWBAR.z+.85,1.5,.24,'#efd69b');buildRoot=staticRoot;
   const pryCrowbar=crowbar(staticRoot);
   // Pool both silhouettes before materials receive the room/lighting shaders.
   const drinkModels=Array.from({length:VENDING.maxDrops},()=>{
@@ -701,7 +706,7 @@ export function createGame3D({canvas}) {
     updateLighting(a);
     simulation.zombies.forEach((z,i)=>{
       const model=zombieModels[i];animate(model,z,true);
-      if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.85){actorBox.setFromObject(model.root);if(!frustum.intersectsBox(actorBox))z.corpseRemoved=true;}
+      if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.85&&(z.id!==0||simulation.corpseSearched)){actorBox.setFromObject(model.root);if(!frustum.intersectsBox(actorBox))z.corpseRemoved=true;}
       const local=!z.corpseRemoved&&visibilityAt(z.x,z.z,a)>0;
       model.root.visible=model.shadow.visible=local;
     });
@@ -714,6 +719,8 @@ export function createGame3D({canvas}) {
       heldSpear.scale.setScalar(a.weapon==='woodSpear'?.83:1);
     }
     droppedCrowbar.visible=pickupRing.visible=!simulation.inventory.crowbar;
+    noticeModel.visible=!simulation.noticeRead;
+    noticeLabel.visible=!simulation.noticeRead&&Math.hypot(a.x-NOTICE.x,a.z-NOTICE.z)<3;
     pickupLabel.visible=!simulation.inventory.crowbar&&Math.hypot(a.x-CROWBAR.x,a.z-CROWBAR.z)<3;
     const searched=new Set(simulation.searched);
     for(const {point,stock,marker} of supplyModels){
@@ -763,7 +770,7 @@ export function createGame3D({canvas}) {
   function update(dt,keys,bagOpen){simulation.update(dt,keys,bagOpen);hitFlash=Math.max(0,hitFlash-dt);}
   function events(){const list=simulation.drainEvents();const hit=list.findLast(e=>e.type==='hit'||e.type==='crowbar-hit');if(hit){hitFlash=.16;hitPoint=hit;}return list;}
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,thirst:a.thirst,hunger:a.hunger,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}
@@ -772,7 +779,7 @@ export function createGame3D({canvas}) {
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time,simulation.hallPower),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
       doorsLocked:simulation.doorsLocked,doors:simulation.doorStates,opening:simulation.opening,interactionHint:simulation.interactionHint,objective:simulation.objective,
-      inventory:simulation.inventory,recipes:RECIPES,station:{concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
+      inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
       crowbar:{...CROWBAR,collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
         grip:heldCrowbar.getWorldPosition(new THREE.Vector3()).toArray(),tip:heldCrowbar.userData.tip.getWorldPosition(new THREE.Vector3()).toArray(),hands:student.elbows.map(e=>e.localToWorld(new THREE.Vector3(0,-.29,.015)).toArray())},room:roomAt(a.x,a.z),train:{width:TRAIN.width,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
@@ -789,7 +796,7 @@ export function createGame3D({canvas}) {
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});
   fit();reset();
-  return{reset,update,render,events,snapshot,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){return simulation.interactionHint;},get player(){return simulation.player;},
+  return{reset,update,render,events,snapshot,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){return simulation.interactionHint;},get player(){return simulation.player;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower)>.5;},
     setVisible(value){visible=value;canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
 }
