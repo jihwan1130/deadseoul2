@@ -10,28 +10,31 @@
   function frame(sheet,index,x,y,w,h,alpha=1){
     ctx.globalAlpha=alpha;ctx.drawImage(sheet,(index%4)*320,Math.floor(index/4)*320,320,320,x,y,w,h);ctx.globalAlpha=1;
   }
-  const sources=[{x:.245,y:.13,w:100,h:175,phase:.1},{x:.143,y:.224,w:90,h:150,phase:.6},{x:.105,y:.365,w:82,h:125,phase:.25},{x:.927,y:.595,w:125,h:205,phase:.8},{x:.948,y:.469,w:95,h:155,phase:.4}];
+  const W=1672,H=941;
+  function fitTitle(){
+    const scale=Math.min(innerWidth/W,innerHeight/H),width=Math.round(W*scale),height=Math.round(H*scale);
+    Object.assign(title.querySelector('.title-stage').style,{width:width+'px',height:height+'px',left:Math.floor((innerWidth-width)/2)+'px',top:Math.floor((innerHeight-height)/2)+'px',transform:'none'});
+  }
+  addEventListener('resize',fitTitle);fitTitle();
+  const sources=[{x:.164,y:.369,w:65,h:125,phase:.1},{x:.599,y:.401,w:68,h:132,phase:.6},{x:.643,y:.449,w:53,h:100,phase:.25}];
   function draw(){
-    if(!ready)return;ctx.clearRect(0,0,1600,900);ctx.imageSmoothingEnabled=true;
-    const bg=art.background,scale=Math.max(1600/bg.width,900/bg.height),w=bg.width*scale,h=bg.height*scale;
-    ctx.drawImage(bg,(1600-w)/2,(900-h)/2,w,h);
+    if(!ready)return;ctx.clearRect(0,0,W,H);ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(art.background,0,0,W,H);
+    // The supplied full.png is the complete menu composition. Transparent
+    // HTML buttons align to its painted panels; no second logo or text is drawn.
+    if(!enabled){frames++;canvas.dataset.frame=String(frames);return;}
     for(const s of sources)for(let puff=0;puff<2;puff++){
       const phase=(time/9+s.phase+puff*.5)%1,age=phase*7,index=Math.floor(age),blend=age-index,alpha=Math.sin(phase*Math.PI)*.32;
-      const x=s.x*1600-s.w/2+phase*8,y=s.y*900-s.h+9;
-      frame(art.effects,index,x,y,s.w,s.h,alpha*(1-blend));frame(art.effects,Math.min(7,index+1),x,y,s.w,s.h,alpha*blend);
+      const x=s.x*W-s.w/2+phase*8,y=s.y*H-s.h+9;
+      frame(art.effects,index,x,y,s.w,s.h,alpha*(1-blend)*.35);frame(art.effects,Math.min(7,index+1),x,y,s.w,s.h,alpha*blend*.35);
     }
     drawnBirds=0;
-    for(let i=0;i<4;i++){
-      const phase=((time+i*1.9+5)/(24+i*2))%1,x=-90+phase*1780,y=72+i*26+Math.sin(phase*5+i)*12,sz=34+i*3;
-      const index=8+Math.floor((time*9+i*1.4)%8);frame(art.effects,index,x,y,sz,sz,.6+i*.07);if(x>0&&x<1600)drawnBirds++;
-    }
     // Tiny ember/light changes at existing painted fires, and thin river glints.
     ctx.save();ctx.globalCompositeOperation='screen';
     for(let i=0;i<sources.length;i++){
-      const s=sources[i];ctx.globalAlpha=.12+Math.sin(time*5+i)*.06;ctx.fillStyle='#a14926';ctx.fillRect(s.x*1600-2,s.y*900-2,5,3);
-      const p=(time*.09+i*.27)%1;ctx.globalAlpha=(1-p)*.3;ctx.fillStyle='#c88b50';ctx.fillRect(s.x*1600+Math.sin(p*7)*4,s.y*900-p*32,1,2);
+      const s=sources[i];ctx.globalAlpha=.10+Math.sin(time*5+i)*.05;ctx.fillStyle='#a14926';ctx.fillRect(s.x*W-4,s.y*H-4,10,8);
+      const p=(time*.09+i*.27)%1;ctx.globalAlpha=(1-p)*.3;ctx.fillStyle='#c88b50';ctx.fillRect(s.x*W+Math.sin(p*7)*4,s.y*H-p*32,1,2);
     }
-    for(let i=0;i<12;i++){ctx.globalAlpha=.035+Math.max(0,Math.sin(time*.8+i))* .04;ctx.fillStyle=i%3?'#819b9b':'#bd7048';ctx.fillRect(670+i*32,356+(i%5)*11,5+(i%4)*4,1);}
     ctx.restore();frames++;canvas.dataset.frame=String(frames);
   }
   function tick(now){
@@ -56,7 +59,7 @@
   function motionLabel(){$('setting-motion').textContent=enabled?'켜짐':'꺼짐';$('setting-motion').setAttribute('aria-pressed',String(enabled));}
   $('setting-motion').addEventListener('click',()=>{enabled=!enabled;try{localStorage.setItem('deadseoul-title-motion',enabled?'1':'0');}catch{}motionLabel();draw();});
   motionLabel();
-  const promise=Promise.all([load('background','assets/title-background.png'),load('effects','assets/ui/title-effects.png'),load('buttons','assets/ui/menu-buttons.png'),load('logo','assets/ui/title-logo.png')]).then(()=>{ready=true;draw();});
+  const promise=Promise.all([load('background','output/dead-seoul-menu-v1/full.png'),load('effects','assets/ui/title-effects.png')]).then(()=>{ready=true;draw();});
   window.DeadSeoulPresentation={
     ready:promise,
     setMode(value){mode=value;if(mode!=='title'){closeDialog(false);if(title.contains(document.activeElement))document.activeElement.blur();}else draw();},
@@ -72,6 +75,9 @@
       }
       if(e.code==='ArrowDown'||e.code==='ArrowUp'){
         e.preventDefault();let i=menu.indexOf(document.activeElement);i=(i+(e.code==='ArrowDown'?1:-1)+menu.length)%menu.length;menu[i].focus();return true;
+      }
+      if((e.code==='Enter'||e.code==='Space')&&menu.includes(document.activeElement)){
+        e.preventDefault();document.activeElement.click();return true;
       }
       return false;
     },

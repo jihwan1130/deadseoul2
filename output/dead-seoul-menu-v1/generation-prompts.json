@@ -1,0 +1,26 @@
+{
+  "tool": "built-in image_gen",
+  "source": "exec-7fb00629-4435-4318-ab04-b80a96a75e2b.png",
+  "assets": [
+    {
+      "key": "background",
+      "transparent_background": false,
+      "prompt": "Use case: precise-object-edit. Edit the attached DEAD:SEOUL title screen into a standalone clean background asset, same wide 16:9 dimensions and framing. Remove ALL THREE central menu buttons entirely, including their text, borders, shadows and the red triangle. Reconstruct the underlying Han River water and city scenery naturally where the buttons were. ALSO remove every small black human-shaped figure / zombie silhouette everywhere in the image, including all figures standing on the foreground bridge, riverside roads, sidewalks, riverbanks and distant roads. Fill each figure's previous location with matching road, pavement or environment pixels. No human or humanoid figure should remain. Preserve the DEAD:SEOUL title exactly in its original position and style. Preserve the Seoul buildings, N Seoul Tower, Han River, bridges, abandoned cars and buses, road markings, trees, fires, smoke, dusk colors, composition and crisp pixel-art texture as closely as possible. Do not redesign, crop, rearrange or add objects. Final deliverable is the full background with title, no menu UI and no people. Opaque background."
+    },
+    {
+      "key": "button-start",
+      "transparent_background": true,
+      "prompt": "Use case: background-extraction. Extract ONLY the TOP red '게임시작' button from the attached DEAD:SEOUL menu as one standalone game UI sprite on a genuinely transparent alpha background. Remove the small red triangular selection arrow at the left INSIDE this button and restore matching uninterrupted dark crimson panel texture in its place. Keep the original button's exact wide rectangular proportions (roughly 4.6:1), worn pixel-art red metal border, dark burgundy fill, subtle edge shadow, and off-white Korean text '게임시작' centered horizontally and vertically. Keep wording accurate. Center the complete button on a tightly fitting wide canvas with just a small equal transparent margin on all sides. The full border must be visible. Preserve existing design faithfully. NO triangle, NO selection arrow, NO icons, NO other buttons, NO city, NO title, NO background, NO extra text. One isolated button only. Use real alpha transparency, not a checkerboard drawing."
+    },
+    {
+      "key": "button-controls",
+      "transparent_background": true,
+      "prompt": "Use case: background-extraction. Extract ONLY the MIDDLE '조작키' button from the attached DEAD:SEOUL menu as one standalone game UI sprite on a genuinely transparent alpha background. Preserve its exact design: wide rectangular proportions (roughly 4.6:1), stepped square pixel corners, worn gray metal pixel border, dark charcoal-black panel fill, restrained dark red weathering at corners, subtle edge shadow and off-white Korean text '조작키' centered horizontally and vertically. Keep wording accurate. Center the complete button on a tightly fitting wide canvas with just a small equal transparent margin on all sides. The full border must be visible. Preserve existing design faithfully. NO triangle or arrow, NO icons, NO other buttons, NO city, NO title, NO background, NO extra text. One isolated button only. Use real alpha transparency, not a checkerboard drawing."
+    },
+    {
+      "key": "button-settings",
+      "transparent_background": true,
+      "prompt": "Use case: background-extraction. Extract ONLY the BOTTOM '설정' button from the attached DEAD:SEOUL menu as one standalone game UI sprite on a genuinely transparent alpha background. Preserve its exact design: wide rectangular proportions (roughly 4.6:1), stepped square pixel corners, worn gray metal pixel border, dark charcoal-black panel fill, restrained dark red weathering at corners, subtle edge shadow and off-white Korean text '설정' centered horizontally and vertically. Keep wording accurate. Center the complete button on a tightly fitting wide canvas with just a small equal transparent margin on all sides. The full border must be visible. Preserve existing design faithfully. NO triangle or arrow, NO icons, NO other buttons, NO city, NO title, NO background, NO extra text. One isolated button only. Use real alpha transparency, not a checkerboard drawing."
+    }
+  ]
+}

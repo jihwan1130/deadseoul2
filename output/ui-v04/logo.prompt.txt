@@ -1,9 +1,0 @@
-Mode: built-in image_gen; transparent raster.
-Reference: assets/title-background.png (style reference).
-
-Use case: logo-brand.
-Asset type: transparent raster title wordmark for the survival game DEAD:SEOUL, to replace typed HTML text.
-Input image 1: reference ONLY for the restrained nighttime Seoul city palette, tiny pixel clusters, desaturated ink-blue shadows and muted red emergency accents. Do not draw the city itself.
-Primary request: A bespoke HAND-DRAWN LETTERING wordmark reading exactly "DEAD:SEOUL", with a smaller hand-brushed Korean subtitle exactly "마지막 등교길" underneath. Letters must be illustrated shapes with subtle individual irregularity, not a standard computer font. One horizontal line for DEAD:SEOUL, subtitle on a second small line aligned slightly left of center. The colon is a restrained oxidized red painted mark; main letters are warm weathered ivory. Letter shapes are narrow, strong, legible and slightly uneven, with dry brush worn edges, cut paint chips, a few dark internal scratches and subtle black ink edging to remain readable over a busy dark city. Think a hand-painted sign salvaged from an abandoned Seoul station, with serious cinematic survival-game identity. No dripping horror font, no spikes, no generic heavy metal or military stencil typeface, no bevel, no metallic 3D extrusion, no neon.
-Composition: wordmark isolated centered on a WIDE transparent landscape canvas, approximately 1792x640, occupying 88 percent width with generous clear transparent margins. Subtitle about one fifth the wordmark height. Do not add buttons, frame, panel, extra emblems, birds, scenery, background shadow rectangle or any other text.
-Style: carefully art-directed game lettering, dry gouache ink and crisp restrained pixel-edge texture, high contrast silhouette, limited palette ivory/charcoal/muted rust red, not soft painterly blur. Preserve transparency between letters and around all artwork.

@@ -1,0 +1,28 @@
+{
+  "source": "game-3d.mjs (original scene)",
+  "results": [],
+  "menu": {
+    "meanPixelError": 0,
+    "reference": "full.png",
+    "preview": "current-screen.png",
+    "mouseClicks": true,
+    "keyboardDialogs": true,
+    "audioToggle": true,
+    "motionToggle": true,
+    "mobileButtons": true
+  },
+  "gameSmoke": {
+    "mode": "game",
+    "renderer": "3d",
+    "rendering": {
+      "width": 640,
+      "height": 360,
+      "drawCalls": 180,
+      "triangles": 36710,
+      "passes": 1,
+      "camera": "orthographic"
+    }
+  },
+  "errors": [],
+  "failed": []
+}

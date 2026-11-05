@@ -1,0 +1,221 @@
+﻿{
+    "workspace":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2",
+    "createdAt":  "2026-11-05T18:46:50.9758454+09:00",
+    "status":  "deleted",
+    "alreadyAbsent":  [
+                          "tmp",
+                          "dead-seoul-html-prototype-v01",
+                          "dead-seoul-html-prototype-v0.1.1.zip",
+                          "dead-seoul-html-prototype-v0.1.2.zip",
+                          "dead-seoul-html-prototype-v0.1.3.zip",
+                          "dead-seoul-html-prototype-v01.zip",
+                          "assets/intro-commute.png",
+                          "assets/intro-commute.prompt.txt"
+                      ],
+    "targets":  [
+                    {
+                        "path":  "output/3d-prototype-v01",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\3d-prototype-v01",
+                        "files":  3,
+                        "bytes":  242176
+                    },
+                    {
+                        "path":  "output/3d-prototype-v03",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\3d-prototype-v03",
+                        "files":  4,
+                        "bytes":  495843
+                    },
+                    {
+                        "path":  "output/imagegen",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\imagegen",
+                        "files":  6,
+                        "bytes":  6474605
+                    },
+                    {
+                        "path":  "output/art-drafts/interactive-assets-v01",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\interactive-assets-v01",
+                        "files":  5,
+                        "bytes":  4973456
+                    },
+                    {
+                        "path":  "output/art-drafts/interactive-assets-v01.prompts.json",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\interactive-assets-v01.prompts.json",
+                        "files":  1,
+                        "bytes":  7891
+                    },
+                    {
+                        "path":  "output/art-drafts/title-screen-v01",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\title-screen-v01",
+                        "files":  3,
+                        "bytes":  5653682
+                    },
+                    {
+                        "path":  "output/art-drafts/SPRITE_SPEC.md",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\SPRITE_SPEC.md",
+                        "files":  1,
+                        "bytes":  402
+                    },
+                    {
+                        "path":  "output/art-drafts/dead-seoul-subway-map-v01.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\dead-seoul-subway-map-v01.png",
+                        "files":  1,
+                        "bytes":  1370198
+                    },
+                    {
+                        "path":  "output/art-drafts/dead-seoul-subway-map-v01.prompt.txt",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\dead-seoul-subway-map-v01.prompt.txt",
+                        "files":  1,
+                        "bytes":  2170
+                    },
+                    {
+                        "path":  "output/art-drafts/dead-seoul-subway-map-v02-topdown.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\dead-seoul-subway-map-v02-topdown.png",
+                        "files":  1,
+                        "bytes":  1849914
+                    },
+                    {
+                        "path":  "output/art-drafts/dead-seoul-subway-map-v02-topdown.prompt.txt",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\art-drafts\\dead-seoul-subway-map-v02-topdown.prompt.txt",
+                        "files":  1,
+                        "bytes":  2616
+                    },
+                    {
+                        "path":  "output/ui-v04/title-preview.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\title-preview.png",
+                        "files":  1,
+                        "bytes":  1368449
+                    },
+                    {
+                        "path":  "output/ui-v04/title-mobile-preview.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\title-mobile-preview.png",
+                        "files":  1,
+                        "bytes":  447202
+                    },
+                    {
+                        "path":  "output/ui-v04/hud-preview.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\hud-preview.png",
+                        "files":  1,
+                        "bytes":  156801
+                    },
+                    {
+                        "path":  "output/ui-v04/inventory-preview.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\inventory-preview.png",
+                        "files":  1,
+                        "bytes":  146482
+                    },
+                    {
+                        "path":  "output/ui-v04/hit-preview.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\hit-preview.png",
+                        "files":  1,
+                        "bytes":  155881
+                    },
+                    {
+                        "path":  "output/ui-v04/browser-results.json",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\browser-results.json",
+                        "files":  1,
+                        "bytes":  27860
+                    },
+                    {
+                        "path":  "output/ui-v04/title-motion-results.json",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\title-motion-results.json",
+                        "files":  1,
+                        "bytes":  472
+                    },
+                    {
+                        "path":  "PROGRESS.md",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\PROGRESS.md",
+                        "files":  1,
+                        "bytes":  8948
+                    },
+                    {
+                        "path":  "assets/title-background.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\assets\\title-background.png",
+                        "files":  1,
+                        "bytes":  2917063
+                    },
+                    {
+                        "path":  "assets/ui/title-logo.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\assets\\ui\\title-logo.png",
+                        "files":  1,
+                        "bytes":  2112723
+                    },
+                    {
+                        "path":  "assets/ui/menu-buttons.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\assets\\ui\\menu-buttons.png",
+                        "files":  1,
+                        "bytes":  2317317
+                    },
+                    {
+                        "path":  "assets/ui/art.json",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\assets\\ui\\art.json",
+                        "files":  1,
+                        "bytes":  447
+                    },
+                    {
+                        "path":  "output/ui-v04/logo-source.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\logo-source.png",
+                        "files":  1,
+                        "bytes":  1988290
+                    },
+                    {
+                        "path":  "output/ui-v04/logo.prompt.txt",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\logo.prompt.txt",
+                        "files":  1,
+                        "bytes":  1943
+                    },
+                    {
+                        "path":  "output/ui-v04/buttons-source.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\buttons-source.png",
+                        "files":  1,
+                        "bytes":  2391580
+                    },
+                    {
+                        "path":  "output/ui-v04/buttons.prompt.txt",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\ui-v04\\buttons.prompt.txt",
+                        "files":  1,
+                        "bytes":  1979
+                    },
+                    {
+                        "path":  "output/maps/현재_맵_평면도.png",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\maps\\현재_맵_평면도.png",
+                        "files":  1,
+                        "bytes":  113389
+                    },
+                    {
+                        "path":  "output/maps/현재_맵_평면도.svg",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\maps\\현재_맵_평면도.svg",
+                        "files":  1,
+                        "bytes":  33614
+                    },
+                    {
+                        "path":  "output/maps/generate-floorplan.py",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\maps\\generate-floorplan.py",
+                        "files":  1,
+                        "bytes":  7585
+                    },
+                    {
+                        "path":  "output/maps/export-floorplan.mjs",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\maps\\export-floorplan.mjs",
+                        "files":  1,
+                        "bytes":  550
+                    },
+                    {
+                        "path":  "output/maps/map-data.json",
+                        "absolutePath":  "C:\\Users\\jihwa\\OneDrive\\Desktop\\deadseoul2\\output\\maps\\map-data.json",
+                        "files":  1,
+                        "bytes":  20782
+                    }
+                ],
+    "preserved":  [
+                      "output/maps/현재_맵_3D_탑뷰.png",
+                      "output/maps/현재_맵_3D_조감도.png",
+                      "output/dead-seoul-menu-v1",
+                      "output/dead-seoul-menu-v1.zip",
+                      "output/ui-v04/motion-source.png",
+                      "output/ui-v04/motion.prompt.txt",
+                      "output/sprites-v04",
+                      "output/art-drafts/station-v01",
+                      "output/art-drafts/dead-seoul-subway-map-v03-angled-topdown.png"
+                  ],
+    "completedAt":  "2026-11-05T19:03:55.5259119+09:00"
+}

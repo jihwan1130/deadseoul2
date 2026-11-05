@@ -1,0 +1,35 @@
+{
+  "source": "game-3d.mjs (original scene)",
+  "results": [
+    {
+      "width": 3840,
+      "height": 2160,
+      "view": "top",
+      "triangles": 37624,
+      "drawCalls": 285,
+      "file": "현재_맵_3D_탑뷰.png"
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "view": "angled",
+      "triangles": 37624,
+      "drawCalls": 285,
+      "file": "현재_맵_3D_조감도.png"
+    }
+  ],
+  "gameSmoke": {
+    "mode": "game",
+    "renderer": "3d",
+    "rendering": {
+      "width": 640,
+      "height": 360,
+      "drawCalls": 180,
+      "triangles": 36710,
+      "passes": 1,
+      "camera": "orthographic"
+    }
+  },
+  "errors": [],
+  "failed": []
+}
