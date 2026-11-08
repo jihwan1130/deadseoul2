@@ -87,7 +87,7 @@ async function main(){
   const marker='  return{reset,update,render,events,snapshot,';
   assert.equal(source.split(marker).length,2,'Scene-export insertion point must be unique');
   const expose=`  window.__mapInternals={scene,renderer,simulation,actors:[student,...zombieModels],supplyModels,
-    helpers:[pickupRing,pickupLabel,pryCrowbar,spark,...drinkModels.flatMap(d=>[d.root,d.label])]};\n`;
+    helpers:[noticeOutline,pickupLabel,pryCrowbar,spark,...drinkModels.flatMap(d=>[d.root,d.label])]};\n`;
   const exportSource=source.replace(marker,expose+marker);
   const mime={'.mjs':'text/javascript','.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.svg':'image/svg+xml','.json':'application/json'};
   const server=http.createServer(async(req,res)=>{
@@ -225,8 +225,7 @@ async function main(){
       await until(s=>s.time>2.1,'game fade');
       await shot('hud');
       assert.equal((await snap()).player.x,-15.475);
-      assert.equal(await evaluate("document.querySelector('.objective-note').textContent.includes('Q')"),false);
-      assert.equal(await evaluate("document.querySelector('.objective-note').textContent.includes('E')"),false);
+      assert.equal(await evaluate("document.querySelector('.objective-note')"),null);
       // Only this local verification server exposes the original scene closure.
       // Arrange positions, then drive real keyboard/mouse/UI -> simulation paths.
       await evaluate("Object.assign(window.__mapInternals.simulation.player,{x:-17,z:.2})");
@@ -275,7 +274,7 @@ async function main(){
         await shot('inventory-'+w+'x'+h);await press('Escape');
         await click('profile-trigger');await until(s=>s.uiPanel==='profile','responsive profile');await shot('profile-'+w+'x'+h);await press('Escape');
       }
-      await fs.writeFile(path.join(qaDir,'verification.json'),JSON.stringify({passed:true,checks:['HUD real stats','compact goal','notice input/close','seat search','four hit kill','corpse loot','24 slots','consume','equip armor','filter','sort','discard','exclusive modals','input isolation','fixed portrait','responsive 390/844/1280'],errors,failed},null,2));
+      await fs.writeFile(path.join(qaDir,'verification.json'),JSON.stringify({passed:true,checks:['HUD real stats','goal UI removed','notice input/close','seat search','four hit kill','corpse loot','24 slots','consume','equip armor','filter','sort','discard','exclusive modals','input isolation','fixed portrait','responsive 390/844/1280'],errors,failed},null,2));
       console.log('PASS: survival HUD, bag, profile, note, four-hit combat, armor, actual item operations, modal input isolation and responsive screenshots.');
     }
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);

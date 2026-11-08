@@ -95,7 +95,7 @@
       $('hud-weapon-icon').src=icon(p.weapon??'hands');$('weapon-state').textContent=p.weapon?'장착 중':'무기 없음';
       $('equipped-weapon').textContent=items[p.weapon]?.name??'맨손';
       $('search-corpse').classList.toggle('hidden',!g.corpseSearchable||!!panel);
-      if(g.corpseSearchable&&!panel){const q=g.corpseScreen,c=document.getElementById('screen3d').getBoundingClientRect();$('search-corpse').style.left=Math.max(10,Math.min(innerWidth-120,c.x+q.x*c.width))+'px';$('search-corpse').style.top=Math.max(10,Math.min(innerHeight-60,c.y+q.y*c.height+22))+'px';}
+      if(g.corpseSearchable&&!panel){const q=g.corpseScreen,c=document.getElementById('screen3d').getBoundingClientRect();$('search-corpse').style.left=Math.max(60,Math.min(innerWidth-60,c.x+q.x*c.width))+'px';$('search-corpse').style.top=Math.max(10,Math.min(innerHeight-35,c.y+q.y*c.height+18))+'px';}
       if(panel==='bag')renderBag(g);
       if(panel==='profile'){
         $('profile-vitals').innerHTML=[['hp','체력','hp'],['thirst','수분','water'],['hunger','포만감','hunger']].map(([stat,label,image])=>`<div class="profile-vital">${img(image)}<span>${label}</span><span class="health-track ${stat==='thirst'?'water-track':stat==='hunger'?'hunger-track':''}"><i style="width:${p[stat]}%"></i></span><strong>${Math.ceil(p[stat])} / 100</strong></div>`).join('');

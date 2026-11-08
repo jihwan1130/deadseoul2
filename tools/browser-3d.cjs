@@ -67,7 +67,7 @@ async function main(){
     assert.equal(await evaluate("document.getElementById('screen').classList.contains('hidden')"),true);
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),false);
     await screenshot('02-train');
-    const train=await state();assert.ok(train.rendering.triangles>1000);assert.equal(train.rendering.camera,'orthographic');
+    const train=await state();assert.ok(train.rendering.triangles>1000);assert.equal(train.rendering.camera,'perspective');
     if(process.argv.includes('--expansion')){
       const evidence={};
       const travel=async(code,predicate,label)=>hold(code,predicate,label);

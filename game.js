@@ -345,7 +345,6 @@
     healthUI(100);
     show('thirst-vitals',!!game3D);show('hunger-vitals',!!game3D);$('stealth-status').textContent='';
     $('equipped-weapon').textContent='맨손';
-    $('objective').textContent = game3D?game3D.objective:'열차 안을 확인하세요.';
     toast(game3D?'객차 앞의 비상 하차 안내문을 E로 확인하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
@@ -505,7 +504,7 @@
       $('equipped-weapon').textContent=game3D.player.weapon?game3D.items[game3D.player.weapon].name:'맨손';
       survivorUI?.update();
       $('sight-status').textContent=game3D.inBlackout?'정전 구역 · 앞쪽 시야':'';
-      $('objective').textContent=game3D.objective;$('toast').style.opacity=gameSeconds<toastUntil?1:0;
+      $('toast').style.opacity=gameSeconds<toastUntil?1:0;
       $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
       if(game3D.player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
       return;
@@ -543,7 +542,6 @@
       }else if(d<760&&zombie.hurt<=0){
         if(d>77){const oldX=zombie.x,oldY=zombie.y;moveActor(zombie,zx/d*(d<220?139:86)*dt,zy/d*(d<220?139:86)*dt);const traveled=Math.hypot(zombie.x-oldX,zombie.y-oldY);zombie.moving=traveled>.01;zombie.distance+=traveled;}
         else if(zombie.cooldown<=0){zombie.attack=.85;zombie.attackHit=false;zombie.cooldown=1.8;sound.tone(85,.3,.05,'sawtooth',48);}
-        $('objective').textContent='감염자를 피하거나 주먹으로 밀쳐내세요.';
       }
       if(zombie.moving)zombie.idleTime=0;else{zombie.idleTime+=dt;zombie.distance=0;}
       if(player.attack>.16&&player.attack<.32&&zombie.hitId!==player.attackId){
@@ -556,7 +554,7 @@
           toast(zombie.hp>0?'주먹이 닿았다. 잠깐의 틈이 생겼다.':'감염자가 쓰러졌다. 객실은 잠시 조용해졌다.');
         }
       }
-    }else $('objective').textContent='감염자를 제압했다. 객실과 가방을 확인하세요.';
+    }
     if(player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
     // Keep the protagonist's body center at screen center in BOTH axes. Never
     // clamp to the map rectangle: outside the supplied map is simply black.
@@ -788,6 +786,8 @@
     if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
     if(e.code==='Space'&&!e.repeat){jump();return;}
     if(e.code==='KeyQ'&&!e.repeat){attack();return;}
+    if(e.code==='KeyO'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
+    if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();toast({auto:'자동 시점 · 계단에서 구도가 전환됩니다',depth:'입체 시점',side:'측면 시점'}[view],2);}return;}
     if(e.code==='KeyE'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.interact();return;}
     if(!paused)keys.add(e.code);
   });
@@ -811,7 +811,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.10.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.10.1').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),

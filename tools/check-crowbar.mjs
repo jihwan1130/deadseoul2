@@ -1,5 +1,5 @@
 ﻿import assert from 'node:assert/strict';
-import {createSimulation,TRAIN,CROWBAR,NOTICE,COMBAT,canOccupy} from '../world-3d.mjs';
+import {createSimulation,TRAIN,CROWBAR,NOTICE,COMBAT,PRY_DURATION,canOccupy} from '../world-3d.mjs';
 import {MOTION} from '../character-motion.mjs';
 const keys=(...codes)=>new Set(codes);
 const step=(s,seconds,input=keys())=>{for(let t=0;t<seconds-1e-8;t+=1/120)s.update(1/120,input);};
@@ -21,7 +21,10 @@ assert.equal(s.hits,4);const death={x:s.zombie.x,z:s.zombie.z};step(s,2);assert.
 Object.assign(s.player,{x:s.zombie.x-1,z:s.zombie.z});assert.equal(s.corpseSearchable,true);assert.equal(s.searchCorpse(),true);
 assert.equal(s.inventory.leatherJacket,1);assert.equal(s.searchCorpse(),false);assert.equal(s.inventory.leatherJacket,1);
 assert.equal(s.useItem('leatherJacket'),true);assert.equal(s.player.defense,20);assert.equal(s.player.armor,'leatherJacket');
-Object.assign(s.player,{x:12,z:TRAIN.rear+.7});s.interact();assert.equal(s.isDoorLocked(12),false);assert.equal(s.escaped,true);
+Object.assign(s.player,{x:12,z:TRAIN.rear+.7});s.interact();assert.equal(s.player.prying,true);assert.equal(s.isDoorLocked(12),true);assert.equal(s.escaped,false);
+assert.equal(s.attack(),false);assert.equal(s.jump(),false);assert.equal(s.interact(),false);
+step(s,PRY_DURATION/2,keys('KeyW','KeyD'));assert.equal(s.isDoorLocked(12),true);assert.equal(s.player.x,12);
+step(s,PRY_DURATION/2+.02);assert.equal(s.player.prying,false);assert.equal(s.isDoorLocked(12),false);assert.equal(s.escaped,true);
 assert.equal(s.isDoorLocked(-12),true);assert.equal(s.isDoorLocked(0),true);
 step(s,1.2,keys('KeyW'));assert.equal(s.player.surface,'platform','door 3 collision supports departure');assert.equal(s.player.weapon,'crowbar');
 function hit(armed){const f=fresh();if(armed)equip(f);Object.assign(f.player,{x:0,z:0,angle:Math.PI/2});Object.assign(f.zombie,{x:1.2,z:0,hurt:100});f.attack();for(let i=0;i<80&&!f.hits;i++)f.update(1/120,keys());return f;}

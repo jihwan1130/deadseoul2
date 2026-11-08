@@ -152,7 +152,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       surface:region==='station'?'platform':'train',path:[],pathTimer:id*.07,gait:id*.17,hitBySwing:-1});
   }
   function reset(){
-    player=body(-15.475,-1.65,Math.PI/2);player.weapon=null;player.armor=null;player.defense=0;player.prying=false;player.swingId=0;
+    player=body(-15.475,-1.65,Math.PI/2);player.weapon=null;player.armor=null;player.defense=0;player.flashlightOn=true;player.prying=false;player.swingId=0;
     player.thirst=SURVIVAL.maxThirst;player.crouching=false;player.noiseTime=0;
     player.hunger=100;inventory={};searched=new Set();tapUses=0;hallPower=true;
     zombie=spawnZombie('student',12,-1.35,0,'train');zombie.angle=-Math.PI/2;
@@ -224,7 +224,11 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(zombie.hp>0){emit('message','근처에 좀비가 있어 사용할 수 없습니다.');return true;}
     if(!inventory.crowbar){emit('message','출입문이 잠겨 있다. 좌측 상단 두 번째 의자 아래의 쇠지렛대가 필요하다.');return true;}
     player.weapon='crowbar';
-    doorsLocked.delete(x);escaped=true;invalidatePaths();emit('door-open','3번 출입문이 열렸다. 승강장으로 탈출할 수 있다.');return true;
+    const side=player.z>TRAIN.rear?1:-1,targetZ=TRAIN.rear+side*.72;
+    if(Math.abs(player.y-TRAIN.floor)>.2||!canOccupy(player,x,targetZ,doorsLocked)){emit('message','문 중앙의 바닥으로 내려와 쇠지렛대를 끼우자.');return true;}
+    player.x=x;player.z=targetZ;player.angle=side>0?Math.PI:0;player.knockX=player.knockZ=0;
+    player.prying=true;opening={x,elapsed:0,beat:0};player.noiseTime=PRY_DURATION;
+    emit('pry-start','쇠지렛대를 문틈에 끼웠다. 힘을 주어 벌리는 중…');return true;
   }
   function searchCorpse(){
     if(player.hp<=0||!nearCorpse())return false;
@@ -235,6 +239,10 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     inventory[id]--;if(player.weapon===id&&!inventory[id])player.weapon=null;
     if(player.armor===id&&!inventory[id]){player.armor=null;player.defense=0;}
     emit('discard',`${ITEMS[id].name} 1개를 버렸다.`);return true;
+  }
+  function toggleFlashlight(){
+    if(player.hp<=0)return false;
+    player.flashlightOn=!player.flashlightOn;emit('message',`후레쉬 ${player.flashlightOn?'켜짐':'꺼짐'}`);return true;
   }
   function jump(){if(player.prying||player.crouching||!player.grounded||player.jumpPrep>0||player.landing>0||player.attack>0||player.hp<=0)return false;player.jumpPrep=MOTION.preparation;player.noiseTime=.9;emit('jump');return true;}
   function attack(){if(player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;const weapon=ITEMS[player.weapon];player.attack=weapon?.duration??.48;player.cooldown=weapon?.cooldown??.6;player.hit=false;player.swingId++;player.noiseTime=.9;emit(player.weapon?'crowbar-swing':'swing');return true;}
@@ -268,7 +276,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       const beat=Math.floor(opening.elapsed/.55);
       if(beat>opening.beat){opening.beat=beat;emit('pry-creak');}
       if(opening.elapsed>=PRY_DURATION){
-        doorsLocked.delete(opening.x);opening=null;player.prying=false;invalidatePaths();
+        doorsLocked.delete(opening.x);escaped=true;opening=null;player.prying=false;invalidatePaths();
         emit('door-open','끼이익… 출입문이 열렸다. 승강장으로 나가자.');
       }
     }
@@ -344,7 +352,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     }
     }
   }
-  return{reset,jump,attack,interact,craft,useItem,discardItem,searchCorpse,update,drainEvents:()=>events.splice(0),get noticeRead(){return noticeRead;},get corpseSearchable(){return nearCorpse();},get corpseSearched(){return corpseSearched;},get escaped(){return escaped;},get inventory(){return {...inventory};},get searched(){return [...searched];},get hallPower(){return hallPower;},get tapUses(){return tapUses;},get area(){return stationAreaAt(player.x,player.z);},get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},get drinks(){return drinks;},get vendingCooldown(){return vendingCooldown;},
+  return{reset,jump,attack,interact,craft,useItem,discardItem,searchCorpse,toggleFlashlight,update,drainEvents:()=>events.splice(0),get noticeRead(){return noticeRead;},get corpseSearchable(){return nearCorpse()&&nearDoor()===undefined&&!opening&&player.grounded&&player.attack===0&&player.jumpPrep===0;},get corpseSearched(){return corpseSearched;},get escaped(){return escaped;},get inventory(){return {...inventory};},get searched(){return [...searched];},get hallPower(){return hallPower;},get tapUses(){return tapUses;},get area(){return stationAreaAt(player.x,player.z);},get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},get drinks(){return drinks;},get vendingCooldown(){return vendingCooldown;},
     get doorsLocked(){return doorsLocked.size>0;},isDoorLocked:x=>doorsLocked.has(x),
     get doorStates(){return LEVEL.doors.map(x=>({x,locked:doorsLocked.has(x),progress:opening?.x===x?Math.min(1,opening.elapsed/PRY_DURATION):doorsLocked.has(x)?0:1}));},
     get opening(){return opening&&{x:opening.x,progress:Math.min(1,opening.elapsed/PRY_DURATION)};},
@@ -353,7 +361,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       if(opening)return `빠루로 문을 벌리는 중… ${Math.floor(opening.elapsed/PRY_DURATION*100)}%`;
       if(!player.grounded||player.jumpPrep>0||player.attack>0)return '';
       if(nearNotice())return 'E  비상 하차 안내문 줍기';
-      if(nearCorpse()&&nearDoor()===undefined)return 'E  수색하기';
+      if(nearCorpse()&&nearDoor()===undefined)return '';
       if(nearCrowbar())return 'E  좌측 상단 두 번째 의자 수색하기';
       const drink=nearDrink();if(drink)return player.thirst>=SURVIVAL.maxThirst?`${DRINKS[drink.type].name} · 수분이 가득 찼다`:`E  ${DRINKS[drink.type].name} 마시기 · 수분 +${DRINKS[drink.type].restore}`;
       if(nearVending())return vendingCooldown>0?'자판기 · 음료가 나오는 중…':`E  자판기 · ${DRINKS[dispensed%2===0?'cola':'water'].name} 꺼내기`;

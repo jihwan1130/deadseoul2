@@ -1,0 +1,280 @@
+{
+  "passed": true,
+  "initial": {
+    "x": -15.475,
+    "y": 2.9000000000000004,
+    "z": 7.550000000000001,
+    "mode": "auto",
+    "depth": 0,
+    "shot": "side",
+    "fov": 38,
+    "target": {
+      "x": -15.475,
+      "y": 1.85,
+      "z": -1.8499999999999999
+    },
+    "position": {
+      "x": -15.475,
+      "y": 2.9000000000000004,
+      "z": 7.550000000000001
+    }
+  },
+  "moved": {
+    "x": -13.700760822934315,
+    "y": 2.9000000000000004,
+    "z": 8.36,
+    "mode": "auto",
+    "depth": 0,
+    "shot": "side",
+    "fov": 38,
+    "target": {
+      "x": -13.700760822934315,
+      "y": 1.85,
+      "z": -1.0400000000000007
+    },
+    "position": {
+      "x": -13.700760822934315,
+      "y": 2.9000000000000004,
+      "z": 8.36
+    }
+  },
+  "samples": [
+    {
+      "name": "03-platform-side",
+      "camera": {
+        "x": -9.999991486987915,
+        "y": 2.9000066591118987,
+        "z": 1.2000003995428603,
+        "mode": "auto",
+        "depth": 0.000002663644759530968,
+        "shot": "side",
+        "fov": 38.0000133182238,
+        "target": {
+          "x": -9.999999999999943,
+          "y": 1.8499996004532862,
+          "z": -8.20000332955595
+        },
+        "position": {
+          "x": -9.999991486987915,
+          "y": 2.9000066591118987,
+          "z": 1.2000003995428603
+        }
+      },
+      "player": {
+        "x": -10,
+        "y": 0.3,
+        "z": -8,
+        "hp": 100,
+        "thirst": 99.09400400000044,
+        "hunger": 99.62250166666702,
+        "armor": null,
+        "defense": 0,
+        "flashlightOn": true,
+        "crouching": false,
+        "grounded": true,
+        "surface": "platform",
+        "angle": 3.141592653589793,
+        "moving": false,
+        "running": false,
+        "attack": 0,
+        "jumpPrep": 0,
+        "landing": 0,
+        "hitAge": 17.54996666666667,
+        "corpseRemoved": false,
+        "weapon": null,
+        "prying": false,
+        "swingId": 0
+      }
+    },
+    {
+      "name": "04-stairs-depth",
+      "camera": {
+        "x": 3.600716277489096,
+        "y": 6.174397822722085,
+        "z": -3.7679720996318036,
+        "mode": "auto",
+        "depth": 0.9997596311638395,
+        "shot": "depth",
+        "fov": 42.998798155819195,
+        "target": {
+          "x": 2.213368875516913e-23,
+          "y": 2.47503480013791,
+          "z": -13.9496995389548
+        },
+        "position": {
+          "x": 3.600716277489096,
+          "y": 6.174397822722085,
+          "z": -3.7679720996318036
+        }
+      },
+      "player": {
+        "x": 0,
+        "y": 1.075,
+        "z": -12.5,
+        "hp": 100,
+        "thirst": 98.8940040000009,
+        "hunger": 99.53916833333376,
+        "armor": null,
+        "defense": 0,
+        "flashlightOn": true,
+        "crouching": false,
+        "grounded": true,
+        "surface": "stairs",
+        "angle": 3.141592653589793,
+        "moving": false,
+        "running": false,
+        "attack": 0,
+        "jumpPrep": 0,
+        "landing": 0,
+        "hitAge": 19.21663333333324,
+        "corpseRemoved": false,
+        "weapon": null,
+        "prying": false,
+        "swingId": 0
+      }
+    },
+    {
+      "name": "05-landing",
+      "camera": {
+        "x": 3.601660368132321,
+        "y": 7.899997061750173,
+        "z": -8.76824954557791,
+        "mode": "auto",
+        "depth": 0.9999999422226687,
+        "shot": "depth",
+        "fov": 42.99999971111335,
+        "target": {
+          "x": 8.616681169845537e-33,
+          "y": 4.1999972148601,
+          "z": -18.949999927778336
+        },
+        "position": {
+          "x": 3.601660368132321,
+          "y": 7.899997061750173,
+          "z": -8.76824954557791
+        }
+      },
+      "player": {
+        "x": 0,
+        "y": 2.8,
+        "z": -17.5,
+        "hp": 100,
+        "thirst": 98.69400400000137,
+        "hunger": 99.4558350000005,
+        "armor": null,
+        "defense": 0,
+        "flashlightOn": true,
+        "crouching": false,
+        "grounded": true,
+        "surface": "concourse",
+        "angle": 3.141592653589793,
+        "moving": false,
+        "running": false,
+        "attack": 0,
+        "jumpPrep": 0,
+        "landing": 0,
+        "hitAge": 20.883299999999814,
+        "corpseRemoved": false,
+        "weapon": null,
+        "prying": false,
+        "swingId": 0
+      }
+    },
+    {
+      "name": "06-concourse-side",
+      "camera": {
+        "x": -7.999231751696525,
+        "y": 5.400600923651804,
+        "z": -13.799963975973403,
+        "mode": "auto",
+        "depth": 0.00024036946253150706,
+        "shot": "side",
+        "fov": 38.00120184731266,
+        "target": {
+          "x": -8,
+          "y": 4.349963944576095,
+          "z": -23.200300461828164
+        },
+        "position": {
+          "x": -7.999231751696525,
+          "y": 5.400600923651804,
+          "z": -13.799963975973403
+        }
+      },
+      "player": {
+        "x": -8,
+        "y": 2.8,
+        "z": -23,
+        "hp": 100,
+        "thirst": 98.49400400000184,
+        "hunger": 99.37250166666725,
+        "armor": null,
+        "defense": 0,
+        "flashlightOn": true,
+        "crouching": false,
+        "grounded": true,
+        "surface": "concourse",
+        "angle": 3.141592653589793,
+        "moving": false,
+        "running": false,
+        "attack": 0,
+        "jumpPrep": 0,
+        "landing": 0,
+        "hitAge": 22.549966666666386,
+        "corpseRemoved": false,
+        "weapon": null,
+        "prying": false,
+        "swingId": 0
+      }
+    },
+    {
+      "name": "07-shop",
+      "camera": {
+        "x": -22.999999815343166,
+        "y": 5.400000144443703,
+        "z": -19.79999999133338,
+        "mode": "auto",
+        "depth": 5.777748185591425e-8,
+        "shot": "side",
+        "fov": 38.000000288887406,
+        "target": {
+          "x": -23,
+          "y": 4.349999991333376,
+          "z": -29.20000007222185
+        },
+        "position": {
+          "x": -22.999999815343166,
+          "y": 5.400000144443703,
+          "z": -19.79999999133338
+        }
+      },
+      "player": {
+        "x": -23,
+        "y": 2.8,
+        "z": -29,
+        "hp": 100,
+        "thirst": 98.2940040000023,
+        "hunger": 99.28916833333399,
+        "armor": null,
+        "defense": 0,
+        "flashlightOn": true,
+        "crouching": false,
+        "grounded": true,
+        "surface": "concourse",
+        "angle": 3.141592653589793,
+        "moving": false,
+        "running": false,
+        "attack": 0,
+        "jumpPrep": 0,
+        "landing": 0,
+        "hitAge": 24.216633333332958,
+        "corpseRemoved": false,
+        "weapon": null,
+        "prying": false,
+        "swingId": 0
+      }
+    }
+  ],
+  "errors": [],
+  "failed": []
+}

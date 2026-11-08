@@ -16,6 +16,7 @@ assert.ok(CROWBAR.gripFromEnd<.15,'hand pivot is near the end');
 assert.ok(CROWBAR.reach>2.2&&CROWBAR.reach<2.6,'medium range remains controlled');
 
 Object.assign(s.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});s.interact();s.zombie.hp=0;Object.assign(s.player,{x:12,z:TRAIN.rear+.72});s.interact();
+step(s,PRY_DURATION+.1);
 assert.equal(s.isDoorLocked(12),false);
 assert.ok(s.zombies.filter(z=>z.region==='station').every(z=>!z.alerted),'station crowd does not flood the train during the opening');
 step(s,1.2,keys('KeyW'));

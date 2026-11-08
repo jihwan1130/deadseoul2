@@ -43,12 +43,13 @@ export function sightAt(x,z,player,time=0,hallPower=true){
   const dot=(dx*Math.sin(player.angle)+dz*Math.cos(player.angle))/Math.max(d,.00001);
   const cone=smooth(SIGHT.outerCos,SIGHT.innerCos,dot)*(1-smooth(SIGHT.fadeStart,SIGHT.range,d));
   const close=.65*(1-smooth(SIGHT.near,SIGHT.nearFade,d));
-  return .018+.982*(1-darknessAt(x,z,time,hallPower)*(1-Math.max(cone,close)));
+  return .018+.982*(1-darknessAt(x,z,time,hallPower)*(1-Math.max(cone,close)*(player.flashlightOn===false?0:1)));
 }
 // Shared fixture data keeps the CPU and GPU visibility fields in agreement.
 const gl=n=>Number(n).toFixed(6);
 export const LIGHTING_SHADER=`
 uniform vec2 uSightDirection;
+uniform float uFlashlightOn;
 uniform float uLampPower[${LIGHT_SOURCES.length}];
 float blackoutAt(vec2 p){
   float light=0.0;
@@ -67,6 +68,6 @@ float sightVisibility(vec2 p){
   float alignment=dot(delta/max(d,0.00001),uSightDirection);
   float cone=smoothstep(${gl(SIGHT.outerCos)},${gl(SIGHT.innerCos)},alignment)*(1.0-smoothstep(${gl(SIGHT.fadeStart)},${gl(SIGHT.range)},d));
   float closeGlow=0.65*(1.0-smoothstep(${gl(SIGHT.near)},${gl(SIGHT.nearFade)},d));
-  return 0.018+0.982*(1.0-blackoutAt(p)*(1.0-max(cone,closeGlow)));
+  return 0.018+0.982*(1.0-blackoutAt(p)*(1.0-max(cone,closeGlow)*uFlashlightOn));
 }
 `;
