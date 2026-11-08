@@ -80,7 +80,7 @@
     setMuted(value){$('setting-audio').textContent=value?'꺼짐':'켜짐';$('setting-audio').setAttribute('aria-pressed',String(!value));},
     handleTitleKey(e){
       if(dialog){
-        if(e.code==='Escape'){e.preventDefault();closeDialog();}
+        if(e.code==='KeyB'){e.preventDefault();closeDialog();}
         else if(e.code==='Tab'){
           const buttons=[...$(dialog).querySelectorAll('button:not([disabled])')],i=buttons.indexOf(document.activeElement),next=(i+(e.shiftKey?-1:1)+buttons.length)%buttons.length;
           e.preventDefault();buttons[next].focus();

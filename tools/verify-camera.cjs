@@ -44,7 +44,7 @@ async function main(){
     const shot=async(name)=>{const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
-    await until(s=>s?.ready);await evaluate("document.getElementById('start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
+    await until(s=>s?.ready);await evaluate("document.getElementById('start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
     await until(s=>s?.mode==='game'&&s.time>2.4);
     const initial=await state();assert.equal(initial.rendering.camera,'perspective');assert.equal(initial.camera.shot,'side');
     await shot('01-train-side');
@@ -56,7 +56,7 @@ async function main(){
     assert.equal((await state()).camera.mode,'depth');
     await press('Tab');await press('KeyV');assert.equal((await state()).camera.mode,'depth','bag blocks camera input');await press('Tab');
     await press('KeyV');await until(s=>s.camera.depth<.02);await press('KeyV');await until(s=>s.camera.mode==='auto');
-    await press('Escape');await evaluate("document.getElementById('pause').style.visibility='hidden'");
+    await press('KeyB');await evaluate("document.getElementById('pause').style.visibility='hidden'");
     const samples=[];
     for(const [name,x,z,y,surface] of [
       ['03-platform-side',-10,-8,.3,'platform'],['04-stairs-depth',0,-12.5,1.075,'stairs'],

@@ -18,7 +18,7 @@ async function main(){
         const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
         if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
         res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
-        if((process.argv.includes('--pry-only')||process.argv.includes('--survival-rules')||process.argv.includes('--horror'))&&url.pathname==='/game-3d.mjs'){
+        if((process.argv.includes('--pry-only')||process.argv.includes('--survival-rules')||process.argv.includes('--horror')||process.argv.includes('--impact-fix'))&&url.pathname==='/game-3d.mjs'){
           const source=await fs.readFile(file,'utf8');res.end(source.replace('  const escapeTool=simulation.crowbarLocation;','  const escapeTool=simulation.crowbarLocation; window.__tutorialSim=simulation;'));return;
         }
         res.end(await fs.readFile(file));
@@ -71,8 +71,33 @@ async function main(){
       };
       await evaluate("window.__speechCalls=0;if(window.speechSynthesis)speechSynthesis.speak=()=>window.__speechCalls++;");
       await evaluate("document.getElementById('start').click()");
+      if(process.argv.includes('--impact-fix')){
+        const before=(await state()).introTime;await press('Space');assert.ok((await state()).introTime<before+1,'Space does not skip dialogue');
+        await press('Escape');assert.equal((await state()).mode,'intro','native Escape does not skip the cinematic');
+        await press('Enter');assert.ok((await state()).introTime>=1.7);await press('Enter');assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');await press('Enter');assert.ok((await state()).introTime>=6.8);
+        await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2&&s.audio.bite.status==='ready','new bindings and bite preload');
+        await press('KeyB');assert.equal((await state()).paused,true);await press('Escape');assert.equal((await state()).paused,true);await press('KeyB');assert.equal((await state()).paused,false);
+        assert.equal(await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',cancelable:true}))"),true,'Escape is not prevented');
+        await evaluate("Object.assign(window.__tutorialSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','notice');await press('Escape');assert.equal((await state()).uiPanel,'notice');await press('Enter');assert.equal((await state()).uiPanel,null);
+        await press('Tab');assert.equal((await state()).uiPanel,'bag');await press('KeyB');assert.equal((await state()).uiPanel,null);
+        await press('Space');assert.match((await state()).tutorial.dialogue.text,/여기서는 뛸 수/);
+        await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.drainEvents();})()`);
+        await press('Space');assert.equal((await state()).tutorial.dialogue.blocking,true);await press('Enter');assert.equal((await state()).tutorial.phase,'flee');
+        await evaluate(`(()=>{const s=window.__tutorialSim;Object.assign(s.player,{x:-8.6,z:0,angle:-Math.PI/2,moving:false});Object.assign(s.zombie,{x:2,z:0,hurt:0});s.update(.05,new Set());s.drainEvents();})()`);
+        await until(s=>s.zombie.stunLeft>4.5,'wall impact');
+        const watched=await until(s=>s.zombie.stunLeft>0&&s.zombie.stunLeft<2.3,'keep watching after old cutoff',60000);
+        assert.ok(watched.camera.impactFocus.watching);assert.ok(watched.camera.impactFocus.blend>.99);assert.equal(watched.zombie.corpseRemoved,false);assert.equal(watched.zombies[0].visible,true);assert.ok(watched.zombies[0].sight>.2);
+        assert.ok(watched.zombies[0].screen.x>10&&watched.zombies[0].screen.x<630,'watched zombie remains inside the rendered frame');await screenshot('impact-fix-01-still-visible');
+        await key('ShiftLeft');await key('KeyD');await until(s=>s.player.x> -7.4&&!s.camera.impactFocus.watching&&s.camera.impactFocus.blend<.2,'leave impact shot');await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
+        await evaluate("(()=>{const s=window.__tutorialSim;Object.assign(s.player,{x:0,z:0,angle:Math.PI/2});Object.assign(s.zombie,{x:.4,y:.3,z:0,stunLeft:0,leap:null,hurt:0,tutorialActive:true});s.drainEvents();})()");
+        await until(s=>s.mode==='over'&&s.death?.age>.25&&s.audio.bites===1,'bite audio matches fatal contact');let s=await state();assert.equal(s.audio.bite.playing,true);assert.equal(s.audio.bite.source,'assets/audio/bite.mp3');assert.ok(s.audio.bite.duration>.1);await screenshot('impact-fix-02-bite-audio');
+        await until(s=>s.mode==='game'&&s.tutorial.phase==='notice','restart after bite');s=await state();assert.equal(s.audio.bites,1);assert.equal(s.audio.bite.playing,false);
+        assert.equal(await evaluate("[...document.querySelectorAll('kbd')].some(n=>n.textContent==='ESC')"),false);
+        assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'impact-fix-results.json'),JSON.stringify({passed:true,watched,state:s,errors,failed},null,2));
+        console.log('PASS: Enter dialogue, B skip/pause/close, native Escape untouched, stationary watched zombie stays framed, moving away restores camera, supplied bite plays once and stops on respawn.');return;
+      }
       if(process.argv.includes('--horror')){
-        await press('Escape');await until(s=>s.mode==='game'&&s.audio.horror?.active&&s.time>2.2,'horror ambience');
+        await press('KeyB');await until(s=>s.mode==='game'&&s.audio.horror?.active&&s.time>2.2,'horror ambience');
         let s=await state();assert.ok(s.audio.master>1.95);assert.ok(s.audio.horror.ambientGain>.5);assert.equal(s.audio.horror.chasing,false);
         await travel('KeyS',s=>s.player.z>=-.1,'aisle');await key('ShiftLeft');await key('KeyD');await delay(900);await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
         s=await state();assert.ok(s.audio.horror.breaths>=1);await screenshot('horror-01-ambience-running');
@@ -103,7 +128,7 @@ async function main(){
         console.log('PASS: louder master, audible horror score, recognition-driven chase score, supplied zombie clip, running breath, complete mute/unmute, far-end switch and measured offline audio levels. '+JSON.stringify(mix));return;
       }
       if(process.argv.includes('--survival-rules')){
-        await press('Escape');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');await press('Space');
+        await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');await press('Space');
         assert.match((await state()).tutorial.dialogue.text,/여기서는 뛸 수/);assert.equal((await state()).player.jumpPrep,0);
         await evaluate(`(()=>{const s=window.__tutorialSim,p=s.player;s.reset();const a=s.player;
           Object.assign(a,{x:-17,z:.2});s.interact();Object.assign(a,{x:-6,z:-1.3});s.interact();Object.assign(a,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();
@@ -145,7 +170,7 @@ async function main(){
         console.log('PASS: lunge/wall impact/5s stun, all train lights toggle except broken lamps, one flashlight hint, darkness/search, relighting/sprint detection, C guidance, no train jumping, bite/blood/fall and automatic start/checkpoint respawns.');return;
       }
       if(process.argv.includes('--pry-only')){
-        await press('Escape');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');
+        await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');
         await evaluate(`(()=>{
           const s=window.__tutorialSim,p=s.player,k=new Set();
           Object.assign(p,{x:-17,z:.2});s.interact();
@@ -165,9 +190,9 @@ async function main(){
         await until(s=>s.tutorial.phase==='complete'&&!s.crowbar.pryVisible,'tool put away');await screenshot('tutorial-14-open-door-illuminated');
         assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);console.log('PASS: torch illuminates prying from the floor, two hands use crowbar, tool disappears after opening; no overlapping prompt.');return;
       }
-      for(let i=0;i<14;i++)await press('Space');
+      for(let i=0;i<14;i++)await press('Enter');
       assert.equal(await evaluate('window.__speechCalls'),0,'announcement voice removed');
-      await press('Escape');await until(s=>s.mode==='game'&&s.time>2.2,'train entry');
+      await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2,'train entry');
       let s=await state();assert.equal(s.player.hasFlashlight,false);assert.equal(s.flashlight.visible,false);assert.equal(s.flashlight.intensity,0);
       assert.equal(await evaluate("getComputedStyle(document.getElementById('flashlight-control')).display"),'none');
       assert.match(await evaluate("document.getElementById('play-line').textContent"),/사고인가/);
@@ -177,7 +202,7 @@ async function main(){
       await travel('KeyD',s=>s.player.x>=-9.31,'notice boundary');await key('KeyD');await delay(250);await key('KeyD','keyUp');
       s=await state();assert.ok(s.player.x<=-9.29);assert.match(s.tutorial.dialogue.text,/안내문/);await screenshot('tutorial-02-notice-gate');
       await aisle(-16.7);await press('KeyE');await until(s=>s.uiPanel==='notice','notice');
-      assert.match(await evaluate("document.querySelector('.notice-copy').textContent"),/손전등과 비상 탈출 도구/);await screenshot('tutorial-03-notice');await press('Escape');
+      assert.match(await evaluate("document.querySelector('.notice-copy').textContent"),/손전등과 비상 탈출 도구/);await screenshot('tutorial-03-notice');await press('KeyB');
       await aisle(4.25);await key('KeyD');await delay(300);await key('KeyD','keyUp');
       assert.ok((await state()).player.x<=4.31);assert.match((await state()).tutorial.dialogue.text,/후레쉬를 찾아/);await screenshot('tutorial-04-flashlight-gate');
       await aisle(-6);await travel('KeyW',s=>s.player.z<=-1.3,'flashlight seat');await press('KeyE');
@@ -188,7 +213,7 @@ async function main(){
       await aisle(5.6);await travel('KeyD',s=>s.tutorial.phase==='encounter','zombie encounter');
       const frozen=await state();await key('KeyD');await delay(600);await key('KeyD','keyUp');s=await state();
       assert.equal(s.player.x,frozen.player.x);assert.equal(s.zombie.x,frozen.zombie.x);assert.match(s.tutorial.dialogue.text,/일단 도망/);await screenshot('tutorial-06-frozen-encounter');
-      await press('Space');await travel('KeyA',s=>s.player.x<=-8.65,'retreat to first carriage');
+      await press('Enter');await travel('KeyA',s=>s.player.x<=-8.65,'retreat to first carriage');
       await until(s=>s.tutorial.phase==='lights'&&s.zombie.stunLeft>0,'wall impact');assert.match((await state()).tutorial.dialogue.text,/스위치를 찾아/);await screenshot('tutorial-07-retreat');
       await aisle(17.15);await travel('KeyW',s=>s.player.z<=-1.3,'second carriage light switch');await press('KeyE');
       await until(s=>!s.trainPower,'train lights off');s=await state();assert.equal(s.zombie.departed,false);await screenshot('tutorial-08-train-lights-off');
@@ -217,9 +242,9 @@ async function main(){
     await screenshot('00-settings');await evaluate("document.getElementById('setting-motion').click()");
     const frozen=(await state()).presentation.frames;await delay(500);assert.equal((await state()).presentation.frames,frozen,'motion setting freezes the cinemagraph');
     await evaluate("document.getElementById('setting-motion').click()");
-    await key('Escape');await key('Escape','keyUp');assert.equal((await state()).mode,'title');
+    await key('KeyB');await key('KeyB','keyUp');assert.equal((await state()).mode,'title');
     await evaluate("document.getElementById('title-controls').click()");await screenshot('00-controls');
-    await key('Escape');await key('Escape','keyUp');assert.equal((await state()).presentation.dialog,null);
+    await key('KeyB');await key('KeyB','keyUp');assert.equal((await state()).presentation.dialog,null);
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await delay(150);await screenshot('00-title-mobile');
     assert.equal(await evaluate("(()=>{const b=document.getElementById('title-settings').getBoundingClientRect();return b.bottom<innerHeight-20&&b.right<innerWidth;})()"),true,'mobile title menu fits in the viewport');
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});await delay(100);
@@ -229,12 +254,12 @@ async function main(){
     if(process.argv.includes('--minimal-ui')){
       assert.equal(await evaluate("document.querySelector('#loading,.cinema-top,.cinema-bottom,#chapter,#location,#timecode,#transition-text')===null"),true);
       assert.equal(await evaluate("getComputedStyle(document.getElementById('screen')).objectFit"),'cover');
-      // Space still works when the start button retains keyboard focus.
-      await key('Space');await key('Space','keyUp');
+      // Enter advances dialogue when the start button retains focus.
+      await key('Enter');await key('Enter','keyUp');
       await until(s=>s.introTime>=1.7,'first dialogue');
-      await key('Space');await key('Space','keyUp');
+      await key('Enter');await key('Enter','keyUp');
       assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');
-      await key('Space');await key('Space','keyUp');
+      await key('Enter');await key('Enter','keyUp');
       assert.ok((await state()).introTime>=6.8);
       await screenshot('minimal-01-dialogue');
       await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
@@ -244,7 +269,7 @@ async function main(){
     }
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),true);
     await screenshot('01-original-intro');
-    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
+    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
     await until(s=>s.mode==='game'&&s.time>2.2,'3D fade in');
     assert.equal(await evaluate("document.getElementById('screen').classList.contains('hidden')"),true);
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),false);
@@ -270,7 +295,7 @@ async function main(){
         const after=await state();assert.ok(Math.hypot(after.player.x-before.x,after.player.z-before.z)>.1,code+' moves');checkTorch(after);
       }
       await key('KeyC');await delay(350);checkTorch(await state());await screenshot('minimal-05-crouched-flashlight');await key('KeyC','keyUp');
-      await press('Tab');assert.equal((await state()).bagOpen,true);await screenshot('minimal-06-tab-inventory');await press('Escape');
+      await press('Tab');assert.equal((await state()).bagOpen,true);await screenshot('minimal-06-tab-inventory');await press('KeyB');
       await press('Space');await delay(200);const jumping=await state();assert.ok(jumping.player.jumpPrep>0||!jumping.player.grounded);checkTorch(jumping);await screenshot('minimal-07-jump');await delay(900);
       for(const [width,height] of [[390,844],[844,390]]){
         await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await delay(150);
@@ -344,7 +369,7 @@ async function main(){
       assert.equal(await evaluate("(()=>{const r=document.getElementById('inventory').getBoundingClientRect();return r.x>=0&&r.right<=innerWidth&&r.y>=0&&r.bottom<=innerHeight;})()"),true,'mobile bag fits');
       await screenshot('expansion-07-mobile-bag');
       await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
-      await press('Tab');await press('Escape');await evaluate("document.getElementById('retry').click()");
+      await press('Tab');await press('KeyB');await evaluate("document.getElementById('retry').click()");
       assert.deepEqual((await state()).inventory,{});assert.equal((await state()).player.weapon,null);
       assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
       Object.assign(evidence,{passed:true,crafted:crafted.inventory,station:crafted.station,rendering:crafted.rendering,errors,failed});
@@ -356,11 +381,11 @@ async function main(){
       const poses=[];
       const freezeAt=async(threshold,start=false)=>evaluate(`new Promise((resolve,reject)=>{
         const press=code=>{dispatchEvent(new KeyboardEvent('keydown',{code}));dispatchEvent(new KeyboardEvent('keyup',{code}));};
-        if(window.DEAD_SEOUL.snapshot().paused)press('Escape');if(${start})press('KeyQ');
-        function sample(){const s=window.DEAD_SEOUL.snapshot();if(s.player.attack>0&&s.player.attack<=${threshold}){press('Escape');resolve(true);}else if(s.player.attack===0)reject(new Error('Attack ended before sample'));else requestAnimationFrame(sample);}requestAnimationFrame(sample);
+        if(window.DEAD_SEOUL.snapshot().paused)press('KeyB');if(${start})press('KeyQ');
+        function sample(){const s=window.DEAD_SEOUL.snapshot();if(s.player.attack>0&&s.player.attack<=${threshold}){press('KeyB');resolve(true);}else if(s.player.attack===0)reject(new Error('Attack ended before sample'));else requestAnimationFrame(sample);}requestAnimationFrame(sample);
       })`);
       const capturePose=async(name)=>{
-        if(!(await state()).paused){await key('Escape');await key('Escape','keyUp');}
+        if(!(await state()).paused){await key('KeyB');await key('KeyB','keyUp');}
         await evaluate("document.getElementById('pause').style.visibility='hidden'");
         const s=await state();await screenshot(name);poses.push(s);
         assert.ok(s.crowbar.handErrors.every(e=>e<.025),'both wrists reach the handle');
@@ -379,15 +404,15 @@ async function main(){
       const follow=await capturePose('art-04-left-followthrough');
       assert.ok(wind.crowbar.pose.axis.x>.6&&follow.crowbar.pose.axis.x<-.6,'actual weapon crosses the body laterally');
       assert.ok(contact.crowbar.pose.axis.y<.12,'actual contact is horizontal');
-      await key('Escape');await key('Escape','keyUp');await until(s=>s.player.attack===0,'finish first swing');const finishTime=(await state()).time;await until(s=>s.time>finishTime+.3,'recovery');
+      await key('KeyB');await key('KeyB','keyUp');await until(s=>s.player.attack===0,'finish first swing');const finishTime=(await state()).time;await until(s=>s.time>finishTime+.3,'recovery');
       await freezeAt(.51,true);
       const reverse=await capturePose('art-05-left-windup');assert.ok(reverse.crowbar.pose.axis.x<-.6,'next swing starts from the other side');
-      await key('Escape');await key('Escape','keyUp');await until(s=>s.player.attack===0,'finish reverse swing');
+      await key('KeyB');await key('KeyB','keyUp');await until(s=>s.player.attack===0,'finish reverse swing');
       const samples=await evaluate("new Promise(resolve=>{const samples=[];function sample(){const s=window.DEAD_SEOUL.snapshot();samples.push({time:s.time,sources:s.lighting.sources});if(samples.length>=55)resolve(samples);else requestAnimationFrame(sample);}requestAnimationFrame(sample);})");
       assert.equal(train.lighting.shadowType,'PCFSoft');assert.equal(train.lighting.shadowLights,3);
       assert.ok(train.lighting.sources.filter(l=>l.kind==='faulty').some(l=>{const values=samples.map(s=>s.sources.find(x=>x.id===l.id).power);return Math.max(...values)-Math.min(...values)>.5;}),'local failed lights genuinely fluctuate during rendering');
       const freezeLamp=async(bright)=>evaluate(`new Promise(resolve=>{
-        const toggle=()=>{dispatchEvent(new KeyboardEvent('keydown',{code:'Escape'}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape'}));};
+        const toggle=()=>{dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB'}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB'}));};
         if(window.DEAD_SEOUL.snapshot().paused)toggle();
         function sample(){const s=window.DEAD_SEOUL.snapshot(),power=s.lighting.sources.find(l=>l.id==='t-west').power;
           if(${bright} ? power>.85 : power<.03){toggle();resolve(true);}else requestAnimationFrame(sample);
@@ -401,7 +426,7 @@ async function main(){
       assert.ok(lightingPixels.on>lightingPixels.off+12,'a failed lamp changes actual GPU floor illumination');
       assert.ok(lightingPixels.steadyOn>15&&lightingPixels.steadyOff>15,'the adjacent healthy fixture stays bright');
       assert.ok(Math.abs(lightingPixels.steadyOn-lightingPixels.steadyOff)<10,'flicker remains local to the failed fixture');
-      await key('Escape');await key('Escape','keyUp');
+      await key('KeyB');await key('KeyB','keyUp');
       await fs.writeFile(path.join(out,'art-motion-lighting.json'),JSON.stringify({poses,samples,lightingPixels},null,2));
     }
     if(process.argv.includes('--world')){
@@ -449,9 +474,9 @@ async function main(){
       await key('KeyE');await key('KeyE','keyUp');await until(s=>s.opening?.progress>.22,'door opening animation');
       assert.ok((await state()).crowbar.handErrors.every(e=>e<.025),'hands also reach the crowbar during door prying');
       await screenshot('crowbar-05-prying');
-      await key('Escape');await key('Escape','keyUp');
+      await key('KeyB');await key('KeyB','keyUp');
       const paused=await state();await delay(350);assert.equal((await state()).opening.progress,paused.opening.progress,'pause freezes the door animation');
-      await key('Escape');await key('Escape','keyUp');
+      await key('KeyB');await key('KeyB','keyUp');
       await until(s=>s.doors.find(d=>d.x===0).locked===false,'door released');
       assert.ok((await state()).doors.filter(d=>d.x!==0).every(d=>d.locked),'other doors remain locked');
       await screenshot('crowbar-06-open');
@@ -471,8 +496,8 @@ async function main(){
       assert.ok(Math.abs((await state()).player.y-2.8)<.02);await screenshot('crowbar-08-stairs');
       await key('ShiftLeft');await hold('KeyS',s=>s.room==='train'&&s.player.z>-.6,'return through opened door');await key('ShiftLeft','keyUp');
       assert.equal((await state()).player.weapon,'crowbar');
-      await key('Escape');await key('Escape','keyUp');await evaluate("document.getElementById('restart').click()");
-      await until(s=>s.mode==='intro','restart intro');await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
+      await key('KeyB');await key('KeyB','keyUp');await evaluate("document.getElementById('restart').click()");
+      await until(s=>s.mode==='intro','restart intro');await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
       await until(s=>s.mode==='game','restart game');
       const reset=await state();assert.equal(reset.player.weapon,null);assert.ok(reset.doors.every(d=>d.locked));
       assert.equal(reset.zombies.length,9);assert.ok(reset.zombies.every(z=>z.hp===100&&!z.alerted));
@@ -515,7 +540,7 @@ async function main(){
     await screenshot('05b-landing');await until(s=>s.player.landing===0,'landing recovery');
     await key('KeyQ');await key('KeyQ','keyUp');await until(s=>s.player.attack>0,'punch animation');
     await screenshot('06-punch');await until(s=>s.player.attack===0,'finish punch');
-    await key('Escape');await key('Escape','keyUp');
+    await key('KeyB');await key('KeyB','keyUp');
     assert.equal((await state()).paused,true);const pausedTime=(await state()).time;await delay(200);assert.equal((await state()).time,pausedTime);
     await evaluate("document.getElementById('resume').click()");assert.equal((await state()).paused,false);
     await key('Tab');await key('Tab','keyUp');assert.equal((await state()).bagOpen,true);
@@ -539,8 +564,8 @@ async function main(){
     assert.equal((await state()).zombie.x,dead.zombie.x);
     await key('ShiftLeft');await hold('KeyA',s=>s.zombie.corpseRemoved,'move corpse completely offscreen');await key('ShiftLeft','keyUp');
     assert.equal((await state()).zombie.corpseRemoved,true);
-    await key('Escape');await key('Escape','keyUp');await evaluate("document.getElementById('restart').click()");
-    await until(s=>s.mode==='intro','replay cinematic');await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
+    await key('KeyB');await key('KeyB','keyUp');await evaluate("document.getElementById('restart').click()");
+    await until(s=>s.mode==='intro','replay cinematic');await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
     await until(s=>s.mode==='game','reset 3D game');assert.equal((await state()).doorsLocked,true);assert.equal((await state()).zombie.hp,100);
     const result={initial,train,near,away,jumping,motion:{contactSamples,maxSlide,walkStart:walkSamples[0],walkEnd:walkSamples.at(-1),hitReaction},final:await state(),errors,failed};
     await fs.writeFile(path.join(out,'browser-results.json'),JSON.stringify(result,null,2));

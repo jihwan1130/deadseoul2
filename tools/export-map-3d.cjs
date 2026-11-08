@@ -177,13 +177,13 @@ async function main(){
       await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
       await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
     };
-    const press=async(code,key=code,keyCode=code==='Escape'?27:13)=>{
+    const press=async(code,key=code,keyCode=code==='KeyB'?27:13)=>{
       await send('Input.dispatchKeyEvent',{type:'keyDown',code,key,windowsVirtualKeyCode:keyCode});
       await send('Input.dispatchKeyEvent',{type:'keyUp',code,key,windowsVirtualKeyCode:keyCode});
     };
     await click('title-controls');
     assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'controls');
-    await press('Escape');
+    await press('KeyB');
     await click('title-settings');
     assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'settings');
     const audioBefore=await evaluate("document.getElementById('setting-audio').getAttribute('aria-pressed')");
@@ -196,23 +196,23 @@ async function main(){
     await click('setting-motion');
     const frozen=await evaluate('window.DeadSeoulPresentation.snapshot().frames');await delay(300);
     assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().frames'),frozen);
-    await press('Escape');
+    await press('KeyB');
     await evaluate("document.getElementById('title-controls').focus()");await press('Enter');
     assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'controls');
     assert.equal(await evaluate('window.DEAD_SEOUL.snapshot().mode'),'title','Enter on controls must not start the game');
-    await press('Escape');
+    await press('KeyB');
     await press('ArrowDown','ArrowDown',40);await press('Enter');
     assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'settings');
-    await press('Escape');
+    await press('KeyB');
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
     await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');await delay(250);
     const bounds=await evaluate("['start','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{x:r.x,y:r.y,right:r.right,bottom:r.bottom};})");
     assert.ok(bounds.every(r=>r.x>=-.5&&r.y>=-.5&&r.right<=390.5&&r.bottom<=844.5),'Mobile menu bounds: '+JSON.stringify(bounds));
-    await click('title-controls');assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'controls');await press('Escape');
+    await click('title-controls');assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'controls');await press('KeyB');
     await send('Emulation.setDeviceMetricsOverride',{width:1672,height:941,deviceScaleFactor:1,mobile:false});await delay(150);
     await click('start');
     assert.equal(await evaluate('window.DEAD_SEOUL.snapshot().mode'),'intro');
-    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
+    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
     let state;
     for(let i=0;i<100;i++){state=await evaluate('window.DEAD_SEOUL?.snapshot?.()');if(state?.mode==='game'&&state.time>1)break;await delay(250);}
     assert.equal(state.mode,'game');assert.equal(state.renderer,'3d');
@@ -233,7 +233,7 @@ async function main(){
       await evaluate("Object.assign(window.__mapInternals.simulation.player,{x:-17,z:.2})");
       await press('KeyE','e',69);await until(s=>s.uiPanel==='notice','notice overlay');
       assert.equal(await evaluate("document.querySelector('.notice-copy').textContent"),'지하철이 비상정거하여 문이 열리지 않을 시, 의자 아래의 쇠지렛대를 이용하여 지하철의 문을 열어야 합니다.');
-      await shot('notice');await press('Escape');
+      await shot('notice');await press('KeyB');
       await evaluate("Object.assign(window.__mapInternals.simulation.player,{x:-6,z:-1.4})");await press('KeyE','e',69);
       await until(s=>s.inventory.crowbar===1,'seat search');
       for(let i=0;i<4;i++){
@@ -263,13 +263,13 @@ async function main(){
       await press('Tab','Tab',9);
       await evaluate("document.querySelector('[data-slot-item=crowbar]').click();document.querySelector('[data-discard-item=crowbar]').click()");
       assert.equal((await snap()).player.weapon,null);
-      assert.ok(await evaluate("document.getElementById('bag-equipped').textContent.includes('맨손')"));await press('Escape');
+      assert.ok(await evaluate("document.getElementById('bag-equipped').textContent.includes('맨손')"));await press('KeyB');
       for(const [w,h] of [[390,844],[844,390],[1280,720]]){
         await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});await delay(200);
         await press('Tab','Tab',9);await until(s=>s.uiPanel==='bag','responsive bag');
         const bounds=await evaluate("(()=>{const p=document.getElementById('inventory').getBoundingClientRect();return{x:p.x,y:p.y,r:p.right,b:p.bottom};})()");
         assert.ok(bounds.x>=-1&&bounds.y>=-1&&bounds.r<=w+1&&bounds.b<=h+1,'dialog remains inside '+w+'x'+h);
-        await shot('inventory-'+w+'x'+h);await press('Escape');
+        await shot('inventory-'+w+'x'+h);await press('KeyB');
         assert.equal(await evaluate("(()=>{const r=document.querySelector('.hud-controls').getBoundingClientRect(),u=document.querySelector('.utility').getBoundingClientRect();return r.top<35&&r.left<35&&r.right<u.left;})()"),true,'controls stay at top left');
         await shot('hud-'+w+'x'+h);
       }

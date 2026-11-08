@@ -210,7 +210,7 @@ function click(id){nodes.get(id).listeners.click();}
     assert.equal(state().player.attack,0,'attack cannot overwrite jump');assert.equal(state().bagOpen,false);
     step(.30);assert.ok(state().player.jumpHeight>85,'jump reaches its apex');
     assert.equal(state().player.pose.contacts.length,0,'airborne feet never cast sole contact marks');
-    key('Escape');const frozenHeight=state().player.jumpHeight;step(.2);assert.equal(state().player.jumpHeight,frozenHeight,'pause freezes jump physics');key('Space');assert.equal(state().player.jumpHeight,frozenHeight);key('Escape');
+    key('KeyB');const frozenHeight=state().player.jumpHeight;step(.2);assert.equal(state().player.jumpHeight,frozenHeight,'pause freezes jump physics');key('Space');assert.equal(state().player.jumpHeight,frozenHeight);key('KeyB');
     step(.45);key('Space','keyup');assert.equal(state().player.jump,0);assert.equal(state().player.jumpHeight,0);
     assert.equal(state().player.pose.sheet,'studentIdle','landing returns to idle');
   }
@@ -221,8 +221,8 @@ function click(id){nodes.get(id).listeners.click();}
   key('Space');key('KeyQ');assert.equal(state().player.jump,0);assert.equal(state().player.attack,0,'bag blocks jump and attack');
   key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,bagX,'bag prevents movement');
   key('Tab');assert.equal(state().bagOpen,false);
-  key('Escape');assert.equal(state().paused,true);const pausedX=state().player.x;
-  key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,pausedX);key('Escape');assert.equal(state().paused,false);
+  key('KeyB');assert.equal(state().paused,true);const pausedX=state().player.x;
+  key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,pausedX);key('KeyB');assert.equal(state().paused,false);
   key('KeyW');step(5);key('KeyW','keyup');assert.ok(state().player.y>=555,'seat collision boundary');
   assert.equal(state().player.moving,false,'blocked movement stops walking');
   assert.equal(state().camera.y,state().player.y-54,'camera follows vertical movement');
@@ -248,10 +248,10 @@ function click(id){nodes.get(id).listeners.click();}
   const frameLayers=drawTrace.filter(d=>d.time===now).map(d=>d.layer),poleIndex=frameLayers.indexOf('pole-north-0');
   assert.ok(poleIndex>frameLayers.indexOf('actor'),'real canvas draw order places rod AFTER character');
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);
-  key('Space');assert.equal(state().introTime,1.7,'Space reaches the first dialogue');
-  key('Space');assert.equal(node('line').textContent,'아… 오늘도 똑같은 등교길. 너무 힘들다…','Space completes the current dialogue');
-  key('Space');assert.equal(state().introTime,6.8,'Space advances to the next dialogue');
-  key('Escape');assert.equal(state().mode,'game','Esc skips the entire cinematic');assert.equal(state().player.hp,100,'restarting resets health');
+  key('Enter');assert.equal(state().introTime,1.7,'Enter reaches the first dialogue');
+  key('Enter');assert.equal(node('line').textContent,'아… 오늘도 똑같은 등교길. 너무 힘들다…','Enter completes the current dialogue');
+  key('Enter');assert.equal(state().introTime,6.8,'Enter advances to the next dialogue');
+  key('KeyB');assert.equal(state().mode,'game','B skips the entire cinematic');assert.equal(state().player.hp,100,'restarting resets health');
   click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
   assert.ok(peakLight>.05,`walking past the platform practicals lights the character (peak ${peakLight})`);
   assert.ok(peakLight<=1,'character light stays normalised');
@@ -265,5 +265,5 @@ function click(id){nodes.get(id).listeners.click();}
   const canonicalPatches=bakedPatches.map(p=>p.data);
   assert.equal(canonicalPatches.length,219,'all source poses, including corpse, baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, Esc skip, jump, disabled Q, inventory and reset.`);
+  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Enter dialogue, B skip, jump, disabled Q, inventory and reset.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

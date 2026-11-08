@@ -6,7 +6,7 @@ import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-mo
 import {ZOMBIE_TYPES} from './zombie-types.mjs';
 import {BLACKOUT_ZONES,LIGHT_SOURCES,SIGHT,lampPower,darknessAt,sightAt,LIGHTING_SHADER} from './lighting-3d.mjs';
 import {heldCrowbarPose} from './crowbar-motion.mjs';
-import {createCameraRig} from './camera-3d.mjs';
+import {createCameraRig,createImpactFocus} from './camera-3d.mjs';
 
 /* Real meshes, articulated characters, depth testing and perspective projection.
  * No painted map or sprite sheet is used as gameplay geometry. */
@@ -20,7 +20,7 @@ export function createGame3D({canvas}) {
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;
   const scene=new THREE.Scene();scene.background=new THREE.Color('#000000');
   const camera=new THREE.PerspectiveCamera(38,640/360,.08,150),cameraRig=createCameraRig();
-  let cameraFrame,impactCameraBlend=0;
+  let cameraFrame,impactView={watching:false,blend:0};const impactFocus=createImpactFocus();
   const staticRoot=new THREE.Group();scene.add(staticRoot);
   const stationRoot=new THREE.Group();stationRoot.position.z=STATION_SHIFT;staticRoot.add(stationRoot);
   let buildRoot=staticRoot;
@@ -805,14 +805,14 @@ export function createGame3D({canvas}) {
     cameraFrame=cameraRig.sample(a,dt);
     const {position,target,fov}=cameraFrame;
     camera.position.set(position.x,position.y,position.z);camera.fov=fov;camera.updateProjectionMatrix();
-    const z=simulation.zombie,focus=!!z.leap||z.stunLeft>4.2;
-    impactCameraBlend=THREE.MathUtils.damp(impactCameraBlend,focus?1:0,9,dt);
+    const z=simulation.zombie;impactView=impactFocus.sample(a,z,dt,roomAt(a.x,a.z)===roomAt(z.x,z.z));
+    const impactCameraBlend=impactView.blend;
     const mid=(a.x+z.x)/2;
     camera.position.x=mix(camera.position.x,mid,impactCameraBlend);camera.position.z+=3*impactCameraBlend;
     camera.lookAt(mix(target.x,mid,impactCameraBlend),target.y,target.z);camera.updateMatrixWorld();
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);
   }
-  function resetView(){hitFlash=0;hitPoint=null;impactCameraBlend=0;cameraRig.reset(simulation.player);cameraMotionTime=simulation.time;student.root.visible=true;zombieModels.forEach(m=>{m.root.visible=m.shadow.visible=true;});updateCamera();}
+  function resetView(){hitFlash=0;hitPoint=null;impactFocus.reset();cameraRig.reset(simulation.player);cameraMotionTime=simulation.time;student.root.visible=true;zombieModels.forEach(m=>{m.root.visible=m.shadow.visible=true;});updateCamera();}
   function reset(){simulation.reset();resetView();}
   function respawn(){const restored=simulation.respawn();resetView();return restored;}
   const occlusionRay=new THREE.Ray(),occlusionHit=new THREE.Vector3(),occlusionTarget=new THREE.Vector3();
@@ -962,7 +962,7 @@ export function createGame3D({canvas}) {
           {name:'faulty-floor',x:-15,z:.8},{name:'steady-floor',x:0,z:.8},
           {name:'west',x:a.x-2,z:a.z+.45},{name:'east',x:a.x+2,z:a.z+.45},{name:'lit-safe',x:-6,z:.8}].map(p=>({...p,screen:probe(p.x,p.z),sight:sightAt(p.x,p.z,{...a,angle:student.facing},simulation.time,simulation.hallPower,simulation.trainPower)}))},
       rendering:{width:640,height:360,drawCalls:lastRenderStats.calls,triangles:lastRenderStats.triangles,passes:lastRenderStats.passes,camera:'perspective'},
-      camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,...cameraFrame},rig:{studentLegAngles:student.legs.map(l=>l.rotation.x),studentKneeAngles:student.knees.map(l=>l.rotation.x),studentScale:student.root.scale.toArray(),walkBlend:student.walkBlend,phase:a.gait,hip:student.hips.position.y,
+      camera:{x:camera.position.x,y:camera.position.y,z:camera.position.z,...cameraFrame,impactFocus:impactView},rig:{studentLegAngles:student.legs.map(l=>l.rotation.x),studentKneeAngles:student.knees.map(l=>l.rotation.x),studentScale:student.root.scale.toArray(),walkBlend:student.walkBlend,phase:a.gait,hip:student.hips.position.y,
         crouchBlend:student.crouchBlend,torsoLean:student.torso.rotation.x,feet:student.soles.map((p,i)=>{const v=p.getWorldPosition(new THREE.Vector3());return{x:v.x,y:v.y,z:v.z,contact:student.contacts&&student.contacts[i]};}),zombieHip:infected.hips.position.y,zombieFeet:infected.soles.map(p=>p.getWorldPosition(new THREE.Vector3()).toArray()),zombieTorso:[infected.torso.rotation.x,infected.torso.rotation.y,infected.torso.rotation.z]},time:simulation.time};
   }
   addEventListener('resize',fit);

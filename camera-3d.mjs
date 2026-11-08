@@ -28,3 +28,20 @@ export function createCameraRig(){
   }
   return {reset,cycle,sample};
 }
+
+// Keep a watched impact in frame instead of cancelling the wide shot on a timer.
+export function createImpactFocus(){
+  let watching=false,blend=0;
+  return{
+    reset(){watching=false;blend=0;},
+    sample(player,zombie,dt,sameRoom=true){
+      const leaping=!!zombie.leap,dx=zombie.x-player.x,dz=zombie.z-player.z,distance=Math.hypot(dx,dz);
+      if(leaping||zombie.stunLeft>4.2)watching=true;
+      const facing=(Math.sin(player.angle)*dx+Math.cos(player.angle)*dz)/Math.max(.001,distance);
+      if(!leaping&&(!sameRoom||player.hp<=0||zombie.hp<=0||zombie.departed||distance>15||distance<3.5||player.moving&&facing<.15))watching=false;
+      const target=leaping?1:watching?smooth(3.5,7,distance):0;
+      blend=mix(blend,target,1-Math.exp(-9*clamp(dt,0,.05)));
+      return{watching,blend};
+    }
+  };
+}

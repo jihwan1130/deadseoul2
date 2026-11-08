@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#080e13">
   <title>DEAD:SEOUL — 마지막 등교길</title>
   <link rel="stylesheet" href="style.css?v=0.9.1">
-  <link rel="stylesheet" href="game-3d.css?v=0.12.2">
-  <link rel="stylesheet" href="survivor-ui.css?v=0.12.2">
+  <link rel="stylesheet" href="game-3d.css?v=0.12.3">
+  <link rel="stylesheet" href="survivor-ui.css?v=0.12.3">
 </head>
 <body>
   <main id="app">
@@ -26,20 +26,20 @@
     </section>
     <section id="controls" class="modal title-dialog hidden" aria-label="조작 안내" role="dialog" aria-modal="true" aria-labelledby="controls-heading"><div class="paper-sheet">
       <button id="controls-close" class="corner-close" aria-label="조작 안내 닫기">×</button><p class="eyebrow">주머니 속 메모</p><h2 id="controls-heading">살아남는 방법</h2>
-      <dl class="control-list"><div><dt><kbd>↑ ← ↓ →</kbd></dt><dd>주변을 살핀다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C 누르기</kbd></dt><dd>몸을 낮춰 조용히 걷는다 · 좀비 정면은 위험</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>뛰어오른다</dd></div><div><dt><kbd>V</kbd></dt><dd>시점 전환 · 자동 / 입체 / 측면</dd></div><div><dt><kbd>O</kbd></dt><dd>후레쉬 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>상호작용 · 줍기 / 문 / 자판기 / 음료 마시기</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>ESC</kbd></dt><dd>잠시 멈춘다</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
+      <dl class="control-list"><div><dt><kbd>↑ ← ↓ →</kbd></dt><dd>주변을 살핀다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C 누르기</kbd></dt><dd>몸을 낮춰 조용히 걷는다 · 좀비 정면은 위험</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>뛰어오른다</dd></div><div><dt><kbd>V</kbd></dt><dd>시점 전환 · 자동 / 입체 / 측면</dd></div><div><dt><kbd>O</kbd></dt><dd>후레쉬 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>상호작용 · 줍기 / 문 / 자판기 / 음료 마시기</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>ENTER</kbd></dt><dd>대사와 안내를 넘긴다</dd></div><div><dt><kbd>B</kbd></dt><dd>전체 건너뛰기 · 닫기 · 잠시 멈추기</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
     </div></section>
     <section id="settings" class="modal title-dialog hidden" aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-heading"><div class="paper-sheet">
       <button id="settings-close" class="corner-close" aria-label="설정 닫기">×</button><p class="eyebrow">출발 전 확인</p><h2 id="settings-heading">설정</h2>
       <div class="setting-row"><span>소리</span><button id="setting-audio" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>시작 화면 움직임</span><button id="setting-motion" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>화면</span><button id="setting-fullscreen" class="ink-toggle">전체 화면</button></div><p class="setting-note">움직임을 끄면 서울의 풍경을 정지 화면으로 감상할 수 있습니다.</p><button id="settings-done" class="paper-action">돌아가기</button>
     </div></section>
     <section id="cinema" class="layer hidden" aria-label="도입부">
-      <div id="dialog" class="dialog hidden" aria-live="polite"><span id="speaker"></span><p id="line"></p><span class="dialog-dot">SPACE ▸</span></div>
+      <div id="dialog" class="dialog hidden" aria-live="polite"><span id="speaker"></span><p id="line"></p><span class="dialog-dot">ENTER ▸ · B 건너뛰기</span></div>
       <div id="eyelid-top" class="eyelid top"></div><div id="eyelid-bottom" class="eyelid bottom"></div>
       <div id="impact-flash"></div><div id="blackout"></div>
     </section>
     <section id="hud" class="layer hidden" aria-label="플레이 정보">
       <div class="hud-controls"><p class="control-hint metal-panel"><span><kbd>↑ ← ↓ →</kbd> 이동</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>SPACE</kbd> 점프</span><span><kbd>C</kbd> 은신</span><span id="flashlight-control" class="hidden"><kbd>O</kbd> 후레쉬</span><span><kbd>V</kbd> 시점</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
-      <div id="play-dialogue" class="play-dialogue hidden" role="status" aria-live="polite"><p id="play-line"></p><span id="play-dialogue-next" class="hidden">SPACE ▸</span></div>
+      <div id="play-dialogue" class="play-dialogue hidden" role="status" aria-live="polite"><p id="play-line"></p><span id="play-dialogue-next" class="hidden">ENTER ▸</span></div>
       <div id="switch-waypoint" class="switch-waypoint hidden" aria-label="객실 조명 스위치 위치"><span class="waypoint-copy">객실 조명 <strong id="switch-distance"></strong></span><span class="waypoint-arrow" aria-hidden="true"></span></div>
       <p id="toast" role="status"></p><p id="interact-prompt" class="hidden"></p><button id="search-corpse" class="hidden" aria-label="시체 수색하기">E (수색하기)</button>
     </section>
@@ -48,15 +48,15 @@
       <header class="dialog-heading"><img data-pixel-icon="bag" alt=""><h2 id="bag-heading">가방</h2><span class="name-divider">|</span><p>도윤의 소지품</p><button id="close-bag" class="pixel-close" aria-label="가방 닫기">×</button></header>
       <div class="inventory-body"><div class="inventory-left"><nav class="category-tabs" aria-label="아이템 분류"><button id="bag-items-tab" data-category="all" aria-pressed="true">전체</button><button data-category="consumable">소모품</button><button data-category="material">재료</button><button data-category="tool">도구</button></nav><div id="bag-items" class="slot-grid" aria-label="24칸 소지품"></div><p class="slot-count"><span id="bag-count">0</span> / 24칸</p></div><div id="bag-detail" class="inventory-detail" aria-live="polite"></div></div>
       <div id="bag-recipes" class="craft-drawer hidden"></div><p id="bag-feedback" class="bag-feedback" role="status"></p>
-      <footer class="dialog-footer"><div id="bag-equipped" class="footer-equipment"></div><button id="bag-craft-tab" class="pixel-button">제작</button><button id="bag-sort" class="pixel-button">정렬</button><span class="close-hint">[TAB / ESC] 닫기</span></footer>
+      <footer class="dialog-footer"><div id="bag-equipped" class="footer-equipment"></div><button id="bag-craft-tab" class="pixel-button">제작</button><button id="bag-sort" class="pixel-button">정렬</button><span class="close-hint">[TAB / B] 닫기</span></footer>
       <span id="inventory-crowbar" class="hidden"></span><span id="bag-vitals" class="sr-only"></span><span id="bag-workbench" class="hidden"></span>
     </aside>
     <section id="profile" class="survivor-dialog metal-panel hidden" role="dialog" aria-modal="true" aria-labelledby="profile-heading">
       <header class="dialog-heading"><span class="mini-portrait survivor-portrait"><img src="assets/ui/doyun-profile.png" alt=""></span><h2 id="profile-heading">프로필</h2><button id="close-profile" class="pixel-close" aria-label="프로필 닫기">×</button></header>
       <div class="profile-body"><div class="profile-art-column"><div class="profile-art metal-panel"><img id="profile-body-image" src="assets/ui/doyun-profile.png" alt="무기 없이 양손을 편히 내리고 서 있는 도윤"><span>생존자</span></div><div class="profile-trait metal-panel"><strong>학생</strong><p>평범했던 일상이 무너졌다.</p></div></div><div class="profile-info"><h3>도윤 <span class="name-divider">|</span> <small>학생</small></h3><h4>생존 상태</h4><div id="profile-vitals"></div><h4>장비</h4><div id="profile-equipment"></div></div></div>
-      <footer class="dialog-footer"><p>도윤의 현재 상태와 장비를 확인하세요.</p><span>[ESC] 닫기</span></footer>
+      <footer class="dialog-footer"><p>도윤의 현재 상태와 장비를 확인하세요.</p><span>[B] 닫기</span></footer>
     </section>
-    <section id="notice-view" class="survivor-dialog notice-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="notice-heading"><article class="emergency-paper"><span class="paper-fold"></span><h2 id="notice-heading">[지하철 비상 하차 안내문]</h2><p class="notice-copy">비상 정차 등으로 출입문이 열리지 않을 경우, 객실 의자 아래에 비치된 손전등과 비상 탈출 도구를 찾아 이용해 주시기 바랍니다. 주변의 안전을 확인한 후 침착하게 행동해 주십시오.</p><button id="close-notice" class="pixel-button">닫기 <small>[ESC]</small></button></article></section>
+    <section id="notice-view" class="survivor-dialog notice-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="notice-heading"><article class="emergency-paper"><span class="paper-fold"></span><h2 id="notice-heading">[지하철 비상 하차 안내문]</h2><p class="notice-copy">비상 정차 등으로 출입문이 열리지 않을 경우, 객실 의자 아래에 비치된 손전등과 비상 탈출 도구를 찾아 이용해 주시기 바랍니다. 주변의 안전을 확인한 후 침착하게 행동해 주십시오.</p><button id="close-notice" class="pixel-button">닫기 <small>[ENTER / B]</small></button></article></section>
     <section id="pause" class="modal hidden"><div class="paper-sheet"><p class="eyebrow">잠시 멈춤</p><h2>숨을 고른다.</h2><button id="resume" class="paper-action">계속하기</button><button id="restart" class="paper-action">도입부 다시 보기</button><button id="back-title" class="paper-action">시작 화면으로</button></div></section>
     <section id="gameover" class="modal hidden"><div class="paper-sheet"><p class="eyebrow danger">GAME OVER</p><h2>등교길은 여기서 멈췄다.</h2><p id="death-return">처음부터 다시 시작합니다.</p><button id="retry" class="paper-action">다시 시도</button><button id="over-title" class="paper-action">시작 화면으로</button></div></section>
     <div class="utility"><button id="audio-toggle" aria-label="소리 켜기/끄기" aria-pressed="false">소리 켜짐</button><button id="fullscreen" aria-label="전체 화면">전체 화면</button></div>
@@ -64,9 +64,9 @@
   </main>
   <script src="pixel-grid.js?v=0.1.3"></script>
   <script src="world-physics.js?v=0.1.7"></script>
-  <script src="presentation.js?v=0.10.0"></script>
-  <script src="survivor-ui.js?v=0.12.2"></script>
-  <script src="horror-audio.js?v=0.12.2"></script>
-  <script src="game.js?v=0.12.2"></script>
+  <script src="presentation.js?v=0.12.3"></script>
+  <script src="survivor-ui.js?v=0.12.3"></script>
+  <script src="horror-audio.js?v=0.12.3"></script>
+  <script src="game.js?v=0.12.3"></script>
 </body>
 </html>
