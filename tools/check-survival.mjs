@@ -44,8 +44,8 @@ const hidden=createSimulation({stationZombies:false});Object.assign(hidden.playe
 step(hidden,.2,keys('KeyC'));assert.equal(hidden.zombie.alerted,false,'walls block frontal detection');
 const search=encounter(Math.PI);step(search,.1);const last={...search.zombie.lastKnown};
 Object.assign(search.player,{x:15,z:0});step(search,.5,keys('KeyC'));
-assert.deepEqual(search.zombie.lastKnown,last,'hidden position does not leak into pursuit');assert.equal(search.zombie.alerted,true,'hiding does not instantly erase alert');
-step(search,SURVIVAL.searchTime+.2,keys('KeyC'));assert.equal(search.zombie.alerted,false,'search eventually ends');
+assert.deepEqual(search.zombie.lastKnown,{x:search.player.x,z:search.player.z},'once seen, the zombie keeps following the player');assert.equal(search.zombie.alerted,true,'hiding does not erase pursuit');
+step(search,SURVIVAL.searchTime+.2,keys('KeyC'));assert.equal(search.zombie.alerted,true,'pursuit persists beyond the old search timeout');
 const station=createSimulation();Object.assign(station.player,{x:5,z:stationZ(-8),surface:'platform'});
 for(const z of station.zombies)Object.assign(z,{angle:0,x:5,z:stationZ(-7)});
 step(station,.1,keys('KeyC'));assert.ok(station.zombies.every(z=>!z.alerted),'station arrival does not bypass crouch rules');

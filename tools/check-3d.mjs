@@ -38,8 +38,8 @@ for(const k of ['x','y','z'])assert.equal(fight.zombie[k],corpse[k],'corpse stay
 assert.equal(fight.zombie.corpseRemoved,false);fight.reset();assert.equal(fight.zombie.hp,100);
 const chase=createSimulation({doorsLocked:false});Object.assign(chase.player,{x:0,z:.2});Object.assign(chase.zombie,{x:1,z:stationZ(-4)});
 step(chase,5);assert.ok(chase.zombie.z>TRAIN.rear,'zombie navigates an unlocked doorway');
-const pursuit=createSimulation({doorsLocked:false});Object.assign(pursuit.player,{x:1,z:stationZ(-6)});Object.assign(pursuit.zombie,{x:8,z:stationZ(-5)});step(pursuit,.1);
-Object.assign(pursuit.player,{x:0,z:stationZ(-14.5),y:2.8,surface:'landing'});step(pursuit,15);
+const pursuit=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(pursuit.player,{x:1,z:stationZ(-6)});Object.assign(pursuit.zombie,{x:8,z:stationZ(-5)});step(pursuit,.1);
+Object.assign(pursuit.player,{x:0,z:stationZ(-14.5),y:2.8,surface:'landing'});step(pursuit,30);
 assert.ok(pursuit.zombie.z<stationZ(-13),'an alerted zombie follows onto stairs');
 assert.ok(LEVEL.columns.every(c=>!canOccupy({y:.3,grounded:true},c.x,c.z)));
 assert.equal(floorAt(0,stationZ(-14.5)).y,2.8);

@@ -16,7 +16,7 @@ for(const zombie of [false,true])for(const run of [0,.5,1])for(let i=0;i<400;i++
     if(foot.contact)assert.ok(low<.025,'stance foot stays close to the floor');
   }
   const f=footCycle(phase,run,zombie),next=footCycle(phase+eps,run,zombie);
-  if(f.contact&&next.contact){const advance=(zombie?MOTION.zombieCycle:MOTION.walkCycle+(MOTION.runCycle-MOTION.walkCycle)*run)*eps;assert.ok(Math.abs(next.z-f.z+advance)<1e-8,'stance foot remains at a fixed world position while the body advances');}
+  if(f.contact&&next.contact){const advance=(zombie?MOTION.zombieCycle+(MOTION.zombieRunCycle-MOTION.zombieCycle)*run:MOTION.walkCycle+(MOTION.runCycle-MOTION.walkCycle)*run)*eps;assert.ok(Math.abs(next.z-f.z+advance)<1e-8,'stance foot remains at a fixed world position while the body advances');}
 }
 for(const run of [0,1]){
   const before=footCycle(1-eps,run),after=footCycle(0,run);

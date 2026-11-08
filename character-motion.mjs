@@ -1,6 +1,6 @@
 /* Foot trajectories in character-local metres; two-bone IK keeps soles planted. */
 export const LEG=Object.freeze({scale:.9,upper:.36,lower:.36,hipHeight:.81,hipOffset:.04});
-export const MOTION=Object.freeze({walkSpeed:1.8,runSpeed:4.3,walkCycle:1.25*LEG.scale,runCycle:2*LEG.scale,zombieCycle:.9*LEG.scale,preparation:.1,landing:.2});
+export const MOTION=Object.freeze({walkSpeed:1.8,runSpeed:4.3,walkCycle:1.25*LEG.scale,runCycle:2*LEG.scale,zombieCycle:.9*LEG.scale,zombieRunCycle:1.45,preparation:.1,landing:.2});
 export const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 export const mix=(a,b,t)=>a+(b-a)*t;
 export function smooth(a,b,v){const t=clamp((v-a)/(b-a));return t*t*(3-2*t);}
@@ -12,14 +12,14 @@ export function solveLeg(y,z){
 }
 export function footCycle(phase,run=0,zombie=false){
   phase=((phase%1)+1)%1;
-  const stance=zombie?.7:mix(.62,.4,run),cycle=zombie?MOTION.zombieCycle:mix(MOTION.walkCycle,MOTION.runCycle,run),stride=cycle*stance,half=stride/2;
+  const stance=zombie?mix(.7,.5,run):mix(.62,.4,run),cycle=zombie?mix(MOTION.zombieCycle,MOTION.zombieRunCycle,run):mix(MOTION.walkCycle,MOTION.runCycle,run),stride=cycle*stance,half=stride/2;
   if(phase<stance){
     const u=phase/stance;
     return{z:half-stride*u,y:.052,contact:true,pitch:-.11*(1-smooth(0,.2,u))+.22*smooth(.78,1,u)};
   }
   const u=(phase-stance)/(1-stance),u2=u*u,u3=u2*u,tangent=-cycle*(1-stance);
   return{z:(2*u3-3*u2+1)*(-half)+(-2*u3+3*u2)*half+(2*u3-3*u2+u)*tangent,
-    y:.052+Math.pow(Math.sin(Math.PI*u),1.7)*(zombie?.075:mix(.13,.25,run)),contact:false,pitch:-.15*Math.sin(Math.PI*u)};
+    y:.052+Math.pow(Math.sin(Math.PI*u),1.7)*(zombie?mix(.075,.18,run):mix(.13,.25,run)),contact:false,pitch:-.15*Math.sin(Math.PI*u)};
 }
 export function gaitPose(phase,blend=1,run=0,zombie=false){
   const feet=[footCycle(phase,run,zombie),footCycle(phase+(zombie?.48:.5),run,zombie)];

@@ -159,7 +159,7 @@ function click(id){nodes.get(id).listeners.click();}
   click('start');assert.equal(state().mode,'intro');
   step(3);assert.equal(node('speaker').textContent,'도윤 · 혼잣말');assert.match(node('line').textContent,/오늘도/);
   step(9.3);assert.ok(parseFloat(node('eyelid-top').style.height)>20,'drowsy eyelid closes');
-  step(7);assert.match(node('location').textContent,/지하/,'tunnel precedes emergency');
+  step(7);assert.ok(state().introTime>18&&state().introTime<22,'tunnel precedes emergency');
   step(4);assert.equal(node('speaker').textContent,'차내 비상 방송');
   step(9);assert.equal(Number(node('blackout').style.opacity),1,'collision goes black');
   step(4);assert.equal(state().mode,'game','full cinematic transitions into gameplay');
@@ -214,8 +214,8 @@ function click(id){nodes.get(id).listeners.click();}
     step(.45);key('Space','keyup');assert.equal(state().player.jump,0);assert.equal(state().player.jumpHeight,0);
     assert.equal(state().player.pose.sheet,'studentIdle','landing returns to idle');
   }
-  key('KeyQ');step(.05);assert.ok(state().player.attack>0);assert.equal(state().player.pose.sheet,'studentAction','Q punches');
-  key('Space');assert.equal(state().player.jump,0,'jump cannot cancel an attack');step(.65);
+  key('KeyQ');step(.05);assert.equal(state().player.attack,0,'Q attack binding is removed');
+  key('KeyQ','keyup');assert.equal(state().player.pose.sheet,'studentIdle');
   const jumpX=state().player.x;key('KeyD');key('Space');step(.3);assert.ok(state().player.x>jumpX+30,'jump retains planar movement');key('KeyD','keyup');step(.5);
   key('Tab');assert.equal(state().bagOpen,true);const bagX=state().player.x;
   key('Space');key('KeyQ');assert.equal(state().player.jump,0);assert.equal(state().player.attack,0,'bag blocks jump and attack');
@@ -235,25 +235,9 @@ function click(id){nodes.get(id).listeners.click();}
   assert.ok(state().player.x>1605,'walking through the gangway reaches other car');assert.equal(state().player.z,0);
   const zombieBefore=state().zombie.x;step(1);assert.ok(state().zombie.x<zombieBefore,'zombie tracks nearby player');
   key('KeyD');step(1);key('KeyD','keyup');
-  for(let n=0;n<12&&state().zombie.hp>0&&state().mode==='game';n++){key('KeyQ');step(.65);}
-  assert.ok(state().punchHits>0,'fist attack hits and staggers zombie');
-  assert.ok(state().zombie.hp<100,'zombie loses health');
-  assert.equal(state().zombie.hp,0,'combat kills the zombie');
-  assert.equal(state().zombie.pose.sheet,'zombieCorpse','death renders an actual corpse sprite');
-  const death={x:state().zombie.x,y:state().zombie.y,z:state().zombie.z};
-  step(5);
-  assert.equal(state().zombie.corpseRemoved,false,'corpse never expires while still visible');
-  assert.deepEqual({x:state().zombie.x,y:state().zombie.y,z:state().zombie.z},death,'corpse stays at its death location');
-  key('KeyA');key('ShiftLeft');
-  for(let i=0;i<150&&death.x-state().player.x<810;i++)step(.05);
-  assert.equal(state().zombie.corpseRemoved,false,'partly visible corpse at viewport edge stays present');
-  step(.35);key('KeyA','keyup');key('ShiftLeft','keyup');
-  assert.equal(state().zombie.corpseRemoved,true,'corpse is removed after its whole silhouette leaves camera view');
-  assert.equal(state().zombie.pose,null,'removed corpse no longer renders');
-  key('KeyD');key('ShiftLeft');
-  for(let i=0;i<150&&death.x-state().player.x>100;i++)step(.05);
-  key('KeyD','keyup');key('ShiftLeft','keyup');
-  assert.equal(state().zombie.corpseRemoved,true,'corpse stays removed when returning');
+  for(let n=0;n<3;n++){key('KeyQ');step(.2);key('KeyQ','keyup');}
+  assert.equal(state().punchHits,0,'removed Q input never deals damage');
+  assert.equal(state().zombie.hp,100,'Q cannot hurt the nearby zombie');
   assert.equal(enemyBars.length,0,'damaged zombies never draw an overhead health bar');
   click('retry');
   assert.equal(state().zombie.hp,100);assert.equal(state().zombie.corpseRemoved,false,'new game resets corpse lifecycle');
@@ -263,7 +247,11 @@ function click(id){nodes.get(id).listeners.click();}
   assert.ok(state().player.occluders.includes('pole-north-0'),'upper seat character is occluded by foreground pole');
   const frameLayers=drawTrace.filter(d=>d.time===now).map(d=>d.layer),poleIndex=frameLayers.indexOf('pole-north-0');
   assert.ok(poleIndex>frameLayers.indexOf('actor'),'real canvas draw order places rod AFTER character');
-  click('back-title');assert.equal(state().mode,'title');click('start');step(.2);click('skip');assert.equal(state().mode,'game','skip transitions cleanly');assert.equal(state().player.hp,100,'restarting resets health');
+  click('back-title');assert.equal(state().mode,'title');click('start');step(.2);
+  key('Space');assert.equal(state().introTime,1.7,'Space reaches the first dialogue');
+  key('Space');assert.equal(node('line').textContent,'아… 오늘도 똑같은 등교길. 너무 힘들다…','Space completes the current dialogue');
+  key('Space');assert.equal(state().introTime,6.8,'Space advances to the next dialogue');
+  key('Escape');assert.equal(state().mode,'game','Esc skips the entire cinematic');assert.equal(state().player.hp,100,'restarting resets health');
   click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
   assert.ok(peakLight>.05,`walking past the platform practicals lights the character (peak ${peakLight})`);
   assert.ok(peakLight<=1,'character light stays normalised');
@@ -277,6 +265,5 @@ function click(id){nodes.get(id).listeners.click();}
   const canonicalPatches=bakedPatches.map(p=>p.data);
   assert.equal(canonicalPatches.length,219,'all source poses, including corpse, baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 9 PNGs, 219 poses, stationary corpse persistence, partial visibility, offscreen removal and no reappearance, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, jump, combat, inventory and reset.`);
-  console.log('Visual/audio playback not validated: no connected browser in this session.');
+  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, Esc skip, jump, disabled Q, inventory and reset.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

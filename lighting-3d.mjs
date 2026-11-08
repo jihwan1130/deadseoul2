@@ -22,6 +22,7 @@ export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.75,nearFade:1.5,ou
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const fract=x=>x-Math.floor(x);
 export function lampPower(l,time=0){
+  if(l.room==='train'&&l.kind!=='live')return 0;
   if(l.kind==='off')return 0;
   if(l.kind==='live')return 1;
   const phase=((time+l.seed*.71)%10.7+10.7)%10.7;
@@ -29,21 +30,21 @@ export function lampPower(l,time=0){
   const noise=fract(Math.sin(Math.floor(time*9)+l.seed*17.17)*43758.5453);
   return .012+.988*burst*(noise<.3?.025:noise<.5?.3:1);
 }
-export function illuminationAt(x,z,time=0,hallPower=true){
+export function illuminationAt(x,z,time=0,hallPower=true,trainPower=true){
   let light=0;const room=z>=-3.5?'train':'station';
-  for(const l of LIGHT_SOURCES){if(l.room!==room||(l.hall&&!hallPower))continue;
+  for(const l of LIGHT_SOURCES){if(l.room!==room||(l.hall&&!hallPower)||(l.room==='train'&&!trainPower))continue;
     const r2=((x-l.x)/l.rx)**2+((z-l.z)/l.rz)**2;
     light+=lampPower(l,time)*Math.exp(-3.4*r2)*(1-smooth(.75,1.25,Math.sqrt(r2)))*1.35;
   }
   return Math.min(1,light);
 }
-export function darknessAt(x,z,time=0,hallPower=true){return 1-smooth(.025,.32,illuminationAt(x,z,time,hallPower));}
-export function sightAt(x,z,player,time=0,hallPower=true){
+export function darknessAt(x,z,time=0,hallPower=true,trainPower=true){return 1-smooth(.025,.32,illuminationAt(x,z,time,hallPower,trainPower));}
+export function sightAt(x,z,player,time=0,hallPower=true,trainPower=true){
   const dx=x-player.x,dz=z-player.z,d=Math.hypot(dx,dz);
   const dot=(dx*Math.sin(player.angle)+dz*Math.cos(player.angle))/Math.max(d,.00001);
   const cone=smooth(SIGHT.outerCos,SIGHT.innerCos,dot)*(1-smooth(SIGHT.fadeStart,SIGHT.range,d));
   const close=.65*(1-smooth(SIGHT.near,SIGHT.nearFade,d));
-  return .018+.982*(1-darknessAt(x,z,time,hallPower)*(1-Math.max(cone,close)*(player.flashlightOn===false?0:1)));
+  return .018+.982*(1-darknessAt(x,z,time,hallPower,trainPower)*(1-Math.max(cone,close)*(player.flashlightOn===false?0:1)));
 }
 // Shared fixture data keeps the CPU and GPU visibility fields in agreement.
 const gl=n=>Number(n).toFixed(6);

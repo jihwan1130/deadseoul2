@@ -1,4 +1,24 @@
 /* Worn pixel-metal survival panels, shared by HUD, bag and profile. */
+#app[data-mode="intro"] #screen{object-fit:cover}
+#cinema .dialog{bottom:5%}
+.play-dialogue{position:absolute;bottom:6%;left:50%;transform:translateX(-50%);width:min(720px,90%);padding:18px 24px;background:linear-gradient(100deg,#10191ce8,#172124d9);border-left:2px solid #a6ad99;color:#e0dfcf;pointer-events:none}
+.play-dialogue p{font-size:clamp(14px,1.5vw,20px);line-height:1.85;margin:0;white-space:pre-line;word-break:keep-all}
+#play-dialogue-next{display:block;text-align:right;margin-top:7px;font:10px monospace;color:#b0b7a4}
+#play-dialogue:not(.hidden)~#interact-prompt{bottom:calc(6% + 140px)}
+#hud.death-scene .hud-controls,#hud.death-scene #interact-prompt,#hud.death-scene #toast,#hud.death-scene #search-corpse{display:none!important}
+#hud.death-scene{box-shadow:inset 0 0 100px 25px #590e0d66}
+.switch-waypoint{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none;z-index:5;color:#f2dfae;filter:drop-shadow(0 2px 3px #000)}
+.waypoint-copy{padding:6px 9px;border:1px solid #ae9763;background:#151c19e8;white-space:nowrap;font:11px 'Malgun Gothic',sans-serif}
+.waypoint-copy strong{display:block;text-align:center;margin-top:3px;font:700 17px monospace;letter-spacing:1px}
+.waypoint-arrow{width:22px;height:18px;background:#edce79;clip-path:polygon(0 0,100% 50%,0 100%,24% 50%);transform:rotate(var(--waypoint-angle,90deg));animation:breathe 1.5s infinite}
+#hud.death-scene #switch-waypoint{display:none!important}
+@media(max-width:700px){.play-dialogue{bottom:5%;padding:13px 16px}.play-dialogue p{font-size:14px}}
+.hud-controls{position:absolute;left:28px;top:22px;right:280px;width:fit-content;max-width:620px;pointer-events:none}
+.hud-controls .control-hint{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:5px 9px;font-size:10px;line-height:2;clip-path:none}
+.hud-controls .control-hint>span{white-space:nowrap}
+.hud-controls .control-hint kbd{margin-left:0}
+.hud-controls #stealth-status,.hud-controls #sight-status{white-space:normal}
+@media(max-width:700px){.hud-controls{top:10px;left:10px;right:118px;max-width:calc(100% - 128px)}.hud-controls .control-hint{gap:3px 8px;padding:3px;font-size:9px;border-width:7px}.hud-controls .control-hint kbd{font-size:9px;padding:0 3px}#cinema .dialog{bottom:4%}.dialog-dot{font-size:9px}}
 :root{--ui-ivory:#e8dfc2;--ui-muted:#a9ad92;--ui-gold:#d2a448;--ui-teal:#73b3b4;--ui-edge:#747c61}
 .metal-panel{border:10px solid transparent;border-image:url('assets/ui/metal-frame.svg') 12 / 10px / 0 stretch;background-color:#20271f;background-image:repeating-linear-gradient(135deg,transparent 0 14px,#8f947807 15px,transparent 16px 27px);color:var(--ui-ivory);border-radius:0}
 .hud-top{padding:24px 28px;align-items:flex-start}.survivor-strip{display:grid;grid-template-columns:58px minmax(0,1fr);gap:7px 10px;width:322px;padding:5px 7px 10px;pointer-events:auto;text-align:left;background-size:auto}

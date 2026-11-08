@@ -44,7 +44,7 @@ async function main(){
     const shot=async(name)=>{const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
-    await until(s=>s?.ready);await evaluate("document.getElementById('start').click();document.getElementById('skip').click()");
+    await until(s=>s?.ready);await evaluate("document.getElementById('start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
     await until(s=>s?.mode==='game'&&s.time>2.4);
     const initial=await state();assert.equal(initial.rendering.camera,'perspective');assert.equal(initial.camera.shot,'side');
     await shot('01-train-side');

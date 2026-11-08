@@ -41,15 +41,24 @@
   const silhouette = document.createElement('canvas'), qctx = silhouette.getContext('2d');
   let lights = [];
   let ready = false, mode = 'title', elapsed = 0, last = performance.now();
-  let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0;
+  let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0,deathTime=0;
   let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
   let introEvents = new Set(), currentLine = '', lineSince = 0;
+  const introDialogue = [
+    {start:1.7,end:6.8,speaker:'도윤 · 혼잣말',text:'아… 오늘도 똑같은 등교길. 너무 힘들다…'},
+    {start:6.8,end:11.3,speaker:'도윤 · 혼잣말',text:'어제 조금만 일찍 잘 걸… 너무 피곤해…'},
+    {start:11.3,end:15.5,speaker:'도윤',text:'한 정거장만… 눈 좀 붙이자…'},
+    {start:15.5,end:19.6,speaker:'도윤',text:'…꾸벅.  …꾸벅.'},
+    {start:22,end:25.1,speaker:'차내 비상 방송',text:'승객 여러분께 안내 말씀드립니다.',emergency:true},
+    {start:25.1,end:29,speaker:'차내 비상 방송',text:'열차 내에 문제가 발생하여 급정거합니다. 손잡이를 꼭 잡아 주십시오!',emergency:true},
+    {start:29,end:30.7,speaker:'도윤',text:'어…? 잠깐, 뭐야—!',emergency:true}
+  ];
   let introTexture, gameSeconds = 0, gameFade = 0;
   let muted = false;
   try { muted = localStorage.getItem('deadseoul-muted') === '1'; } catch (_) {}
 
   class Sound {
-    constructor() { this.context = null; this.master = null; this.rail = null; this.nextClack = 0; this.nextAlarm = 0; }
+    constructor() { this.context = null; this.master = null; this.rail = null; this.nextClack = 0; this.nextAlarm = 0; this.counts={steps:0,zombieSteps:0,zombieGroans:0};this.voices=new Map();this.voiceState='idle'; }
     async unlock() {
       try {
         if (!this.context) {
@@ -57,8 +66,15 @@
           if (!Audio) return;
           this.context = new Audio();
           this.master = this.context.createGain();
-          this.master.gain.value = muted ? 0 : 0.65;
-          this.master.connect(this.context.destination);
+          this.master.gain.value = muted ? 0 : window.DeadSeoulHorrorAudio.MASTER;
+          const limiter=this.context.createDynamicsCompressor();limiter.threshold.value=-6;limiter.knee.value=10;limiter.ratio.value=12;limiter.attack.value=.004;limiter.release.value=.2;
+          this.master.connect(limiter).connect(this.context.destination);
+          this.horror=window.DeadSeoulHorrorAudio.create(this.context,this.master);
+          this.voiceState='loading';
+          fetch('assets/audio/zombie_1.mp3?v=0.12.2').then(r=>{if(!r.ok)throw new Error('Zombie audio '+r.status);return r.arrayBuffer();}).then(b=>this.context.decodeAudioData(b)).then(buffer=>{
+            this.zombieClip=buffer;let peak=0;for(let ch=0;ch<buffer.numberOfChannels;ch++){const samples=buffer.getChannelData(ch);for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));}
+            this.voiceNormalize=Math.min(2,.85/Math.max(.01,peak));this.voiceState='ready';
+          }).catch(error=>{this.voiceState='error';console.warn(error);});
           const buffer = this.context.createBuffer(1, this.context.sampleRate * 3, this.context.sampleRate);
           const data = buffer.getChannelData(0); let brown = 0;
           for (let i = 0; i < data.length; i++) { brown = (brown + (Math.random() * 2 - 1) * .025) / 1.025; data[i] = brown * 5; }
@@ -72,8 +88,7 @@
     }
     setMuted(value) {
       muted = value;
-      if (this.master) this.master.gain.setTargetAtTime(value ? 0 : .65, this.context.currentTime, .04);
-      if (value && 'speechSynthesis' in window) speechSynthesis.cancel();
+      if (this.master) this.master.gain.setTargetAtTime(value ? 0 : window.DeadSeoulHorrorAudio.MASTER, this.context.currentTime, .04);
       try { localStorage.setItem('deadseoul-muted', value ? '1' : '0'); } catch (_) {}
       updateAudioLabel();
     }
@@ -87,25 +102,46 @@
       gain.gain.exponentialRampToValueAtTime(.0001, t + duration);
       oscillator.connect(gain).connect(this.master); oscillator.start(t); oscillator.stop(t + duration + .02);
     }
-    noise(duration, volume, frequency) {
+    noise(duration, volume, frequency, pan=0) {
       if (!this.context) return;
       const c = this.context, t = c.currentTime, buffer = c.createBuffer(1, Math.ceil(c.sampleRate * duration), c.sampleRate);
       const data = buffer.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 2);
       const source = c.createBufferSource(), gain = c.createGain(), filter = c.createBiquadFilter();
       source.buffer = buffer; filter.type = 'lowpass'; filter.frequency.value = frequency; gain.gain.value = volume;
-      source.connect(filter).connect(gain).connect(this.master); source.start(t);
+      source.connect(filter).connect(gain);
+      if(c.createStereoPanner){const panner=c.createStereoPanner();panner.pan.value=clamp(pan,-1,1);gain.connect(panner).connect(this.master);}else gain.connect(this.master);
+      source.start(t);
     }
-    speak() {
-      if (muted || !('speechSynthesis' in window)) return;
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance('승객 여러분께 안내 말씀 드립니다. 열차 내에 문제가 발생하여 급정거합니다. 손잡이를 꼭 잡아 주십시오.');
-      u.lang = 'ko-KR'; u.rate = 1.05; u.pitch = .8; u.volume = .65;
-      const voice = speechSynthesis.getVoices().find(v => v.lang.startsWith('ko'));
-      if (voice) u.voice = voice;
-      speechSynthesis.speak(u);
+    footstep(running=false,quiet=false){
+      this.counts.steps++;
+      const volume=quiet?.015:running?.13:.085;
+      this.noise(.11,volume,quiet?440:1100);this.tone(running?145:120,.09,volume*.5,'sine',55);
     }
-    stopSpeech() { if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+    zombieSound(event,listener){
+      if(!this.context)return;
+      const distance=Math.hypot(event.x-listener.x,event.z-listener.z),volume=Math.max(0,1-distance/28)**2,pan=(event.x-listener.x)/9;
+      if(event.type==='zombie-step'){this.counts.zombieSteps++;this.noise(.19,.13*volume,480,pan);return;}
+      if(!this.zombieClip)return;
+      const id=event.id??0,old=this.voices.get(id),aggressive=event.type==='zombie-roar';
+      if(old){if(!aggressive||old.aggressive)return;old.gain.gain.setTargetAtTime(0,this.context.currentTime,.02);old.source.stop(this.context.currentTime+.08);}
+      const source=this.context.createBufferSource(),gain=this.context.createGain(),panner=this.context.createStereoPanner();source.buffer=this.zombieClip;
+      const voice={source,gain,panner,aggressive,x:event.x,z:event.z};
+      source.connect(gain).connect(panner).connect(this.master);gain.gain.value=(aggressive?.65:.4)*Math.max(0,1-distance/38)**1.35*this.voiceNormalize;panner.pan.value=clamp(pan,-1,1);
+      source.onended=()=>{if(this.voices.get(id)===voice)this.voices.delete(id);source.disconnect();gain.disconnect();panner.disconnect();};
+      this.voices.set(id,voice);this.counts.zombieGroans++;source.start();
+
+    }
+    updateZombieVoices(actors,listener){
+      if(!this.context||!this.voices.size)return;const t=this.context.currentTime;
+      for(const [id,voice] of this.voices){
+        const actor=actors?.find(a=>a.id===id&&a.active);
+        if(!actor||!listener){voice.gain.gain.setTargetAtTime(0,t,.04);try{voice.source.stop(t+.15);}catch(_){}this.voices.delete(id);continue;}
+        const d=Math.hypot(actor.x-listener.x,actor.z-listener.z);
+        voice.gain.gain.setTargetAtTime((voice.aggressive?.65:.4)*Math.max(0,1-d/38)**1.35*this.voiceNormalize,t,.08);
+        voice.panner.pan.setTargetAtTime(clamp((actor.x-listener.x)/9,-1,1),t,.08);
+      }
+    }
     stopRail() { if (this.rail) this.rail.gain.setTargetAtTime(0, this.context.currentTime, .1); }
     tick(t, speed, alarm) {
       if (!this.context) return;
@@ -306,7 +342,7 @@
   }
 
   function show(id, value) { $(id).classList.toggle('hidden', !value); }
-  function healthUI(hp){$('health').style.width=hp+'%';$('health-value').textContent=hp;$('health-meter').setAttribute('aria-valuenow',String(hp));$('hud').classList.toggle('low-health',hp<=25);}
+  function healthUI(hp){$('hud').classList.toggle('low-health',hp<=25);}
   function layers(active) {
     for (const id of ['title', 'cinema', 'hud', 'inventory', 'pause', 'gameover']) show(id, active.includes(id));
     $('app').dataset.mode = mode;
@@ -315,7 +351,7 @@
   }
   function resetCinemaUI() {
     $('eyelid-top').style.height = $('eyelid-bottom').style.height = '0%';
-    $('impact-flash').style.opacity = $('blackout').style.opacity = $('transition-text').style.opacity = 0;
+    $('impact-flash').style.opacity = $('blackout').style.opacity = 0;
     $('dialog').classList.remove('emergency');
     currentLine = ''; show('dialog', false);
   }
@@ -323,29 +359,30 @@
     survivorUI?.close();
     if (!ready) return;
     keys.clear(); mode = 'intro'; elapsed = 0; paused = false; bagOpen = false;
-    introEvents = new Set(); sound.stopSpeech(); sound.nextAlarm = 0; sound.nextClack = 0;
+    introEvents = new Set(); sound.nextAlarm = 0; sound.nextClack = 0;
     resetCinemaUI(); layers(['cinema']); sound.unlock();
-    $('chapter').textContent = '01 — 평범한 아침';
   }
   function toTitle() {
     survivorUI?.close();
     keys.clear(); mode = 'title'; paused = false; bagOpen = false;
-    sound.stopSpeech(); sound.stopRail(); resetCinemaUI(); layers(['title']);
+    sound.stopRail(); resetCinemaUI(); layers(['title']);
   }
-  function startGame() {
+  function startGame(restore=false) {
     survivorUI?.close();
     if (!ready) return;
-    mode = 'game'; gameSeconds = 0; gameFade = 1; paused = false; bagOpen = false;
-    sound.stopSpeech(); sound.stopRail(); keys.clear(); layers(['hud']);
+    mode = 'game'; gameSeconds = 0; gameFade = 1; paused = false; bagOpen = false;deathTime=0;
+    $('hud').classList.remove('death-scene');
+    sound.stopRail(); keys.clear(); layers(['hud']);
     player = { x: 660, y: 674, face: 0, hp: 100, moving: false, running: false, distance: 0, idleTime: 0, stepBeat: 0, attack: 0, attackId: 0, hurt: 0, cooldown: 0, jump: 0, jumpHeight: 0 };
     zombie = { x: 2450, y: 674, face: 1, hp: 100, moving: false, rushing: false, distance: 0, idleTime: 0, attack: 0, cooldown: 0, hurt: 0, hitId: -1, attackHit: false, corpseRemoved: false };
     terrain.init(player);terrain.init(zombie);
-    if(game3D)game3D.reset();
+    if(game3D){if(restore===true)game3D.respawn();else game3D.reset();}
     cameraX = player.x; cameraY = player.y - 54; impact = 0; punchHits = 0;
     healthUI(100);
-    show('thirst-vitals',!!game3D);show('hunger-vitals',!!game3D);$('stealth-status').textContent='';
-    $('equipped-weapon').textContent='맨손';
-    toast(game3D?'객차 앞의 비상 하차 안내문을 E로 확인하자.':'Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.', 6);
+    $('stealth-status').textContent='';
+    $('toast').textContent='';toastUntil=0;$('toast').style.opacity=0;
+    if(!game3D)toast('Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.',6);
+    syncTutorialUI();
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -354,6 +391,18 @@
     if (currentLine !== text) { currentLine = text; lineSince = t; $('speaker').textContent = speaker; }
     $('dialog').classList.toggle('emergency', emergency);
     $('line').textContent = text.slice(0, Math.floor((t - lineSince) * (emergency ? 25 : 17)) + 1);
+  }
+  function advanceIntroDialogue() {
+    const active=introDialogue.find(line=>elapsed>=line.start&&elapsed<line.end);
+    if(active&&$('line').textContent!==active.text){
+      lineSince=elapsed-active.text.length/(active.emergency?25:17);
+    }else{
+      const next=introDialogue.find(line=>line.start>elapsed);
+      if(!next&&!active)return;
+      elapsed=next?next.start:30.7;
+      currentLine='';
+    }
+    renderIntro(elapsed);
   }
 
   function outside(t, tunnel, speed) {
@@ -405,32 +454,19 @@
     ctx.fillStyle=`rgba(3,10,17,${.08+tunnel*.33})`;ctx.fillRect(0,0,W,H);
     if(t>=22 && t<31.4) {ctx.fillStyle=`rgba(139,27,22,${.10+.08*(.5+.5*Math.sin(t*4))})`;ctx.fillRect(0,0,W,H);}
     ctx.restore();
-    if(t<1.7) dialog('','',t);
-    else if(t<6.8)dialog('도윤 · 혼잣말','아… 오늘도 똑같은 등교길. 너무 힘들다…',t);
-    else if(t<11.3)dialog('도윤 · 혼잣말','어제 조금만 일찍 잘 걸… 너무 피곤해…',t);
-    else if(t<15.5)dialog('도윤','한 정거장만… 눈 좀 붙이자…',t);
-    else if(t<19.6)dialog('도윤','…꾸벅.  …꾸벅.',t);
-    else if(t<22)dialog('','',t);
-    else if(t<25.1)dialog('차내 비상 방송','승객 여러분께 안내 말씀드립니다.',t,true);
-    else if(t<29)dialog('차내 비상 방송','열차 내에 문제가 발생하여 급정거합니다. 손잡이를 꼭 잡아 주십시오!',t,true);
-    else if(t<30.7)dialog('도윤','어…? 잠깐, 뭐야—!',t,true);
-    else dialog('','',t);
+    const activeLine=introDialogue.find(line=>t>=line.start&&t<line.end);
+    dialog(activeLine?.speaker??'',activeLine?.text??'',t,!!activeLine?.emergency);
     let closure=0;
     for(const [start,duration,amount] of [[11.3,1.7,.64],[14.8,2.4,.93],[18.2,3.0,1]]) {
       const f=(t-start)/duration;if(f>=0&&f<=1)closure=Math.max(closure,Math.pow(Math.sin(f*Math.PI),.65)*amount);
     }
     $('eyelid-top').style.height = `${closure*53}%`;
     $('eyelid-bottom').style.height = `${closure*51}%`;
-    $('location').textContent=t<18?'서울 · 한강철교':'지하 구간 · 통신 불안정';
-    $('timecode').textContent=t<22?'07:42 AM':'07:43 AM';
-    $('chapter').textContent=t<22?'01 — 평범한 아침':t<31?'비상 정차':'신호 소실';
-    if(t>=22)once('announcement',()=>{sound.tone(990,.15,.065);sound.speak();});
+    if(t>=22)once('announcement',()=>sound.tone(990,.15,.065));
     if(t>=29)once('brakes',()=>{sound.noise(2.3,.22,2800);sound.tone(1000,2,.05,'sawtooth',140);});
-    if(t>=30.7)once('collision',()=>{sound.noise(1.7,.7,550);sound.tone(95,1.5,.32,'triangle',25);sound.stopSpeech();});
+    if(t>=30.7)once('collision',()=>{sound.noise(1.7,.7,550);sound.tone(95,1.5,.32,'triangle',25);});
     $('impact-flash').style.opacity=reducedMotion?0:(t>=30.7&&t<30.9?(30.9-t)*3.5:0);
     $('blackout').style.opacity=smooth((t-30.9)/.5);
-    $('transition-text').style.opacity=t>32?smooth((t-32)/1):0;
-    $('transition-text').textContent='얼마나 지났을까.';
     if(t>=36)startGame();
   }
 
@@ -442,7 +478,7 @@
   function toast(text,seconds=3) {$('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;}
   const survivorUI=window.DeadSeoulUI?.create({
     getGame:()=>game3D,
-    canOpen:()=>mode==='game'&&!paused&&!!game3D&&game3D.player.hp>0&&!game3D.player.prying,
+    canOpen:()=>mode==='game'&&!paused&&!!game3D&&game3D.player.hp>0&&!game3D.player.prying&&!game3D.tutorial?.dialogue?.blocking,
     onPanelChange:panel=>{bagOpen=!!panel;keys.clear();},
     notify:toast
   });
@@ -451,11 +487,6 @@
     if(game3D){survivorUI?.open('bag');return;}
     if(mode!=='game'||paused||!player.grounded||player.jump>0||player.attack>0)return;
     bagOpen=!bagOpen;bagTime=0;keys.clear();show('inventory',bagOpen);
-  }
-  function attack() {
-    if(game3D){if(mode==='game'&&!paused&&!bagOpen)game3D.attack();return;}
-    if(mode!=='game'||paused||bagOpen||!player.grounded||player.jump>0||player.attack>0||player.cooldown>0)return;
-    player.attack=.48;player.cooldown=.62;player.attackId++;sound.noise(.14,.09,1400);
   }
   function jump() {
     if(game3D){if(mode==='game'&&!paused&&!bagOpen)game3D.jump();return;}
@@ -467,6 +498,27 @@
     if(mode!=='game')return;
     paused=value;keys.clear();show('pause',value);sound.stopRail();
   }
+  function syncTutorialUI(){
+    if(!game3D)return;
+    const speech=game3D.tutorial?.dialogue;
+    show('flashlight-control',!!game3D.player.hasFlashlight);
+    show('play-dialogue',!!speech);
+    $('play-line').textContent=speech?.text??'';
+    show('play-dialogue-next',!!speech?.blocking);
+    const waypoint=game3D.switchWaypoint,marker=$('switch-waypoint');show('switch-waypoint',!!waypoint);
+    if(waypoint){
+      marker.style.left=waypoint.x+'px';marker.style.top=waypoint.y+'px';marker.style.setProperty('--waypoint-angle',waypoint.angle+'deg');
+      marker.classList.toggle('at-edge',waypoint.edge);
+      const distance=Math.round(waypoint.meters)+' M';if($('switch-distance').textContent!==distance)$('switch-distance').textContent=distance;
+    }
+  }
+  function gameOver(){
+    mode='over';deathTime=0;keys.clear();
+    const saved=!!game3D?.checkpoint.active;
+    $('death-return').textContent=saved?'문을 열기 직전의 저장 지점으로 돌아갑니다.':'지하철에는 저장 지점이 없습니다. 처음부터 다시 시작합니다.';
+    $('retry').textContent=saved?'저장 지점에서 계속':'지하철 다시 시작';
+    layers(['hud']);show('play-dialogue',false);$('hud').classList.add('death-scene');
+  }
   function updateGame(dt) {
     if(paused)return;
     if(survivorUI?.panel){survivorUI.update();return;}
@@ -475,9 +527,12 @@
       game3D.update(dt,keys,bagOpen);
       for(const e of game3D.events()){
         if(e.type==='notice')survivorUI?.open('notice');
-        else if(e.text)toast(e.text,4);
-        if(e.type==='step')sound.noise(.055,.025,620);
-        if(e.type==='quiet-step')sound.noise(.04,.004,480);
+        else if(e.text&&(!game3D.tutorial||game3D.player.z< -3.5))toast(e.text,4);
+        if(e.type==='step'||e.type==='quiet-step')sound.footstep(e.running,e.type==='quiet-step');
+        if(e.type==='zombie-step'||e.type==='zombie-groan'||e.type==='zombie-roar')sound.zombieSound(e,game3D.player);
+        if(e.type==='switch'||e.type==='flashlight-toggle')sound.noise(.055,.04,1600);
+        if(e.type==='zombie-leap')sound.noise(.3,.12,1300);
+        if(e.type==='zombie-wall-impact'){sound.noise(.45,.25,550);sound.tone(75,.3,.1,'sine',32);}
         if(e.type==='vend'){sound.tone(150,.25,.035,'sawtooth',90);sound.noise(.16,.04,750);}
         if(e.type==='drink-land')sound.noise(.07,.045,950);
         if(e.type==='drink')sound.tone(420,.16,.03,'sine',650);
@@ -490,23 +545,16 @@
         if(e.type==='pry-start'||e.type==='pry-creak'){sound.noise(.3,.075,1200);sound.tone(330,.38,.045,'sawtooth',130);}
         if(e.type==='door-open'){sound.noise(.65,.15,650);sound.tone(170,.45,.065,'sawtooth',48);}
         if(e.type==='hit'||e.type==='hurt')sound.noise(.2,.18,430);
+        if(e.type==='death')sound.noise(.3,.2,300);
       }
       healthUI(game3D.player.hp);
-      const thirst=game3D.player.thirst;
-      $('thirst').style.width=thirst+'%';$('thirst-value').textContent=String(Math.ceil(thirst));
-      $('thirst-meter').setAttribute('aria-valuenow',String(Math.round(thirst)));
-      $('thirst-vitals').classList.toggle('low-thirst',thirst<=25);
-      const hunger=game3D.player.hunger;
-      $('hunger').style.width=hunger+'%';$('hunger-value').textContent=String(Math.ceil(hunger));
-      $('hunger-meter').setAttribute('aria-valuenow',String(Math.round(hunger)));
-      $('hunger-vitals').classList.toggle('low-thirst',hunger<=25);
+      syncTutorialUI();
       $('stealth-status').textContent=game3D.player.crouching?'은신 자세 · 정면 시야 주의':'';
-      $('equipped-weapon').textContent=game3D.player.weapon?game3D.items[game3D.player.weapon].name:'맨손';
       survivorUI?.update();
-      $('sight-status').textContent=game3D.inBlackout?'정전 구역 · 앞쪽 시야':'';
+      $('sight-status').textContent='';
       $('toast').style.opacity=gameSeconds<toastUntil?1:0;
       $('interact-prompt').textContent=game3D.interactionHint;show('interact-prompt',!!game3D.interactionHint);
-      if(game3D.player.hp<=0){mode='over';keys.clear();layers(['hud','gameover']);}
+      if(game3D.player.hp<=0)gameOver();
       return;
     }
     impact=Math.max(0,impact-dt*2);player.hurt=Math.max(0,player.hurt-dt);
@@ -759,14 +807,23 @@
     const dt=Math.min((now-last)/1000,.05);last=now;
     if(ready){
       if(mode==='intro'){elapsed+=dt;renderIntro(elapsed);}
-      else if(mode==='game'||mode==='over'){if(mode==='game')updateGame(dt);renderGame();}
+      else if(mode==='game'||mode==='over'){
+        if(mode==='game')updateGame(dt);
+        else if(game3D){
+          deathTime+=dt;game3D.advanceDeath(dt);
+          if(deathTime>=1.75)show('gameover',true);
+          if(deathTime>=3.4)startGame(true);
+        }
+        renderGame();
+      }
       else{ctx.fillStyle='#050b10';ctx.fillRect(0,0,W,H);}
     }
+    sound.horror?.update({dt,active:ready&&mode==='game'&&!paused&&!document.hidden,chasing:!bagOpen&&!!game3D?.chasing,running:!bagOpen&&!!game3D?.player.running&&!!game3D?.player.moving});
+    sound.updateZombieVoices(mode==='game'&&!paused&&!document.hidden?game3D?.audioActors:[],game3D?.player);
     requestAnimationFrame(frame);
   }
   $('start').disabled=true;
   $('start').addEventListener('click',startIntro);
-  $('skip').addEventListener('click',startGame);
   $('audio-toggle').addEventListener('click',async()=>{await sound.unlock();sound.setMuted(!muted);});
   $('fullscreen').addEventListener('click',async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen();}catch(_){toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
@@ -775,17 +832,20 @@
   $('restart').addEventListener('click',startIntro);
   $('back-title').addEventListener('click',toTitle);
   $('over-title').addEventListener('click',toTitle);
-  $('retry').addEventListener('click',startGame);
+  $('retry').addEventListener('click',()=>startGame(true));
   addEventListener('keydown',e=>{
     if(mode==='title'&&presentation&&presentation.handleTitleKey(e))return;
     if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+    if(mode==='intro'&&e.code==='Space'){if(!e.repeat)advanceIntroDialogue();return;}
+    if(mode==='game'&&game3D?.tutorial?.dialogue?.blocking&&['Space','Enter','KeyE'].includes(e.code)){
+      if(!paused&&!e.repeat){game3D.advanceDialogue();keys.clear();syncTutorialUI();}return;
+    }
     if(e.target instanceof HTMLButtonElement&&(e.code==='Enter'||e.code==='Space'))return;
     if(mode==='title'&&ready&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['Tab','ShiftLeft','ShiftRight','Escape'].includes(e.code)){startIntro();return;}
     if(e.code==='Escape'){if(mode==='intro')startGame();else if(mode==='game'){if(bagOpen)toggleBag();else setPause(!paused);}return;}
     if(mode!=='game')return;
     if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
     if(e.code==='Space'&&!e.repeat){jump();return;}
-    if(e.code==='KeyQ'&&!e.repeat){attack();return;}
     if(e.code==='KeyO'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
     if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();toast({auto:'자동 시점 · 계단에서 구도가 전환됩니다',depth:'입체 시점',side:'측면 시점'}[view],2);}return;}
     if(e.code==='KeyE'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.interact();return;}
@@ -795,15 +855,15 @@
   addEventListener('resize',fitGameCanvas);
   addEventListener('blur',()=>{keys.clear();if(mode==='game'&&!paused&&!bagOpen)setPause(true);});
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){keys.clear();sound.stopRail();if(mode==='intro'&&'speechSynthesis' in window)speechSynthesis.pause();}
-    else{last=performance.now();if(mode==='intro'&&!muted&&'speechSynthesis' in window)speechSynthesis.resume();}
+    if(document.hidden){keys.clear();sound.stopRail();sound.horror?.update({active:false,chasing:false,running:false,dt:.1});sound.updateZombieVoices([],null);}
+    else last=performance.now();
   });
   // Read-only state makes visual QA reproducible without exposing game mutation.
   window.DEAD_SEOUL={
     atlasMetrics:()=>Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.frames.map(row=>row.map(f=>({width:f.pixelWidth,height:f.pixelHeight})))])),
     terrain:()=>({surfaces:terrain.surfaces.map(s=>({...s})),walls:terrain.walls.map(s=>({...s})),gaps:terrain.gaps.map(s=>({...s}))}),
     foreground:()=>foregroundArt.map(({id,kind,x,y,w,h,depth})=>({id,kind,x,y,w,h,depth})),
-    snapshot:()=>game3D?({ready,mode,uiPanel:survivorUI?.panel,selectedItem:survivorUI?.selected,introTime:Math.round(elapsed*10)/10,paused,bagOpen,presentation:presentation&&presentation.snapshot(),...game3D.snapshot()}):({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
+    snapshot:()=>game3D?({ready,mode,uiPanel:survivorUI?.panel,selectedItem:survivorUI?.selected,introTime:Math.round(elapsed*10)/10,paused,bagOpen,audio:{...sound.counts,state:sound.context?.state??'unavailable',muted,master:sound.master?.gain.value??0,voice:{status:sound.voiceState,source:'assets/audio/zombie_1.mp3',duration:sound.zombieClip?.duration,active:sound.voices.size},horror:sound.horror?.snapshot()},presentation:presentation&&presentation.snapshot(),...game3D.snapshot()}):({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
       player:player&&{x:Math.round(player.x),y:Math.round(player.y),z:player.z,vz:player.vz,grounded:player.grounded,surface:player.surface,supportZ:player.supportZ,hp:player.hp,face:player.face,moving:player.moving,jump:player.jump,jumpHeight:player.jumpHeight,attack:player.attack,pose:player.renderPose,occluders:player.renderOccluders,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},
       camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),y:Math.round(zombie.y),z:zombie.z,hp:zombie.hp,corpseRemoved:zombie.corpseRemoved,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),
       rendering:{width:canvas.width,height:canvas.height,integerZoom:displayZoom,logicalWidth:PIXELS.width,logicalHeight:PIXELS.height,worldPerPixel:PIXELS.worldPerPixel,atlasScale:1,atlasHeights:Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.standardHeight]))},
@@ -811,7 +871,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.10.1').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.12.2').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),
@@ -822,7 +882,7 @@
     for(const name of ['studentMotion','zombieMotion'])prepareSheet(name,8,6);
     prepareSheet('studentAction',6,9);prepareSheet('zombieAction',6,6);
     prepareSheet('zombieCorpse',1,1);
-    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;show('loading',false);
-  }).catch(error=>{show('loading',false);$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
+    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;
+  }).catch(error=>{$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);
 })();

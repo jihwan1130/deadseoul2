@@ -1,6 +1,6 @@
 // Appearance variants share combat stats; age and clothes change the silhouette.
 export const ZOMBIE_TYPES=Object.freeze({
-  student:Object.freeze({name:'교복 감염자',skin:'#a9aa95',hair:'#181c22',hairLight:'#252a2e',shirt:'#9c9b8d',coat:'#62664d',pants:'#44473d',scale:1,width:1,hairStyle:'short',outfit:'uniform'}),
+  student:Object.freeze({name:'교복 감염자',skin:'#87917d',hair:'#141917',hairLight:'#232a26',shirt:'#9a9b90',coat:'#434c43',pants:'#333b35',scale:1,width:1,hairStyle:'short',outfit:'uniform'}),
   office:Object.freeze({name:'직장인 남성',skin:'#a6a996',hair:'#35322e',hairLight:'#49443c',shirt:'#bac1b9',coat:'#354452',pants:'#303944',scale:1.04,width:1.05,hairStyle:'parted',outfit:'suit',glasses:true}),
   commuter:Object.freeze({name:'여성 승객',skin:'#b0aa9c',hair:'#392827',hairLight:'#583e35',shirt:'#d0b995',coat:'#854d56',pants:'#343a46',scale:.96,width:.92,hairStyle:'ponytail',outfit:'coat',bag:true}),
   worker:Object.freeze({name:'작업복 남성',skin:'#9fa18a',hair:'#34332d',hairLight:'#4a483c',shirt:'#536a7b',coat:'#bca242',pants:'#405060',scale:1.03,width:1.16,hairStyle:'short',outfit:'vest',hardhat:true}),

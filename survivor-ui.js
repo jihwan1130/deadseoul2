@@ -89,11 +89,6 @@
     }
     function update(){
       const g=getGame();if(!g)return;const p=g.player,items=g.items;
-      for(const [stat,value,bar,meter] of [['hp','health-value','health','health-meter'],['thirst','thirst-value','thirst','thirst-meter'],['hunger','hunger-value','hunger','hunger-meter']]){
-        $(value).textContent=String(Math.ceil(p[stat]));$(bar).style.width=p[stat]+'%';$(meter).setAttribute('aria-valuenow',String(Math.round(p[stat])));
-      }
-      $('hud-weapon-icon').src=icon(p.weapon??'hands');$('weapon-state').textContent=p.weapon?'장착 중':'무기 없음';
-      $('equipped-weapon').textContent=items[p.weapon]?.name??'맨손';
       $('search-corpse').classList.toggle('hidden',!g.corpseSearchable||!!panel);
       if(g.corpseSearchable&&!panel){const q=g.corpseScreen,c=document.getElementById('screen3d').getBoundingClientRect();$('search-corpse').style.left=Math.max(60,Math.min(innerWidth-60,c.x+q.x*c.width))+'px';$('search-corpse').style.top=Math.max(10,Math.min(innerHeight-35,c.y+q.y*c.height+18))+'px';}
       if(panel==='bag')renderBag(g);
@@ -102,8 +97,6 @@
         $('profile-equipment').innerHTML=[[p.weapon??'hands',items[p.weapon]?.name??'맨손',p.weapon?'손 · 장착 중':'손'],[p.armor??'uniform',items[p.armor]?.name??'교복',p.armor?`방어력 +${p.defense}`:'의복'],['bag','학생 가방','가방']].map(([id,name,state])=>`<div class="equipment-row">${img(id)}<strong>${name}</strong><span>${state}</span></div>`).join('');
       }
     }
-    $('profile-trigger').addEventListener('click',()=>open('profile'));
-    $('hud-bag').addEventListener('click',()=>open('bag'));
     for(const id of ['close-bag','close-profile','close-notice'])$(id).addEventListener('click',close);
     $('search-corpse').addEventListener('click',()=>{if(getGame()?.searchCorpse())notify('찢어진 가죽자켓을 획득했다. 가방에서 착용하자.');});
     $('inventory').addEventListener('click',e=>{
@@ -120,7 +113,7 @@
     addEventListener('keydown',e=>{
       if(!panel)return;e.stopImmediatePropagation();
       if(e.code==='Escape'||e.code==='Tab'){e.preventDefault();if(!e.repeat)close();return;}
-      if(['KeyW','KeyA','KeyS','KeyD','KeyQ','KeyE','KeyC','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+      if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyC','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     },true);
     return{open,close,update,get panel(){return panel;},get selected(){return selected;}};
   }

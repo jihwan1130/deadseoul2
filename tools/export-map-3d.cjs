@@ -212,7 +212,7 @@ async function main(){
     await send('Emulation.setDeviceMetricsOverride',{width:1672,height:941,deviceScaleFactor:1,mobile:false});await delay(150);
     await click('start');
     assert.equal(await evaluate('window.DEAD_SEOUL.snapshot().mode'),'intro');
-    await evaluate("document.getElementById('skip').click()");
+    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
     let state;
     for(let i=0;i<100;i++){state=await evaluate('window.DEAD_SEOUL?.snapshot?.()');if(state?.mode==='game'&&state.time>1)break;await delay(250);}
     assert.equal(state.mode,'game');assert.equal(state.renderer,'3d');
@@ -226,6 +226,8 @@ async function main(){
       await shot('hud');
       assert.equal((await snap()).player.x,-15.475);
       assert.equal(await evaluate("document.querySelector('.objective-note')"),null);
+      assert.equal(await evaluate("document.querySelector('#profile-trigger,#hud-bag,#equipped-weapon')"),null);
+      await press('KeyQ','q',81);assert.equal((await snap()).player.attack,0,'Q attack is disabled');
       // Only this local verification server exposes the original scene closure.
       // Arrange positions, then drive real keyboard/mouse/UI -> simulation paths.
       await evaluate("Object.assign(window.__mapInternals.simulation.player,{x:-17,z:.2})");
@@ -236,7 +238,8 @@ async function main(){
       await until(s=>s.inventory.crowbar===1,'seat search');
       for(let i=0;i<4;i++){
         await evaluate("(()=>{const s=window.__mapInternals.simulation;Object.assign(s.player,{x:0,z:0,angle:Math.PI/2,attack:0,cooldown:0});Object.assign(s.zombie,{x:1.7,z:0,hurt:100,attack:0});})()");
-        await press('KeyQ','q',81);await until(s=>s.zombie.hp===100-25*(i+1),'four-hit combat');
+        // Prepare a corpse through the simulation API; Q is no longer bound.
+        await evaluate('window.__mapInternals.simulation.attack()');await until(s=>s.zombie.hp===100-25*(i+1),'corpse fixture');
         await until(s=>s.player.attack===0,'attack recovery');
       }
       await evaluate("(()=>{const s=window.__mapInternals.simulation;Object.assign(s.player,{x:s.zombie.x-1,z:s.zombie.z,attack:0,cooldown:0});})()");
@@ -257,25 +260,21 @@ async function main(){
       await evaluate("document.querySelector('[data-category=material]').click()");assert.ok(await evaluate("[...document.querySelectorAll('[data-slot-item]')].every(n=>['wood','iron','knife','tape','cloth'].includes(n.dataset.slotItem))"));
       await evaluate("document.querySelector('[data-category=all]').click()");
       await click('bag-sort');await press('Tab','Tab',9);assert.equal((await snap()).uiPanel,null);
-      await click('profile-trigger');await until(s=>s.uiPanel==='profile','profile');
-      const portrait=await evaluate("document.getElementById('profile-body-image').src");
-      assert.ok(await evaluate("document.getElementById('profile-equipment').textContent.includes('찢어진 가죽자켓')"));
-      assert.equal(await evaluate("getComputedStyle(document.getElementById('inventory')).display"),'none');await shot('profile');
-      await press('Escape');await press('Tab','Tab',9);
+      await press('Tab','Tab',9);
       await evaluate("document.querySelector('[data-slot-item=crowbar]').click();document.querySelector('[data-discard-item=crowbar]').click()");
-      assert.equal((await snap()).player.weapon,null);await press('Escape');await click('profile-trigger');
-      assert.equal(await evaluate("document.getElementById('profile-body-image').src"),portrait,'portrait stays unarmed and fixed after equipment changes');
-      assert.ok(await evaluate("document.getElementById('profile-equipment').textContent.includes('맨손')"));await press('Escape');
+      assert.equal((await snap()).player.weapon,null);
+      assert.ok(await evaluate("document.getElementById('bag-equipped').textContent.includes('맨손')"));await press('Escape');
       for(const [w,h] of [[390,844],[844,390],[1280,720]]){
         await send('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:false});await delay(200);
-        await click('hud-bag');await until(s=>s.uiPanel==='bag','responsive bag');
+        await press('Tab','Tab',9);await until(s=>s.uiPanel==='bag','responsive bag');
         const bounds=await evaluate("(()=>{const p=document.getElementById('inventory').getBoundingClientRect();return{x:p.x,y:p.y,r:p.right,b:p.bottom};})()");
         assert.ok(bounds.x>=-1&&bounds.y>=-1&&bounds.r<=w+1&&bounds.b<=h+1,'dialog remains inside '+w+'x'+h);
         await shot('inventory-'+w+'x'+h);await press('Escape');
-        await click('profile-trigger');await until(s=>s.uiPanel==='profile','responsive profile');await shot('profile-'+w+'x'+h);await press('Escape');
+        assert.equal(await evaluate("(()=>{const r=document.querySelector('.hud-controls').getBoundingClientRect(),u=document.querySelector('.utility').getBoundingClientRect();return r.top<35&&r.left<35&&r.right<u.left;})()"),true,'controls stay at top left');
+        await shot('hud-'+w+'x'+h);
       }
-      await fs.writeFile(path.join(qaDir,'verification.json'),JSON.stringify({passed:true,checks:['HUD real stats','goal UI removed','notice input/close','seat search','four hit kill','corpse loot','24 slots','consume','equip armor','filter','sort','discard','exclusive modals','input isolation','fixed portrait','responsive 390/844/1280'],errors,failed},null,2));
-      console.log('PASS: survival HUD, bag, profile, note, four-hit combat, armor, actual item operations, modal input isolation and responsive screenshots.');
+      await fs.writeFile(path.join(qaDir,'verification.json'),JSON.stringify({passed:true,checks:['profile and equipment HUD removed','top-left controls','Q disabled','notice input/close','seat search','corpse loot','24 slots','consume','equip armor','filter','sort','discard','input isolation','responsive 390/844/1280'],errors,failed},null,2));
+      console.log('PASS: minimal HUD, disabled Q, Tab inventory, note, corpse loot, armor, actual item operations, modal input isolation and responsive screenshots.');
     }
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
     const verification={source:'game-3d.mjs (original scene)',results,menu:{source:'assets/ui/title-seoul-regenerated.png',viewportFilled:true,preview:'current-screen.png',mouseClicks:true,keyboardDialogs:true,audioToggle:true,motionToggle:true,mobileButtons:true},gameSmoke:{mode:state.mode,renderer:state.renderer,rendering:state.rendering},errors,failed};

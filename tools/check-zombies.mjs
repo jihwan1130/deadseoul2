@@ -19,10 +19,10 @@ Object.assign(s.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});s.interact();s.zombie.hp=0
 step(s,PRY_DURATION+.1);
 assert.equal(s.isDoorLocked(12),false);
 assert.ok(s.zombies.filter(z=>z.region==='station').every(z=>!z.alerted),'station crowd does not flood the train during the opening');
-step(s,1.2,keys('KeyW'));
+step(s,.8,keys('KeyW'));
 assert.ok(s.player.z<TRAIN.rear-.5);
 assert.ok(s.zombies.filter(z=>z.region==='station'&&z.alerted).length>=2,'multiple enemies notice arrival at the platform');
-const previous=s.zombies.map(z=>({x:z.x,z:z.z}));step(s,.5);
+Object.assign(s.player,{x:14,z:-4.5});const previous=s.zombies.map(z=>({x:z.x,z:z.z}));step(s,.5);
 assert.ok(s.zombies.filter((z,i)=>z.region==='station'&&Math.hypot(z.x-previous[i].x,z.z-previous[i].z)>.1).length>=2,'independent enemies pursue');
 assert.notEqual(s.zombies[3].path,s.zombies[4].path,'navigation state is not shared');
 

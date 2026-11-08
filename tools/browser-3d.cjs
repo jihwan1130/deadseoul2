@@ -4,11 +4,28 @@ const fs=require('node:fs/promises');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
+const http=require('node:http');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const out=path.resolve(__dirname,'../tmp/3d-qa-v04');
 const readPNG=require('./png-read.cjs');
 async function main(){
   await fs.mkdir(out,{recursive:true});
+  let previewServer,gamePort=8081;
+  if(process.argv.includes('--tutorial')){
+    const root=path.resolve(__dirname,'..'),mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.png':'image/png','.svg':'image/svg+xml'};
+    previewServer=http.createServer(async(req,res)=>{
+      try{
+        const url=new URL(req.url,'http://localhost'),file=path.resolve(root,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
+        if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
+        res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
+        if((process.argv.includes('--pry-only')||process.argv.includes('--survival-rules')||process.argv.includes('--horror'))&&url.pathname==='/game-3d.mjs'){
+          const source=await fs.readFile(file,'utf8');res.end(source.replace('  const escapeTool=simulation.crowbarLocation;','  const escapeTool=simulation.crowbarLocation; window.__tutorialSim=simulation;'));return;
+        }
+        res.end(await fs.readFile(file));
+      }catch{res.writeHead(404);res.end();}
+    });
+    await new Promise(resolve=>previewServer.listen(0,'127.0.0.1',resolve));gamePort=previewServer.address().port;
+  }
   const port=process.argv.includes('--launch')?9226:9225;
   let chrome;
   if(process.argv.includes('--launch')){
@@ -19,7 +36,7 @@ async function main(){
     ],{windowsHide:true,stdio:'ignore'});
     for(let i=0;i<100;i++){try{await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});break;}catch{await delay(100);}}
   }
-  const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?http://127.0.0.1:8081/',{method:'PUT',signal:AbortSignal.timeout(10000)})).json();
+  const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?http://127.0.0.1:'+gamePort+'/',{method:'PUT',signal:AbortSignal.timeout(10000)})).json();
   const ws=new WebSocket(target.webSocketDebuggerUrl),pending=new Map(),errors=[],failed=[];let seq=0;
   await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
   ws.onmessage=({data})=>{
@@ -28,6 +45,7 @@ async function main(){
     if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails);
     if(msg.method==='Runtime.consoleAPICalled'&&msg.params.type==='error')errors.push(msg.params.args.map(a=>a.value||a.description));
     if(msg.method==='Network.loadingFailed')failed.push(msg.params);
+    if(msg.method==='Network.responseReceived'&&msg.params.response.status>=400&&!msg.params.response.url.endsWith('/favicon.ico'))failed.push(msg.params.response);
   };
   const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(new Error('CDP timeout: '+method));},15000);pending.set(id,{resolve:r=>{clearTimeout(timer);resolve(r);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({id,method,params}));});
   const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
@@ -35,12 +53,160 @@ async function main(){
   async function until(test,label,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){const s=await state();if(test(s))return s;await delay(100);}throw new Error('Timed out: '+label+' '+JSON.stringify(await state()));}
   const screenshot=async name=>{const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
   const key=(code,type='keyDown')=>send('Input.dispatchKeyEvent',{type,code,key:({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',Space:' ',KeyQ:'q',Tab:'Tab',Escape:'Escape',ShiftLeft:'Shift'})[code]||code,windowsVirtualKeyCode:({KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyE:69,Space:32,KeyQ:81,Tab:9,Escape:27,ShiftLeft:16})[code]||0});
-  const hold=async(code,test,label)=>{await key(code);try{return await until(test,label);}finally{await key(code,'keyUp');}};
+  const hold=async(code,test,label)=>{await key(code);try{return await until(test,label,120000);}finally{await key(code,'keyUp');}};
   try{
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
     await until(s=>s?.ready,'game loading');
     const initial=await state();assert.equal(initial.mode,'title');assert.equal(initial.renderer,'3d');
+    if(process.argv.includes('--tutorial')){
+      const press=async code=>{await key(code);await key(code,'keyUp');await delay(100);};
+      const travel=async(code,predicate,label)=>{await key('ShiftLeft');try{return await hold(code,predicate,label);}finally{await key('ShiftLeft','keyUp');}};
+      const aisle=async x=>{
+        const a=(await state()).player;
+        if(a.z<-.15)await travel('KeyS',s=>s.player.z>=-.15,'enter aisle');
+        else if(a.z>.15)await travel('KeyW',s=>s.player.z<=.15,'enter aisle');
+        const p=(await state()).player;
+        if(p.x<x)await travel('KeyD',s=>s.player.x>=x,'walk east');else await travel('KeyA',s=>s.player.x<=x,'walk west');
+      };
+      await evaluate("window.__speechCalls=0;if(window.speechSynthesis)speechSynthesis.speak=()=>window.__speechCalls++;");
+      await evaluate("document.getElementById('start').click()");
+      if(process.argv.includes('--horror')){
+        await press('Escape');await until(s=>s.mode==='game'&&s.audio.horror?.active&&s.time>2.2,'horror ambience');
+        let s=await state();assert.ok(s.audio.master>1.95);assert.ok(s.audio.horror.ambientGain>.5);assert.equal(s.audio.horror.chasing,false);
+        await travel('KeyS',s=>s.player.z>=-.1,'aisle');await key('ShiftLeft');await key('KeyD');await delay(900);await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
+        s=await state();assert.ok(s.audio.horror.breaths>=1);await screenshot('horror-01-ambience-running');
+        await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();Object.assign(s.zombie,{x:9.5,z:0});s.drainEvents();})()`);
+        await until(s=>s.chasing&&s.audio.horror.chasing&&s.audio.horror.chaseGain>.5,'chase music fades in');await screenshot('horror-02-pursuing-zombie');
+        await evaluate('window.__tutorialSim.zombie.hurt=100');await until(s=>s.audio.voice.status==='ready'&&s.audio.zombieGroans>0,'supplied zombie clip playback');
+        await evaluate(`(()=>{const s=window.__tutorialSim,p=s.player,k=new Set();p.x=-8.6;s.zombie.hurt=0;s.update(.05,k);for(let i=0;i<20;i++)s.update(.05,k);s.drainEvents();})()`);
+        s=await until(s=>s.switchWaypoint&&s.zombie.stunLeft>0,'switch direction appears after impact');assert.equal(s.train.lengthMeters,25);assert.ok(s.switchWaypoint.meters>17&&s.switchWaypoint.meters<20);
+        await evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");assert.equal(await evaluate("document.getElementById('switch-waypoint').classList.contains('hidden')"),false);await screenshot('horror-03-switch-direction');
+        const farMeters=s.switchWaypoint.meters;await travel('KeyD',s=>s.player.x>=17.05,'run to far-end switch');await travel('KeyW',s=>s.player.z<=-1.3,'reach switch');
+        s=await state();assert.ok(s.switchWaypoint.meters<2&&s.switchWaypoint.meters<farMeters);assert.equal(s.player.hp,100);await screenshot('horror-04-near-switch');
+        await until(s=>s.chasing,'recognition after stun');await press('KeyE');await until(s=>!s.trainPower,'far-end switch');await press('KeyO');
+        await until(s=>!s.chasing&&!s.audio.horror.chasing&&s.audio.horror.chaseGain<.2,'recognition lost and chase music fades out');assert.equal((await state()).switchWaypoint,null);await screenshot('horror-05-switch-off');
+        await evaluate("document.getElementById('audio-toggle').click()");await until(s=>s.audio.muted&&s.audio.master<.01,'mute all layers');
+        await evaluate("document.getElementById('audio-toggle').click()");await until(s=>!s.audio.muted&&s.audio.master>1.95,'restore louder master');
+        const mix=await evaluate(`(async()=>{
+          async function render(kind){
+            const c=new OfflineAudioContext(2,48000*5,48000),master=c.createGain(),limiter=c.createDynamicsCompressor();master.gain.value=2;limiter.threshold.value=-6;limiter.knee.value=10;limiter.ratio.value=12;limiter.attack.value=.004;limiter.release.value=.2;master.connect(limiter).connect(c.destination);
+            const h=DeadSeoulHorrorAudio.create(c,master);h.update({active:true,chasing:kind==='chase',running:kind==='breath',dt:.1});
+            const b=await c.startRendering(),a=b.getChannelData(0);let energy=0,peak=0;
+            for(let i=0;i<a.length;i++){energy+=a[i]*a[i];peak=Math.max(peak,Math.abs(a[i]));}
+            return{rms:Math.sqrt(energy/a.length),peak};
+          }
+          return{ambient:await render('ambient'),chase:await render('chase'),breath:await render('breath')};
+        })()`);
+        assert.ok(mix.ambient.rms>.02);assert.ok(mix.chase.rms>mix.ambient.rms*1.05);assert.ok(Object.values(mix).every(x=>Number.isFinite(x.rms)&&x.peak<1.05));
+        assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'horror-results.json'),JSON.stringify({passed:true,mix,state:await state(),errors,failed},null,2));
+        console.log('PASS: louder master, audible horror score, recognition-driven chase score, supplied zombie clip, running breath, complete mute/unmute, far-end switch and measured offline audio levels. '+JSON.stringify(mix));return;
+      }
+      if(process.argv.includes('--survival-rules')){
+        await press('Escape');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');await press('Space');
+        assert.match((await state()).tutorial.dialogue.text,/여기서는 뛸 수/);assert.equal((await state()).player.jumpPrep,0);
+        await evaluate(`(()=>{const s=window.__tutorialSim,p=s.player;s.reset();const a=s.player;
+          Object.assign(a,{x:-17,z:.2});s.interact();Object.assign(a,{x:-6,z:-1.3});s.interact();Object.assign(a,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();
+          Object.assign(a,{x:-8.3,z:0});Object.assign(s.zombie,{x:2,z:0});s.drainEvents();})()`);
+        await travel('KeyA',s=>s.zombie.leaping,'first carriage lunge');
+        await until(s=>s.zombie.y>.7,'zombie airborne');await screenshot('rules-01-leap');
+        const impact=await until(s=>s.zombie.stunLeft>4.7,'wall impact');assert.match(impact.tutorial.dialogue.text,/이 틈에 빨리 스위치/);await screenshot('rules-02-stunned');
+        await until(s=>s.zombie.stunLeft>0&&s.zombie.stunLeft<.25,'five-second stun',60000);
+        assert.ok(Math.abs((await state()).zombie.x+17.5)<.02);
+        await until(s=>s.zombie.stunLeft===0,'stun expires');assert.equal((await state()).zombie.chaseSpeed,3.6);
+        await evaluate("Object.assign(window.__tutorialSim.player,{x:17.15,z:-1.3});");await press('KeyE');
+        let s=await state();assert.equal(s.trainPower,false);assert.equal(s.tutorial.dialogue.text,'후레쉬도 꺼서 시야를 완전히 차단하자.');const hintId=s.tutorial.dialogue.id;
+        assert.ok(s.lighting.sources.filter(l=>l.room==='train').every(l=>l.power===0));await press('KeyE');
+        s=await state();assert.equal(s.trainPower,true);assert.ok(s.lighting.sources.filter(l=>l.room==='train').every(l=>l.power===(l.kind==='live'?1:0)));
+        await press('KeyE');assert.equal((await state()).tutorial.dialogue.id,hintId);await press('KeyO');
+        await until(s=>s.tutorial.escapedThreat,'blackout loses the player',60000);s=await state();assert.equal(s.zombie.corpseRemoved,false);assert.equal(s.player.hp,100);assert.ok(s.zombie.x< -14);
+        await screenshot('rules-03-blackout-search');
+        await press('KeyE');await until(s=>s.zombie.hasSeenPlayer&&!s.zombie.retreating,'lights restart pursuit');await press('KeyE');
+        await key('ShiftLeft');await key('KeyD');await delay(250);await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
+        s=await state();assert.equal(s.zombie.hasSeenPlayer,true,'sprinting is audible across the train');
+        await key('KeyC');await delay(200);await press('KeyO');s=await until(s=>s.tutorial.crouchHintShown,'quiet movement guidance');assert.match(s.tutorial.dialogue.text,/C키를 눌러 조용히/);assert.equal(s.zombie.hasSeenPlayer,false);await key('KeyC','keyUp');
+        await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();Object.assign(s.zombie,{x:6.5,z:0});s.drainEvents();})()`);
+        await until(s=>s.mode==='over'&&s.death?.age>.25,'fatal bite');await screenshot('rules-04-bite-blood');s=await state();assert.equal(s.player.hp,0);assert.equal(s.death.bloodVisible,true);assert.ok(s.death.drops>0);
+        await until(s=>s.death?.age>1.25,'victim collapse');await screenshot('rules-05-collapse');assert.ok((await state()).death.fallAngle<-.8);
+        await until(s=>s.death?.age>1.8,'train game over');assert.match(await evaluate("document.getElementById('death-return').textContent"),/처음부터/);
+        await until(s=>s.mode==='game'&&s.tutorial.phase==='notice','restart train');assert.equal((await state()).checkpoint.active,false);
+        await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player,k=new Set();
+          Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,k);s.advanceDialogue();p.x=-8.6;s.update(.05,k);
+          Object.assign(p,{x:17.15,z:-1.3});s.interact();s.toggleFlashlight();for(let i=0;i<270;i++)s.update(.05,k);
+          s.toggleFlashlight();p.x=6.1;s.update(.05,k);Object.assign(p,{x:14,z:-1.3});s.interact();Object.assign(p,{x:12,z:-2.63,angle:Math.PI});s.drainEvents();})()`);
+        await delay(150);await press('KeyE');await until(s=>s.tutorial.phase==='complete','door open');assert.equal((await state()).checkpoint.active,false);
+        await hold('KeyW',s=>s.checkpoint.active,'leave train and activate checkpoint');await key('KeyW','keyUp');await screenshot('rules-06-checkpoint-activated');
+        await evaluate("(()=>{const s=window.__tutorialSim;Object.assign(s.zombies[1],{x:s.player.x+.3,z:s.player.z,y:s.player.y});})()");
+        await until(s=>s.mode==='over'&&s.death?.age>1.8,'saved game over');assert.match(await evaluate("document.getElementById('death-return').textContent"),/저장 지점/);await screenshot('rules-07-saved-game-over');
+        await until(s=>s.mode==='game'&&s.checkpoint.respawns===1,'checkpoint restored');s=await state();
+        assert.equal(s.tutorial.phase,'open-door');assert.equal(s.player.hasFlashlight,true);assert.equal(s.inventory.crowbar,1);assert.equal(s.doors.find(d=>d.x===12).locked,true);assert.equal(s.death,null);assert.ok(Math.abs(s.player.x-12)<.01);
+        await screenshot('rules-08-restored-before-door');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+        await fs.writeFile(path.join(out,'survival-rules-results.json'),JSON.stringify({passed:true,state:s,errors,failed},null,2));
+        console.log('PASS: lunge/wall impact/5s stun, all train lights toggle except broken lamps, one flashlight hint, darkness/search, relighting/sprint detection, C guidance, no train jumping, bite/blood/fall and automatic start/checkpoint respawns.');return;
+      }
+      if(process.argv.includes('--pry-only')){
+        await press('Escape');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');
+        await evaluate(`(()=>{
+          const s=window.__tutorialSim,p=s.player,k=new Set();
+          Object.assign(p,{x:-17,z:.2});s.interact();
+          Object.assign(p,{x:-6,z:-1.3});s.interact();
+          Object.assign(p,{x:6.1,z:0});s.update(.05,k);s.advanceDialogue();
+          p.x=-8.6;s.update(.05,k);
+          Object.assign(p,{x:17.15,z:-1.3});s.interact();s.toggleFlashlight();
+          for(let i=0;i<270;i++)s.update(.05,k);
+          s.toggleFlashlight();p.x=6.1;s.update(.05,k);
+          Object.assign(p,{x:14,z:-1.3});s.interact();
+          Object.assign(p,{x:12,z:-2.63,angle:Math.PI});s.drainEvents();
+        })()`);
+        await delay(150);await press('KeyE');
+        await until(s=>s.player.prying&&s.crowbar.pryVisible&&s.flashlight.intensity>0,'illuminated prying');await delay(350);
+        await screenshot('tutorial-13-prying-illuminated');
+        assert.equal(await evaluate("(()=>{const a=document.getElementById('play-dialogue').getBoundingClientRect(),b=document.getElementById('interact-prompt').getBoundingClientRect();return !b.height||b.bottom<a.top;})()"),true);
+        await until(s=>s.tutorial.phase==='complete'&&!s.crowbar.pryVisible,'tool put away');await screenshot('tutorial-14-open-door-illuminated');
+        assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);console.log('PASS: torch illuminates prying from the floor, two hands use crowbar, tool disappears after opening; no overlapping prompt.');return;
+      }
+      for(let i=0;i<14;i++)await press('Space');
+      assert.equal(await evaluate('window.__speechCalls'),0,'announcement voice removed');
+      await press('Escape');await until(s=>s.mode==='game'&&s.time>2.2,'train entry');
+      let s=await state();assert.equal(s.player.hasFlashlight,false);assert.equal(s.flashlight.visible,false);assert.equal(s.flashlight.intensity,0);
+      assert.equal(await evaluate("getComputedStyle(document.getElementById('flashlight-control')).display"),'none');
+      assert.match(await evaluate("document.getElementById('play-line').textContent"),/사고인가/);
+      assert.equal(await evaluate("document.getElementById('toast').textContent"),'');await screenshot('tutorial-01-wake');
+      await press('KeyO');assert.equal((await state()).player.flashlightOn,false);
+      await travel('KeyS',s=>s.player.z>=-.15,'enter initial aisle');
+      await travel('KeyD',s=>s.player.x>=-9.31,'notice boundary');await key('KeyD');await delay(250);await key('KeyD','keyUp');
+      s=await state();assert.ok(s.player.x<=-9.29);assert.match(s.tutorial.dialogue.text,/안내문/);await screenshot('tutorial-02-notice-gate');
+      await aisle(-16.7);await press('KeyE');await until(s=>s.uiPanel==='notice','notice');
+      assert.match(await evaluate("document.querySelector('.notice-copy').textContent"),/손전등과 비상 탈출 도구/);await screenshot('tutorial-03-notice');await press('Escape');
+      await aisle(4.25);await key('KeyD');await delay(300);await key('KeyD','keyUp');
+      assert.ok((await state()).player.x<=4.31);assert.match((await state()).tutorial.dialogue.text,/후레쉬를 찾아/);await screenshot('tutorial-04-flashlight-gate');
+      await aisle(-6);await travel('KeyW',s=>s.player.z<=-1.3,'flashlight seat');await press('KeyE');
+      await until(s=>s.player.hasFlashlight&&s.flashlight.visible&&s.flashlight.intensity>0,'flashlight acquired and rendered');s=await state();
+      assert.equal(s.flashlight.scale,.4);assert.equal(s.flashlight.visible,true);assert.ok(s.flashlight.intensity>0);assert.equal(s.player.weapon,null);
+      assert.notEqual(await evaluate("getComputedStyle(document.getElementById('flashlight-control')).display"),'none');
+      assert.match(s.tutorial.dialogue.text,/ON\/OFF/);await screenshot('tutorial-05-small-held-flashlight');
+      await aisle(5.6);await travel('KeyD',s=>s.tutorial.phase==='encounter','zombie encounter');
+      const frozen=await state();await key('KeyD');await delay(600);await key('KeyD','keyUp');s=await state();
+      assert.equal(s.player.x,frozen.player.x);assert.equal(s.zombie.x,frozen.zombie.x);assert.match(s.tutorial.dialogue.text,/일단 도망/);await screenshot('tutorial-06-frozen-encounter');
+      await press('Space');await travel('KeyA',s=>s.player.x<=-8.65,'retreat to first carriage');
+      await until(s=>s.tutorial.phase==='lights'&&s.zombie.stunLeft>0,'wall impact');assert.match((await state()).tutorial.dialogue.text,/스위치를 찾아/);await screenshot('tutorial-07-retreat');
+      await aisle(17.15);await travel('KeyW',s=>s.player.z<=-1.3,'second carriage light switch');await press('KeyE');
+      await until(s=>!s.trainPower,'train lights off');s=await state();assert.equal(s.zombie.departed,false);await screenshot('tutorial-08-train-lights-off');
+      assert.ok(s.lighting.sources.filter(l=>l.room==='train').every(l=>l.power===0));
+      await press('KeyO');await until(s=>s.tutorial.phase==='hide','both lights off');await screenshot('tutorial-09-hide');
+      await until(s=>s.zombie.departed,'zombie loses the player',120000);s=await state();assert.equal(s.zombie.hp,100);await screenshot('tutorial-10-zombie-gone');
+      await press('KeyO');await until(s=>s.tutorial.crouchHintShown,'relight');await key('KeyC');
+      await until(s=>s.tutorial.phase==='search-tool','third carriage search');await screenshot('tutorial-11-tool-instruction');
+      await aisle(14);await travel('KeyW',s=>s.player.z<=-1.3,'escape tool seat');await press('KeyE');
+      await until(s=>s.inventory.crowbar===1,'crowbar acquired');s=await state();assert.equal(s.crowbar.heldVisible,false);assert.equal(s.player.weapon,null);assert.match(s.tutorial.dialogue.text,/문을 열/);await screenshot('tutorial-12-tool-stowed');
+      await aisle(12);await travel('KeyW',s=>s.player.z<=-2.6,'third door');await press('KeyE');
+      await until(s=>s.player.prying&&s.crowbar.pryVisible,'pry door');await screenshot('tutorial-13-prying');
+      await until(s=>s.tutorial.phase==='complete','door open');s=await state();assert.equal(s.doors.find(d=>d.x===12).locked,false);assert.equal(s.crowbar.heldVisible,false);assert.equal(s.player.weapon,null);await screenshot('tutorial-14-open-door');
+      assert.ok(s.audio.steps>10);assert.ok(s.audio.zombieSteps>0);assert.equal(s.audio.state,'running');
+      assert.equal(await evaluate("document.getElementById('toast').textContent"),'');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+      await fs.writeFile(path.join(out,'tutorial-results.json'),JSON.stringify({passed:true,state:s,errors,failed},null,2));
+      console.log('PASS: full browser tutorial with actual keyboard movement, both progression gates, note, small torch, frozen encounter, retreat, E lights, blackout departure, relight, stowed crowbar, E door, footsteps/groans and no spoken announcements.');return;
+    }
     await screenshot('00-title');const titleBefore=await state();await delay(1400);const titleAfter=await state();
     assert.ok(titleAfter.presentation.frames>titleBefore.presentation.frames+5,'title actually advances sprite animation frames');
     await screenshot('00-title-motion');
@@ -60,14 +226,61 @@ async function main(){
     if(process.argv.includes('--ui-only')){assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'ui-results.json'),JSON.stringify({passed:true,changedPixels:changed,titleBefore:titleBefore.presentation,titleAfter:titleAfter.presentation,errors,failed},null,2));console.log('PASS: illustrated title, sprite motion, motion setting, dialogs, keyboard handling and mobile layout.');return;}
     await evaluate("document.getElementById('start').click()");
     await until(s=>s.mode==='intro'&&s.introTime>.3,'original cinematic');
+    if(process.argv.includes('--minimal-ui')){
+      assert.equal(await evaluate("document.querySelector('#loading,.cinema-top,.cinema-bottom,#chapter,#location,#timecode,#transition-text')===null"),true);
+      assert.equal(await evaluate("getComputedStyle(document.getElementById('screen')).objectFit"),'cover');
+      // Space still works when the start button retains keyboard focus.
+      await key('Space');await key('Space','keyUp');
+      await until(s=>s.introTime>=1.7,'first dialogue');
+      await key('Space');await key('Space','keyUp');
+      assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');
+      await key('Space');await key('Space','keyUp');
+      assert.ok((await state()).introTime>=6.8);
+      await screenshot('minimal-01-dialogue');
+      await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
+      assert.equal(await evaluate("(()=>{const r=document.getElementById('screen').getBoundingClientRect();return r.width===innerWidth&&r.height===innerHeight&&getComputedStyle(document.getElementById('screen')).objectFit==='cover';})()"),true);
+      await screenshot('minimal-02-intro-mobile');
+      await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+    }
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),true);
     await screenshot('01-original-intro');
-    await evaluate("document.getElementById('skip').click()");
+    await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
     await until(s=>s.mode==='game'&&s.time>2.2,'3D fade in');
     assert.equal(await evaluate("document.getElementById('screen').classList.contains('hidden')"),true);
     assert.equal(await evaluate("document.getElementById('screen3d').classList.contains('hidden')"),false);
     await screenshot('02-train');
     const train=await state();assert.ok(train.rendering.triangles>1000);assert.equal(train.rendering.camera,'perspective');
+    if(process.argv.includes('--minimal-ui')){
+      const press=async code=>{await key(code);await key(code,'keyUp');};
+      const distance=(a,b)=>Math.hypot(...a.map((n,i)=>n-b[i]));
+      const checkTorch=s=>{
+        assert.equal(s.flashlight.visible,true);assert.equal(s.flashlight.color,'bd3029');assert.ok(s.flashlight.intensity>0);
+        assert.ok(distance(s.flashlight.hand,s.flashlight.grip)<.001,'torch stays in the hand');
+        assert.ok(distance(s.flashlight.lens,s.flashlight.emitter)<.03,'beam starts at lens');
+      };
+      assert.equal(await evaluate("document.querySelector('#profile-trigger,#hud-bag,.hud-actions,#equipped-weapon')===null"),true);
+      assert.equal(await evaluate("[...document.querySelectorAll('#hud kbd,#controls kbd')].some(n=>/WASD|W A S D|^Q$/.test(n.textContent))"),false);
+      assert.equal(await evaluate("(()=>{const r=document.querySelector('.hud-controls').getBoundingClientRect();return r.top<35&&r.left<35&&r.bottom<innerHeight/3;})()"),true);
+      checkTorch(await state());await screenshot('minimal-03-held-red-flashlight');
+      await press('KeyQ');await delay(100);assert.equal((await state()).player.attack,0);assert.equal((await state()).player.swingId,0);
+      await press('KeyO');await delay(100);assert.equal((await state()).flashlight.intensity,0);assert.equal((await state()).flashlight.on,false);
+      await screenshot('minimal-04-flashlight-off');await press('KeyO');await delay(100);checkTorch(await state());
+      for(const code of ['ArrowDown','KeyW','ArrowRight','KeyA']){
+        const before=(await state()).player;await key(code);await delay(220);await key(code,'keyUp');
+        const after=await state();assert.ok(Math.hypot(after.player.x-before.x,after.player.z-before.z)>.1,code+' moves');checkTorch(after);
+      }
+      await key('KeyC');await delay(350);checkTorch(await state());await screenshot('minimal-05-crouched-flashlight');await key('KeyC','keyUp');
+      await press('Tab');assert.equal((await state()).bagOpen,true);await screenshot('minimal-06-tab-inventory');await press('Escape');
+      await press('Space');await delay(200);const jumping=await state();assert.ok(jumping.player.jumpPrep>0||!jumping.player.grounded);checkTorch(jumping);await screenshot('minimal-07-jump');await delay(900);
+      for(const [width,height] of [[390,844],[844,390]]){
+        await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});await delay(150);
+        assert.equal(await evaluate("(()=>{const r=document.querySelector('.hud-controls').getBoundingClientRect(),u=document.querySelector('.utility').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<u.left&&r.bottom<innerHeight;})()"),true);
+        await screenshot('minimal-08-controls-'+width+'x'+height);
+      }
+      assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+      await fs.writeFile(path.join(out,'minimal-ui-results.json'),JSON.stringify({passed:true,state:await state(),errors,failed},null,2));
+      console.log('PASS: silent loading, clean full-frame cinematic, Space/Esc, minimal HUD, arrows/WASD, disabled Q and hand-held red flashlight on/off.');return;
+    }
     if(process.argv.includes('--expansion')){
       const evidence={};
       const travel=async(code,predicate,label)=>hold(code,predicate,label);
@@ -259,7 +472,7 @@ async function main(){
       await key('ShiftLeft');await hold('KeyS',s=>s.room==='train'&&s.player.z>-.6,'return through opened door');await key('ShiftLeft','keyUp');
       assert.equal((await state()).player.weapon,'crowbar');
       await key('Escape');await key('Escape','keyUp');await evaluate("document.getElementById('restart').click()");
-      await until(s=>s.mode==='intro','restart intro');await evaluate("document.getElementById('skip').click()");
+      await until(s=>s.mode==='intro','restart intro');await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
       await until(s=>s.mode==='game','restart game');
       const reset=await state();assert.equal(reset.player.weapon,null);assert.ok(reset.doors.every(d=>d.locked));
       assert.equal(reset.zombies.length,9);assert.ok(reset.zombies.every(z=>z.hp===100&&!z.alerted));
@@ -327,13 +540,13 @@ async function main(){
     await key('ShiftLeft');await hold('KeyA',s=>s.zombie.corpseRemoved,'move corpse completely offscreen');await key('ShiftLeft','keyUp');
     assert.equal((await state()).zombie.corpseRemoved,true);
     await key('Escape');await key('Escape','keyUp');await evaluate("document.getElementById('restart').click()");
-    await until(s=>s.mode==='intro','replay cinematic');await evaluate("document.getElementById('skip').click()");
+    await until(s=>s.mode==='intro','replay cinematic');await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'Escape',bubbles:true}))");
     await until(s=>s.mode==='game','reset 3D game');assert.equal((await state()).doorsLocked,true);assert.equal((await state()).zombie.hp,100);
     const result={initial,train,near,away,jumping,motion:{contactSamples,maxSlide,walkStart:walkSamples[0],walkEnd:walkSamples.at(-1),hitReaction},final:await state(),errors,failed};
     await fs.writeFile(path.join(out,'browser-results.json'),JSON.stringify(result,null,2));
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
     console.log(JSON.stringify({passed:true,renderer:train.engine,drawCalls:train.rendering.drawCalls,triangles:train.rendering.triangles,screenshots:out}));
   }catch(error){await screenshot('failure').catch(()=>{});await fs.writeFile(path.join(out,'failure.json'),JSON.stringify({message:error.message,state:await state().catch(()=>null),errors,failed},null,2));throw error;}
-  finally{ws.close();await fetch('http://127.0.0.1:'+port+'/json/close/'+target.id,{signal:AbortSignal.timeout(5000)});if(chrome)chrome.kill();}
+  finally{ws.close();await fetch('http://127.0.0.1:'+port+'/json/close/'+target.id,{signal:AbortSignal.timeout(5000)});if(chrome)chrome.kill();if(previewServer)await new Promise(resolve=>previewServer.close(resolve));}
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});
