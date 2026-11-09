@@ -1,5 +1,6 @@
 // Fixture positions drive actual spotlights and a rounded visibility envelope.
 // There are no rectangular dark masks; lit pools overlap with soft falloff.
+import {SHOPS,EXIT_BRANCHES,EXIT_LANDINGS} from './station-expansion.mjs';
 export const LIGHT_SOURCES=Object.freeze([
   {id:'t-west',room:'train',x:-15,y:3.15,z:0,rx:4.8,rz:3.8,kind:'faulty',seed:1,color:'#b5c9bd'},
   {id:'t-dead',room:'train',x:-11,y:3.15,z:0,rx:4.8,rz:3.8,kind:'off',seed:2,color:'#b5c9bd'},
@@ -18,6 +19,11 @@ export const LIGHT_SOURCES=Object.freeze([
   {id:'s-turn',room:'station',x:40.4,y:3.8,z:-13.5,rx:5,rz:5,kind:'live',seed:19,color:'#c4d5c3'},
   {id:'s-escalator',room:'station',x:40.4,y:5.8,z:-19.1,floorY:2.3,rx:5,rz:5,kind:'live',seed:20,color:'#c4d5c3'},
   {id:'s-upper',room:'station',x:40.4,y:7.8,z:-24.6,floorY:4.3,rx:5,rz:5,kind:'live',seed:21,color:'#c4d5c3'},
+  ...[-17,-7,3,13,23,33,42].map((x,i)=>({id:`b1-aisle-${i}`,room:'station',x,y:7.7,z:-42.1,floorY:4.3,rx:7,rz:5,kind:'live',seed:30+i,color:'#c8d7c6'})),
+  ...SHOPS.map((s,i)=>({id:`b1-shop-${i}`,room:'station',x:s.x+s.w/2,y:7.6,z:s.z+s.d/2,floorY:4.3,rx:6,rz:4,kind:'live',seed:40+i,color:'#d6cfb4'})),
+  ...[{x:37.2,z:-29.8},{x:-15.5,z:-30}].map((p,i)=>({id:`b1-link-${i}`,room:'station',...p,y:7.7,floorY:4.3,rx:7,rz:6,kind:'live',seed:50+i,color:'#c8d7c6'})),
+  ...EXIT_BRANCHES.map((f,i)=>({id:`exit-stairs-${i}`,room:'station',x:f.x+f.w/2,z:f.z+f.d/2,y:f.y+f.rise/2+3.4,floorY:f.y+f.rise/2,rx:6,rz:6,kind:'live',seed:54+i,color:'#ccd7c0'})),
+  ...EXIT_LANDINGS.filter(f=>f.id!=='exit-outside').map((f,i)=>({id:`exit-landing-${i}`,room:'station',x:f.x+f.w/2,z:f.z+f.d/2,y:f.y+3.4,floorY:f.y,rx:5,rz:5,kind:'live',seed:58+i,color:'#ccd7c0'})),
 ].map(l=>Object.freeze({...l,kind:l.id==='t-middle'?'faulty':'live'})));
 export const BLACKOUT_ZONES=Object.freeze(LIGHT_SOURCES.filter(l=>l.kind!=='live'));
 export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.75,nearFade:1.5,outerCos:Math.cos(Math.PI/3),innerCos:Math.cos(Math.PI/6)});

@@ -543,7 +543,7 @@
       game3D.update(dt,keys,bagOpen);
       for(const e of game3D.events()){
         if(e.type==='notice')survivorUI?.open('notice');
-        else if(e.text&&(!game3D.tutorial||game3D.player.z< -3.5))toast(e.text,4);
+        else if(e.text&&(!game3D.tutorial||game3D.player.z< -3.5))toast(e.text,e.type==='station-escape'?12:4);
         if(e.type==='step'||e.type==='quiet-step')sound.footstep(e.running,e.type==='quiet-step');
         if(e.type==='zombie-step'||e.type==='zombie-groan'||e.type==='zombie-roar')sound.zombieSound(e,game3D.player);
         if(e.type==='switch'||e.type==='flashlight-toggle')sound.noise(.055,.04,1600);
@@ -559,7 +559,9 @@
         if(e.type==='crowbar-hit'){sound.noise(.18,.24,580);sound.tone(210,.16,.08,'triangle',65);}
         if(e.type==='pickup'){sound.tone(650,.12,.045);sound.noise(.12,.04,2300);}
         if(e.type==='pry-start'||e.type==='pry-creak'){sound.noise(.3,.075,1200);sound.tone(330,.38,.045,'sawtooth',130);}
-        if(e.type==='door-open'){sound.noise(.65,.15,650);sound.tone(170,.45,.065,'sawtooth',48);}
+        if(e.type==='card-accepted'){sound.tone(880,.12,.05);sound.tone(1175,.18,.04);}
+        if(e.type==='card-denied')sound.tone(180,.25,.06,'square',140);
+        if(e.type==='door-open'||e.type==='exit-open'){sound.noise(.65,.15,650);sound.tone(170,.45,.065,'sawtooth',48);}
         if(e.type==='hit'||e.type==='hurt')sound.noise(.2,.18,430);
         if(e.type==='death')sound.playBite();
       }

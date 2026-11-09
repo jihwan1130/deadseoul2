@@ -1,5 +1,6 @@
 // Coordinates are world coordinates, shared by navigation, interaction and meshes.
 import {UPPER_LANDING,ESCALATORS,SCREEN_SEGMENTS,SCREEN_Z} from './station-layout.mjs';
+import {EXPANSION_POINTS,SHOPS} from './station-expansion.mjs';
 export const ARCHIVED_CONCOURSE=Object.freeze({x:-52,z:-45.25,w:104,d:28,y:2.8});
 export const CONCOURSE=UPPER_LANDING;
 export const STORE=Object.freeze({x:-33,z:-40,w:20,d:15,doorX:-23,doorZ:-25});
@@ -41,12 +42,12 @@ const activeIds=['store-shelf-0-0','store-shelf-0-1','store-shelf-0-2','store-sh
   'store-fridge-water','store-fridge-cola','store-counter','store-stock','locker-0','maintenance-1',
   'medical-0','drinking-tap','hall-power','station-record'];
 const activeX=[-20,-15,-10,-5,0,5,10,15,20,25,30,34,47,50];
-export const INTERACTABLES=Object.freeze(activeIds.map((id,i)=>Object.freeze({
+export const INTERACTABLES=Object.freeze([...activeIds.map((id,i)=>Object.freeze({
   ...points.find(p=>p.id===id),x:activeX[i],z:-11.55,y:.3,zone:'platform',
   ...(id==='locker-0'?{loot:{wood:4,tape:2}}:{}),
   ...(id==='hall-power'?{name:'승강장 배전반',text:'승강장 동쪽 구간의 비상 조명을 전환했다.'}:{}),
   ...(id==='station-record'?{text:'오른쪽 끝의 멈춘 에스컬레이터로 이동하세요. V를 누르면 시야가 90도씩 회전합니다.'}:{}),
-})));
+})),...EXPANSION_POINTS]);
 // Room walls are cut away visually above waist height; collision remains full height.
 export const ARCHIVED_HALL_SOLIDS=Object.freeze([
   {id:'hall-wall',x:0,z:-45.25,w:104,d:.25,top:6.6,bottom:2.8},
@@ -65,9 +66,14 @@ export const HALL_SOLIDS=Object.freeze([
   ...ESCALATORS.rails.map(r=>solid('escalator-rail',r.x,-19.1,r.w,8,Infinity)),
   ...[36.5,44.3].flatMap(x=>[
     solid('landing-rail',x,-13.6,.2,3,Infinity),solid('landing-rail',x,-24.6,.2,3,Infinity,4.3)]),
-  solid('upper-boundary',40.4,-26.1,8,.22,Infinity,4.3),
 ].map(Object.freeze));
 export function stationAreaAt(x,z){
+  const shop=SHOPS.find(s=>x>s.x&&x<s.x+s.w&&z>s.z&&z<s.z+s.d);if(shop)return 'B1 '+shop.name;
+  if(x< -20&&z< -43)return '2번 출구 계단 · 봉쇄';
+  if(z< -50.1)return '3번 출구 계단 · 봉쇄';
+  if(x>=-20&&x<=-11&&z>=-26.1&&z< -12.5)return '1번 출구 계단 / 지상';
+  if(z< -34.1)return 'B1 상가 통로';
+  if(z< -26.1)return x< -11?'1번 출구 연결 통로':'B1 유료 로비';
   if(z<-23.1&&x>=36.4&&x<=44.4)return '상부 랜딩';
   if(z<-15.1&&x>=36.4&&x<=44.4)return '정지한 에스컬레이터';
   if(z<-12.1&&x>=36.4&&x<=44.4)return '에스컬레이터 하부 랜딩';

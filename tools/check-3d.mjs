@@ -30,7 +30,7 @@ const route=isolated(true);Object.assign(route.player,{x:12,z:0});
 travel(route,'KeyW',p=>p.z<=-7.8);travel(route,'KeyD',p=>p.x>=42.5);travel(route,'KeyW',p=>p.z<=-24.5);
 assert.ok(route.reachedExit,'the right-hand turn reaches the upper landing');
 assert.ok(Math.abs(route.player.y-4.3)<.01,'escalators change physical height');
-step(route,3,keys('KeyW'));assert.ok(route.player.z>-25.8,'upper boundary prevents falling into the unbuilt next module');
+step(route,1,keys('KeyW'));assert.ok(route.player.z< -26.1,'upper landing now connects into B1');
 travel(route,'KeyA',p=>p.x<=38.3);travel(route,'KeyS',p=>p.z>=-8);assert.equal(route.player.y,.3,'stationary down lane allows walking back');
 const still={...route.player};step(route,1);assert.equal(route.player.x,still.x);assert.equal(route.player.z,still.z,'stopped escalators never carry the player');
 const lower=isolated();Object.assign(lower.player,{x:-6,z:0});step(lower,2,keys('KeyS'));

@@ -10,6 +10,7 @@
     if(id==='hp'){
       [[4,5,6,3],[14,5,6,3],[2,8,20,6],[4,14,16,3],[7,17,10,3],[10,20,4,2]].forEach(a=>r(...a,ink));
       [[4,7,6,3],[14,7,6,3],[4,10,16,5],[7,15,10,3],[10,18,4,2]].forEach(a=>r(...a,'#b65743'));r(5,8,4,3,'#e38466');
+    }else if(id==='transitCard'){r(2,5,20,14,ink);r(3,6,18,12,teal);r(3,8,18,3,olive);r(5,13,5,3,gold);r(13,14,5,1,ivory);
     }else if(id==='audio'){
       r(3,9,4,7,ivory);r(7,7,3,11,ivory);r(10,5,2,15,ivory);r(15,8,2,9,gold);r(18,5,2,15,gold);
     }else if(id==='fullscreen'){
@@ -36,7 +37,7 @@
     const url=c.toDataURL();cache.set(id,url);return url;
   }
   const img=(id,cls='')=>`<img class="${cls}" src="${icon(id)}" alt="">`;
-  const kindLabel=item=>({weapon:'근접 무기',armor:'의복',food:'소모품',medical:'소모품',material:'재료'})[item.kind];
+  const kindLabel=item=>({weapon:'근접 무기',armor:'의복',food:'소모품',medical:'소모품',material:'재료',key:'중요 물품'})[item.kind];
   function create({getGame,canOpen,onPanelChange,notify}){
     let panel=null,selected=null,category='all',sorted=false,signature='',returnFocus=null;
     document.querySelectorAll('[data-pixel-icon]').forEach(el=>{el.src=icon(el.dataset.pixelIcon);});
@@ -67,7 +68,7 @@
       $('bag-vitals').textContent=`체력 ${Math.ceil(p.hp)} / 수분 ${Math.ceil(p.thirst)} / 포만감 ${Math.ceil(p.hunger)}`;
       const next=JSON.stringify([inv,p.weapon,p.armor,category,sorted,selected]);if(next===signature)return;signature=next;
       const owned=Object.keys(inv).filter(id=>inv[id]>0&&items[id]);
-      let entries=owned.filter(id=>category==='all'||(category==='consumable'?['food','medical'].includes(items[id].kind):category==='tool'?['weapon','armor'].includes(items[id].kind):items[id].kind===category));
+      let entries=owned.filter(id=>category==='all'||(category==='consumable'?['food','medical'].includes(items[id].kind):category==='tool'?['weapon','armor','key'].includes(items[id].kind):items[id].kind===category));
       if(sorted)entries.sort((a,b)=>items[a].name.localeCompare(items[b].name,'ko'));
       if(!entries.includes(selected))selected=entries[0]??null;
       $('bag-count').textContent=String(owned.length);
@@ -79,7 +80,7 @@
       if(item){
         const equipped=p.weapon===selected||p.armor===selected;
         const effects=[item.hp?`체력 +${item.hp}`:'',item.thirst?`수분 ${item.thirst>0?'+':''}${item.thirst}`:'',item.hunger?`포만감 +${item.hunger}`:'',item.damage?`공격력 ${item.damage}`:'',item.defense?`방어력 +${item.defense}`:''].filter(Boolean);
-        $('bag-detail').innerHTML=`<div class="item-detail-heading"><div class="item-preview">${img(selected)}</div><div><h3>${item.name}</h3><span class="item-kind">${kindLabel(item)}</span></div></div><p class="item-description">${item.description}</p><p class="item-effects">${effects.join(' · ')||'생존 장비 제작에 사용합니다.'}</p><p class="item-quantity">보유 <strong>${inv[selected]}개</strong></p><div class="item-actions">${item.kind==='material'?'':`<button class="pixel-button primary" data-use-item="${selected}" ${equipped?'disabled':''}>${equipped?'장착 중':['weapon','armor'].includes(item.kind)?'장착하기':'사용하기'}</button>`}<button class="pixel-button" data-discard-item="${selected}">버리기</button></div>`;
+        $('bag-detail').innerHTML=`<div class="item-detail-heading"><div class="item-preview">${img(selected)}</div><div><h3>${item.name}</h3><span class="item-kind">${kindLabel(item)}</span></div></div><p class="item-description">${item.description}</p><p class="item-effects">${effects.join(' · ')||(item.kind==='key'?'개찰구 앞에서 E로 자동 사용합니다.':'생존 장비 제작에 사용합니다.')}</p><p class="item-quantity">보유 <strong>${inv[selected]}개</strong></p><div class="item-actions">${['material','key'].includes(item.kind)?'':`<button class="pixel-button primary" data-use-item="${selected}" ${equipped?'disabled':''}>${equipped?'장착 중':['weapon','armor'].includes(item.kind)?'장착하기':'사용하기'}</button>`}${item.kind==='key'?'':`<button class="pixel-button" data-discard-item="${selected}">버리기</button>`}</div>`;
       }else $('bag-detail').innerHTML='<p class="item-empty">소지품이 없습니다.<br>의자와 주변 물품을 수색하세요.</p>';
       $('bag-equipped').innerHTML=img(p.weapon??'hands')+`<span>${items[p.weapon]?.name??'맨손'}<small>${p.weapon?'장착 중':'무기 없음'}</small></span>`;
       $('bag-recipes').innerHTML='<h3>생존 장비 제작</h3>'+g.recipes.map(r=>{

@@ -1,5 +1,6 @@
 // Only raw materials appear in recipes. Finished supplies are found in the world.
 export const ITEMS=Object.freeze({
+  transitCard:{name:'교통카드',kind:'key',description:'B1 개찰구 앞에서 E로 태그한다. 인증 후에도 소모되지 않는다.'},
   wood:{name:'나무',kind:'material',description:'부러진 가구에서 얻은 튼튼한 나무.'},
   iron:{name:'철봉',kind:'material',description:'창의 몸통과 촉으로 사용할 금속.'},
   tape:{name:'테이프',kind:'material',description:'부품을 단단히 고정한다.'},

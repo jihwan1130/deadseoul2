@@ -6,7 +6,8 @@ const fresh=()=>{const s=createSimulation({stationZombies:false});s.zombie.hp=0;
 const s=fresh();
 assert.ok(INTERACTABLES.length>=14,'wall-mounted supplies preserve food, materials and utilities');
 // Flood the new corridor from the escalator landing, using actual supported heights.
-const stride=.25,width=305,depth=119,originX=-24,originZ=-26.25;
+const stride=.25,originX=Math.floor(Math.min(...LEVEL.floors.map(f=>f.x))/stride)*stride,originZ=Math.floor(Math.min(...LEVEL.floors.map(f=>f.z))/stride)*stride;
+const width=Math.ceil((Math.max(...LEVEL.floors.map(f=>f.x+f.w))-originX)/stride)+1,depth=Math.ceil((Math.max(...LEVEL.floors.map(f=>f.z+f.d))-originZ)/stride)+1;
 const walkable=new Set(),height=new Map();
 for(let iz=0;iz<depth;iz++)for(let ix=0;ix<width;ix++){
   const x=originX+ix*stride,z=originZ+iz*stride,f=floorAt(x,z);
@@ -19,7 +20,7 @@ for(let i=0;i<queue.length;i++)for(const n of [queue[i]-1,queue[i]+1,queue[i]-wi
   seen.add(n);queue.push(n);
 }
 for(const p of INTERACTABLES){
-  const target={x:p.x,z:p.z+p.d/2+1,y:p.y,grounded:true,radius:.23};
+  const target={x:p.x,z:p.z+(p.front??1)*(p.d/2+1),y:p.y,grounded:true,radius:.23};
   assert.ok(canOccupy(target,target.x,target.z,false),`${p.id} has an unobstructed front`);
   assert.ok([-.5,0,.5].some(dx=>[-.5,0,.5].some(dz=>seen.has(node(target.x+dx,target.z+dz)))),`${p.id} is reachable from the stairs`);
   Object.assign(s.player,target,{surface:'concourse'});

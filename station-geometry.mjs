@@ -61,7 +61,7 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
   mountSign('음료',VENDING.x,2.4,VENDING.z+.49,.8,.24);
   mountSign('서울 · SEOUL  /  에스컬레이터 →',20,3.3,-11.9,6,.42);
   mountSign('좌측 하행 / 우측 상행 · 운행 중지',40.4,3.25,-12.16,6.5,.4);
-  mountSign('상층 통로 봉쇄',40.4,6.15,-26.05,5,.48,'#d8bf82');
+  mountSign('B1 개찰구 ↑',40.4,6.15,-26.05,5,.48,'#c7dcad');
   for(const lane of ESCALATORS.lanes){
     for(let i=0;i<32;i++){
       const run=ESCALATORS.d/32,h=(i+1)*ESCALATORS.rise/32;
@@ -86,8 +86,6 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
     const g=group();box(g,.14,.9,f.d,x,f.y+.45,f.z+f.d/2,metal);
     box(g,.19,.1,f.d,x,f.y+.95,f.z+f.d/2,black);
   }
-  const end=group();box(end,8,1.3,.22,40.4,4.95,-26.1,edge);
-  for(let x=36.8;x<44.3;x+=.6)box(end,.3,.1,.25,x,5.62,-26.1,yellow);
   // A ceiling over the rising connector, also using local cutaway groups.
   for(const [y,z,d] of [[4.05,-13.6,3],[8.05,-24.6,3]]){const g=group();box(g,8,.12,d,40.4,y,z,upper);}
   const roof=group(),roofSlope=box(roof,8,.12,runLength,40.4,6.05,-19.1,upper);roofSlope.rotation.x=angle;

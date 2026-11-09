@@ -2,6 +2,8 @@ import * as THREE from './vendor/three.module.min.js';
 import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, NOTICE, FLASHLIGHT, TRAIN_SWITCH, DRINKS, SURVIVAL, VENDING, ITEMS, RECIPES, createSimulation, floorAt } from './world-3d.mjs';
 import {CONCOURSE,INTERACTABLES} from './station-content.mjs';
 import {buildStationArchitecture} from './station-geometry.mjs';
+import {buildExpansionArchitecture} from './station-expansion-geometry.mjs';
+import {B1_PUBLIC,B1_PAID,SHOPS,nearExpansionTurn} from './station-expansion.mjs';
 import {PLATFORM,ESCALATORS,EXIT_DEBRIS,inTurnArea} from './station-layout.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
 import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
@@ -187,10 +189,11 @@ export function createGame3D({canvas}) {
   // Shared layout builds the long platform and the two walkable, stationary escalators.
   buildRoot=staticRoot;
   const stationArchitecture=buildStationArchitecture({THREE,root:stationRoot,box,material,tiledMaterial,mountSign,occluders,VENDING});
+  const expansionArchitecture=buildExpansionArchitecture({THREE,root:stationRoot,box,material,tiledMaterial,mountSign,occluders});
   const supplyModels=INTERACTABLES.map(p=>{
     const group=new THREE.Group();staticRoot.add(group);buildRoot=group;
     const {x,y,z,w,d,kind}=p;
-    const h=kind==='luggage'?.42:kind==='crate'?.8:1.9;
+    const h=kind==='luggage'?.42:kind==='crate'?.8:kind==='counter'?.95:1.9;
     const color=kind==='medical'?'#d2d2b9':kind==='crate'?'#7b6247':kind==='shelf'?'#9caa9a':kind==='fridge'?'#d2dbd4':'#506974';
     box(buildRoot,w,h,d,x,y+h/2,z,material(color));
     if(kind==='shelf'||kind==='fridge'){
@@ -217,7 +220,8 @@ export function createGame3D({canvas}) {
       stock.userData.fade=true;stock.material=stock.material.clone();stock.material.transparent=true;stock.castShadow=true;group.add(stock);
     }
     const marker=new THREE.Mesh(new THREE.RingGeometry(.36,.4,16),new THREE.MeshBasicMaterial({color:'#d9bc72',transparent:true,opacity:.7,side:THREE.DoubleSide,depthWrite:false}));
-    marker.rotation.x=-Math.PI/2;marker.position.set(x,y+.035,z+d/2+.65);marker.userData.fade=true;scene.add(marker);
+    marker.rotation.x=-Math.PI/2;marker.position.set(x,y+.035,z+(p.front??1)*(d/2+.65));marker.userData.fade=true;scene.add(marker);
+    if(p.front===-1){group.rotation.y=Math.PI;group.position.set(2*x,0,2*z);}
     occluders.push({group});return{point:p,stock,marker};
   });
   buildRoot=staticRoot;
@@ -796,6 +800,13 @@ export function createGame3D({canvas}) {
     roomUniforms.uRoomPlayer.value.set(a.x,a.z);roomUniforms.uActiveRoom.value=roomAt(a.x,a.z)==='train'?0:1;
     for(const o of occluders){
       if(o.dynamic||!o.bounds){o.group.updateWorldMatrix(true,true);o.bounds??=new THREE.Box3();o.bounds.setFromObject(o.group);}
+      // The other room is only visible through the existing small peek envelope.
+      // Avoid hundreds of black, shader-masked B1 draw calls while inside the train.
+      const b=o.bounds,cx=(b.min.x+b.max.x)/2,cz=(b.min.z+b.max.z)/2;
+      const sameRoom=roomAt(cx,cz)===roomAt(a.x,a.z);
+      const nearestX=clamp(a.x,b.min.x,b.max.x),nearestZ=clamp(a.z,b.min.z,b.max.z);
+      o.group.visible=sameRoom||Math.hypot(a.x-nearestX,a.z-nearestZ)<3;
+      if(!o.group.visible)continue;
       const cut=[.25,.9,1.65].some(height=>{
         occlusionTarget.set(a.x,a.y+height,a.z);
         const distance=camera.position.distanceTo(occlusionTarget);
@@ -817,6 +828,11 @@ export function createGame3D({canvas}) {
     const gateState=simulation.doorStates.find(d=>d.x===12);
     const gateSlide=.87*(.18*smooth(0,.78,gateState.progress)+.82*smooth(.72,1,gateState.progress));
     for(const {panel,side} of stationArchitecture.gatePanels)panel.position.x=side*gateSlide;
+    const progress=simulation.stationProgress;
+    for(const {panel,side} of expansionArchitecture.ticketPanels)panel.position.x=side*.92*smooth(0,1,progress.ticketGate.progress);
+    for(const {panel,side} of expansionArchitecture.exitPanels)panel.position.x=side*1.35*smooth(0,1,progress.exitOne.progress);
+    expansionArchitecture.lampMaterial.color.set(progress.ticketGate.open?'#71b38b':'#b25a4c');
+    expansionArchitecture.lampMaterial.emissive.set(progress.ticketGate.open?'#437850':'#a53f30');
     spark.visible=hitFlash>0;
     if(spark.visible&&hitPoint)spark.position.set(hitPoint.x,hitPoint.y,hitPoint.z);
     renderer.render(scene,camera);
@@ -860,8 +876,8 @@ export function createGame3D({canvas}) {
       zombies:simulation.zombies.map((z,i)=>({...clean(z),id:z.id,type:z.type,name:ZOMBIE_TYPES[z.type].name,region:z.region,alerted:z.alerted,
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time,simulation.hallPower,simulation.trainPower),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
-      switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
-      inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{layout:'platform-right-angle-v2',platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
+      stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
+      inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{layout:'b1-shops-exits-v3',expansion:{public:B1_PUBLIC,paid:B1_PAID,shops:SHOPS},platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
       crowbar:{...CROWBAR,collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pryVisible:pryCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
         grip:heldCrowbar.getWorldPosition(new THREE.Vector3()).toArray(),tip:heldCrowbar.userData.tip.getWorldPosition(new THREE.Vector3()).toArray(),hands:student.elbows.map(e=>e.localToWorld(new THREE.Vector3(0,-.29,.015)).toArray())},room:roomAt(a.x,a.z),train:{width:TRAIN.width,lengthMeters:TRAIN.lengthMeters,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
@@ -879,7 +895,7 @@ export function createGame3D({canvas}) {
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});
   fit();reset();
-  return{reset,respawn,get audioActors(){return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){const hint=simulation.interactionHint;return hint||(inTurnArea(simulation.player)?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
+  return{reset,respawn,get audioActors(){return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower,simulation.trainPower)>.5;},
     setVisible(value){visible=value;canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
 }
