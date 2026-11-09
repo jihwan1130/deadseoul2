@@ -3,7 +3,11 @@ import {createSimulation,canOccupy,CROWBAR,TRAIN,PRY_DURATION} from '../world-3d
 import {ZOMBIE_TYPES,STATION_ZOMBIES} from '../zombie-types.mjs';
 const keys=(...codes)=>new Set(codes);
 function step(s,seconds,input=keys()){for(let t=0;t<seconds;t+=1/120)s.update(1/120,input);}
-const s=createSimulation();
+const defaultGame=createSimulation();assert.equal(defaultGame.zombies.length,1,'only the authored carriage enemy is active by default');
+defaultGame.setDoorsLocked(false);Object.assign(defaultGame.player,{x:12,z:-7.8});defaultGame.update(.05,keys());
+assert.equal(defaultGame.zombies.length,1,'leaving the carriage never spawns additional enemies');
+// Explicit opt-in retains the existing appearance/AI regression fixture only.
+const s=createSimulation({stationZombies:true});
 assert.equal(Object.keys(ZOMBIE_TYPES).length,6,'original plus five new looks');
 assert.equal(s.zombies.length,9,'one train enemy and eight platform enemies');
 assert.equal(new Set(s.zombies.map(z=>z.id)).size,9);
@@ -21,12 +25,12 @@ assert.equal(s.isDoorLocked(12),false);
 assert.ok(s.zombies.filter(z=>z.region==='station').every(z=>!z.alerted),'station crowd does not flood the train during the opening');
 step(s,.8,keys('KeyW'));
 assert.ok(s.player.z<TRAIN.rear-.5);
-assert.ok(s.zombies.filter(z=>z.region==='station'&&z.alerted).length>=2,'multiple enemies notice arrival at the platform');
+assert.ok(s.zombies.some(z=>z.region==='station'&&z.alerted),'an explicitly enabled nearby test enemy notices arrival');
 Object.assign(s.player,{x:14,z:-4.5});const previous=s.zombies.map(z=>({x:z.x,z:z.z}));step(s,.5);
 assert.ok(s.zombies.filter((z,i)=>z.region==='station'&&Math.hypot(z.x-previous[i].x,z.z-previous[i].z)>.1).length>=2,'independent enemies pursue');
 assert.notEqual(s.zombies[3].path,s.zombies[4].path,'navigation state is not shared');
 
-const fight=createSimulation();Object.assign(fight.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});fight.interact();Object.assign(fight.player,{x:0,z:0,angle:Math.PI/2});
+const fight=createSimulation({stationZombies:true});Object.assign(fight.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});fight.interact();Object.assign(fight.player,{x:0,z:0,angle:Math.PI/2});
 for(const z of fight.zombies)Object.assign(z,{x:21,z:-10,hurt:10});
 Object.assign(fight.zombies[1],{x:2.25,z:-.2});Object.assign(fight.zombies[2],{x:2.25,z:.2});
 fight.attack();step(fight,.65);
@@ -38,7 +42,7 @@ for(let i=0;i<3;i++){Object.assign(fight.zombies[1],{x:2.25,z:-.2,hurt:10});Obje
 const corpses=fight.zombies.slice(1,3).map(z=>({x:z.x,z:z.z}));step(fight,3);
 assert.deepEqual(fight.zombies.slice(1,3).map(z=>({x:z.x,z:z.z})),corpses,'each corpse persists at its own death position');
 
-const group=createSimulation({doorsLocked:false});group.zombie.hp=0;
+const group=createSimulation({doorsLocked:false,stationZombies:true});group.zombie.hp=0;
 Object.assign(group.player,{x:0,z:-5});
 for(const z of group.zombies.slice(1))Object.assign(z,{x:0,z:-8,alerted:true});
 step(group,1);

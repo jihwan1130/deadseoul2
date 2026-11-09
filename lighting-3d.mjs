@@ -14,8 +14,10 @@ export const LIGHT_SOURCES=Object.freeze([
   {id:'s-east',room:'station',x:6,y:3.8,z:-8.3,rx:5.8,rz:5.3,kind:'live',seed:11,color:'#d6cca8'},
   {id:'s-broken-east',room:'station',x:12,y:3.8,z:-7,rx:5.8,rz:5.3,kind:'faulty',seed:12,color:'#a8d0c9'},
   {id:'s-end',room:'station',x:19,y:3.8,z:-8,rx:5.8,rz:5.3,kind:'live',seed:13,color:'#d8c5a1'},
-  {id:'s-stairs',room:'station',x:0,y:5.6,z:-14,rx:4.2,rz:4.8,kind:'live',seed:14,color:'#c4d5c3'},
-  ...[-45,-27,-9,9,27,45].flatMap((x,i)=>[-21,-29,-37,-43].map((z,j)=>({id:`hall-${i}-${j}`,room:'station',hall:true,x,y:6,z,rx:12,rz:8,kind:'live',seed:20+i*4+j,color:i<2?'#d8c8a1':'#b5d2cc'}))),
+  ...[27,35,44,50].map((x,i)=>({id:`s-extension-${i}`,room:'station',hall:true,x,y:3.8,z:-8,rx:5.8,rz:5.3,kind:'live',seed:14+i,color:'#bed4c7'})),
+  {id:'s-turn',room:'station',x:40.4,y:3.8,z:-13.5,rx:5,rz:5,kind:'live',seed:19,color:'#c4d5c3'},
+  {id:'s-escalator',room:'station',x:40.4,y:5.8,z:-19.1,floorY:2.3,rx:5,rz:5,kind:'live',seed:20,color:'#c4d5c3'},
+  {id:'s-upper',room:'station',x:40.4,y:7.8,z:-24.6,floorY:4.3,rx:5,rz:5,kind:'live',seed:21,color:'#c4d5c3'},
 ].map(l=>Object.freeze({...l,kind:l.id==='t-middle'?'faulty':'live'})));
 export const BLACKOUT_ZONES=Object.freeze(LIGHT_SOURCES.filter(l=>l.kind!=='live'));
 export const SIGHT=Object.freeze({range:5.6,fadeStart:4,near:.75,nearFade:1.5,outerCos:Math.cos(Math.PI/3),innerCos:Math.cos(Math.PI/6)});

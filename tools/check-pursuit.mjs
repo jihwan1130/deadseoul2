@@ -62,13 +62,15 @@ step(dark,.1,keys('KeyC'));assert.equal(dark.zombie.alerted,false);dark.toggleFl
 assert.match(dark.tutorial.dialogue.text,/C키를 눌러 조용히/);assert.equal(dark.zombie.alerted,false);
 const inside=createSimulation({tutorial:true});ready(inside);inside.interact();step(inside,PRY_DURATION+.1);
 assert.equal(inside.checkpoint.pending,true);assert.equal(inside.checkpoint.active,false,'opening a door alone is not a checkpoint');
-Object.assign(inside.zombies[1],{x:inside.player.x,z:inside.player.z+.3,y:inside.player.y});step(inside,.01);assert.equal(inside.player.hp,0);assert.equal(inside.respawn(),false);assert.equal(inside.tutorial.phase,'notice');
-const saved=createSimulation({tutorial:true});ready(saved);const thirst=saved.player.thirst;saved.interact();step(saved,PRY_DURATION+.1);
-step(saved,.9,keys('KeyW'));assert.ok(saved.player.z<stationZ(-2.2));assert.equal(saved.checkpoint.active,true);
+const contact=s=>Object.assign(s.zombie,{x:s.player.x,z:s.player.z+.3,y:s.player.y,hp:100,departed:false,corpseRemoved:false,tutorialActive:true,stunLeft:0,leap:null});
+contact(inside);step(inside,.01);assert.equal(inside.player.hp,0);assert.equal(inside.respawn(),false);assert.equal(inside.tutorial.phase,'notice');
+const saved=createSimulation({tutorial:true});ready(saved);saved.player.cameraQuarterTurn=1;const thirst=saved.player.thirst;saved.interact();step(saved,PRY_DURATION+.1);
+step(saved,.9,keys('KeyW'));assert.ok(saved.player.z< -3.85);assert.equal(saved.checkpoint.active,true);
 for(let n=1;n<=2;n++){
-  Object.assign(saved.zombies[1],{x:saved.player.x,z:saved.player.z+.3,y:saved.player.y});step(saved,.01);assert.equal(saved.player.hp,0);
+  contact(saved);step(saved,.01);assert.equal(saved.player.hp,0);
   assert.equal(saved.respawn(),true);assert.equal(saved.checkpoint.respawns,n);assert.equal(saved.tutorial.phase,'open-door');assert.equal(saved.player.prying,false);assert.equal(saved.isDoorLocked(12),true);
   assert.equal(saved.player.x,12);assert.equal(saved.player.z,TRAIN.rear+.72);assert.equal(saved.player.thirst,thirst);assert.equal(saved.player.hasFlashlight,true);assert.equal(saved.inventory.crowbar,1);assert.equal(saved.player.weapon,null);
+  assert.equal(saved.player.cameraQuarterTurn,1,'checkpoint restores the selected quarter turn');assert.equal(saved.zombies.length,1,'respawn never adds ambient enemies');
   assert.equal(saved.zombie.departed,true);assert.equal(saved.trainPower,false);assert.equal(saved.escaped,false);assert.ok(saved.zombies.slice(1).every(z=>!z.hasSeenPlayer&&z.hp===100));
   saved.interact();step(saved,PRY_DURATION+.1);step(saved,.9,keys('KeyW'));
 }

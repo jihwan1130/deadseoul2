@@ -1,32 +1,46 @@
-// A low, side-on lens with a spatially blended shot at the central stairs.
-// Coordinates and movement stay in the original 3D world in every shot.
+// A fixed low lens with four manually selected world-space quarter turns.
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const smooth=(a,b,v)=>{const t=clamp((v-a)/(b-a),0,1);return t*t*(3-2*t);};
 const mix=(a,b,t)=>a+(b-a)*t;
-export const CAMERA_MODES=Object.freeze(['auto','depth','side']);
-export function cameraDepthAt({x,z},mode='auto'){
-  if(mode==='depth')return 1;
-  if(mode==='side')return 0;
-  return (1-smooth(2.5,5.5,Math.abs(x)))*smooth(-7.5,-11,z)*(1-smooth(-19,-22,z));
-}
+export const CAMERA_MODES=Object.freeze([0,90,180,270]);
+export const TURN_DURATION=.32;
+const movementCodes=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+export function movementBasis(quarter){const angle=quarter*Math.PI/2,c=Math.round(Math.cos(angle))||0,s=Math.round(Math.sin(angle))||0;return{right:{x:c,z:-s||0},forward:{x:-s||0,z:-c||0}};}
 export function createCameraRig(){
-  let mode='auto',depth=0,ground=.3,lookX=0,ready=false;
-  function reset(player){mode='auto';depth=cameraDepthAt(player);ground=player.y;lookX=0;ready=false;}
-  function cycle(){mode=CAMERA_MODES[(CAMERA_MODES.indexOf(mode)+1)%CAMERA_MODES.length];return mode;}
-  function sample(player,dt){
-    const blend=1-Math.exp(-5*clamp(dt,0,.05)),follow=1-Math.exp(-8*clamp(dt,0,.05));
-    const desired=cameraDepthAt(player,mode);
-    const lead=player.moving?Math.sin(player.angle)*.7:0;
-    if(!ready){depth=desired;ground=player.y;ready=true;}
-    depth=mix(depth,desired,blend);lookX=mix(lookX,lead,follow);
-    // Jump height never drags the lens up; stairs still raise the camera.
-    if(player.grounded)ground=mix(ground,player.y,follow);
-    const yaw=depth*.34,distance=mix(9.4,10.8,depth);
-    const target={x:player.x+lookX*(1-depth),y:ground+mix(1.55,1.4,depth),z:player.z-mix(.2,1.45,depth)};
-    return {mode,depth,shot:depth>.5?'depth':'side',fov:mix(38,43,depth),target,
-      position:{x:target.x+Math.sin(yaw)*distance,y:target.y+mix(1.05,3.7,depth),z:target.z+Math.cos(yaw)*distance}};
+  let quarter=0,from=0,yaw=0,targetYaw=0,elapsed=0,rotating=false,ground=.3,lead=0,ready=false;
+  let inputQuarter=0,pendingRelease=false,held=false;
+  function reset(player,savedQuarter=player.cameraQuarterTurn??0){
+    quarter=((Math.trunc(savedQuarter)%4)+4)%4;from=yaw=targetYaw=quarter*Math.PI/2;
+    elapsed=0;rotating=false;ground=player.y;lead=0;ready=false;inputQuarter=quarter;pendingRelease=held=false;
   }
-  return {reset,cycle,sample};
+  function release(){if(!rotating&&!held){inputQuarter=quarter;pendingRelease=false;}}
+  function input(keys){
+    held=movementCodes.some(code=>keys.has(code));release();
+    const x=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'));
+    const forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'));
+    const basis=movementBasis(inputQuarter);
+    return{x:x*basis.right.x+forward*basis.forward.x,z:x*basis.right.z+forward*basis.forward.z};
+  }
+  function cycle(keys=new Set()){
+    held=movementCodes.some(code=>keys.has(code));release();
+    if(rotating||pendingRelease)return null;
+    from=yaw;targetYaw+=Math.PI/2;quarter=(quarter+1)%4;elapsed=0;rotating=true;pendingRelease=true;
+    return quarter*90;
+  }
+  function sample(player,dt){
+    if(rotating&&dt>0){elapsed=Math.min(TURN_DURATION,elapsed+dt);yaw=mix(from,targetYaw,smooth(0,TURN_DURATION,elapsed));if(elapsed>=TURN_DURATION){yaw=targetYaw;rotating=false;release();}}
+    const follow=1-Math.exp(-8*clamp(dt,0,.1));
+    if(!ready){ground=player.y;ready=true;}
+    if(player.grounded)ground=mix(ground,player.y,follow);
+    const right={x:Math.cos(yaw),z:-Math.sin(yaw)},forward={x:-Math.sin(yaw),z:-Math.cos(yaw)};
+    const desiredLead=player.moving?(Math.sin(player.angle)*right.x+Math.cos(player.angle)*right.z)*.7:0;
+    lead=mix(lead,desiredLead,follow);
+    const target={x:player.x+right.x*lead+forward.x*.2,y:ground+1.55,z:player.z+right.z*lead+forward.z*.2};
+    return{mode:'quarter',depth:0,shot:'side',quarterTurn:quarter,degrees:quarter*90,yaw,targetYaw,rotating,
+      inputQuarter,pendingRelease,right,forward,fov:38,target,
+      position:{x:target.x+Math.sin(yaw)*9.4,y:target.y+1.05,z:target.z+Math.cos(yaw)*9.4}};
+  }
+  return{reset,cycle,sample,input,get rotating(){return rotating;},get quarterTurn(){return quarter;},get pendingRelease(){return pendingRelease;}};
 }
 
 // Keep a watched impact in frame instead of cancelling the wide shot on a timer.

@@ -866,7 +866,7 @@
     if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
     if(e.code==='Space'&&!e.repeat){jump();return;}
     if(e.code==='KeyO'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
-    if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();toast({auto:'자동 시점 · 계단에서 구도가 전환됩니다',depth:'입체 시점',side:'측면 시점'}[view],2);}return;}
+    if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();if(view!==null)toast(`시야 ${view}° · 이동키를 놓으면 새 방향으로 이동합니다`,2);}return;}
     if(e.code==='KeyE'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.interact();return;}
     if(!paused)keys.add(e.code);
   });

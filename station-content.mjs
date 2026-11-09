@@ -1,5 +1,7 @@
 // Coordinates are world coordinates, shared by navigation, interaction and meshes.
-export const CONCOURSE=Object.freeze({x:-52,z:-45.25,w:104,d:28,y:2.8});
+import {UPPER_LANDING,ESCALATORS,SCREEN_SEGMENTS,SCREEN_Z} from './station-layout.mjs';
+export const ARCHIVED_CONCOURSE=Object.freeze({x:-52,z:-45.25,w:104,d:28,y:2.8});
+export const CONCOURSE=UPPER_LANDING;
 export const STORE=Object.freeze({x:-33,z:-40,w:20,d:15,doorX:-23,doorZ:-25});
 export const STATION_AREAS=Object.freeze([
   {name:'역사 내 편의점',x:-33,z:-40,w:20,d:15},
@@ -33,9 +35,20 @@ add('east-exit','봉쇄된 동쪽 출구','sign',49,-41.7,{}, {w:2.6,text:'외�
 add('hall-power','대합실 배전반','switch',6,-41.7,{}, {text:'대합실 비상 조명을 전환했다.'});
 add('drinking-tap','비상 식수대','tap',10,-27,{water:1},{text:'비상 저수통에서 생수 한 병을 채웠다.',uses:4});
 add('station-record','역무실 상황 기록','sign',0,-41.7,{}, {w:2.3,text:'승강장 통제 중. 대합실의 상점과 정비 자재를 활용해 생존 장비를 마련하라.'});
-export const INTERACTABLES=Object.freeze(points.map(p=>Object.freeze(p)));
+// Original hall content stays available for the future upper-floor module.
+export const ARCHIVED_INTERACTABLES=Object.freeze(points.map(p=>Object.freeze(p)));
+const activeIds=['store-shelf-0-0','store-shelf-0-1','store-shelf-0-2','store-shelf-0-3',
+  'store-fridge-water','store-fridge-cola','store-counter','store-stock','locker-0','maintenance-1',
+  'medical-0','drinking-tap','hall-power','station-record'];
+const activeX=[-20,-15,-10,-5,0,5,10,15,20,25,30,34,47,50];
+export const INTERACTABLES=Object.freeze(activeIds.map((id,i)=>Object.freeze({
+  ...points.find(p=>p.id===id),x:activeX[i],z:-11.55,y:.3,zone:'platform',
+  ...(id==='locker-0'?{loot:{wood:4,tape:2}}:{}),
+  ...(id==='hall-power'?{name:'승강장 배전반',text:'승강장 동쪽 구간의 비상 조명을 전환했다.'}:{}),
+  ...(id==='station-record'?{text:'오른쪽 끝의 멈춘 에스컬레이터로 이동하세요. V를 누르면 시야가 90도씩 회전합니다.'}:{}),
+})));
 // Room walls are cut away visually above waist height; collision remains full height.
-export const HALL_SOLIDS=Object.freeze([
+export const ARCHIVED_HALL_SOLIDS=Object.freeze([
   {id:'hall-wall',x:0,z:-45.25,w:104,d:.25,top:6.6,bottom:2.8},
   ...[-52,52].map(x=>({id:'hall-wall',x,z:-31.25,w:.25,d:28,top:6.6,bottom:2.8})),
   ...[[-27.1,49.8],[27.1,49.8]].map(([x,w])=>({id:'hall-wall',x,z:-17.25,w,d:.25,top:6.6,bottom:2.8})),
@@ -44,4 +57,19 @@ export const HALL_SOLIDS=Object.freeze([
   ...[[-29,8],[-17,8]].map(([x,w])=>({id:'shop-wall',x,z:-25,w,d:.2,top:5.8,bottom:2.8})),
   ...[-44,-8,12,32,46].flatMap(x=>[-28,-43].map(z=>({id:'hall-column',x,z,w:.65,d:.65,top:6,bottom:2.8}))),
 ]);
-export function stationAreaAt(x,z){return STATION_AREAS.find(a=>x>=a.x&&x<=a.x+a.w&&z>=a.z&&z<=a.z+a.d)?.name??(z<-17.1?'대합실':'승강장');}
+const solid=(id,x,z,w,d,top=4,bottom=.3)=>({id,x,z,w,d,top,bottom});
+export const HALL_SOLIDS=Object.freeze([
+  solid('platform-wall',6.2,-12.1,60.4,.22),solid('platform-wall',48.2,-12.1,7.6,.22),
+  ...[-24,52].map(x=>solid('platform-end',x,-7.95,.22,8.3,Infinity)),
+  ...SCREEN_SEGMENTS.map(([a,b])=>solid('screen-wall',(a+b)/2,SCREEN_Z,b-a,.14,3.2)),
+  ...ESCALATORS.rails.map(r=>solid('escalator-rail',r.x,-19.1,r.w,8,Infinity)),
+  ...[36.5,44.3].flatMap(x=>[
+    solid('landing-rail',x,-13.6,.2,3,Infinity),solid('landing-rail',x,-24.6,.2,3,Infinity,4.3)]),
+  solid('upper-boundary',40.4,-26.1,8,.22,Infinity,4.3),
+].map(Object.freeze));
+export function stationAreaAt(x,z){
+  if(z<-23.1&&x>=36.4&&x<=44.4)return '상부 랜딩';
+  if(z<-15.1&&x>=36.4&&x<=44.4)return '정지한 에스컬레이터';
+  if(z<-12.1&&x>=36.4&&x<=44.4)return '에스컬레이터 하부 랜딩';
+  return z<-3.5?'승강장 통로':'전동차';
+}

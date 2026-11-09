@@ -1,6 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, NOTICE, FLASHLIGHT, TRAIN_SWITCH, DRINKS, SURVIVAL, VENDING, ITEMS, RECIPES, createSimulation, floorAt } from './world-3d.mjs';
-import {CONCOURSE,STORE,HALL_SOLIDS,INTERACTABLES} from './station-content.mjs';
+import {CONCOURSE,INTERACTABLES} from './station-content.mjs';
+import {buildStationArchitecture} from './station-geometry.mjs';
+import {PLATFORM,ESCALATORS,EXIT_DEBRIS,inTurnArea} from './station-layout.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
 import {LEG,gaitPose,jumpPose,solveLeg,reaction,mix,smooth} from './character-motion.mjs';
 import {ZOMBIE_TYPES} from './zombie-types.mjs';
@@ -11,7 +13,7 @@ import {createCameraRig,createImpactFocus} from './camera-3d.mjs';
 /* Real meshes, articulated characters, depth testing and perspective projection.
  * No painted map or sprite sheet is used as gameplay geometry. */
 export function createGame3D({canvas}) {
-  const simulation=createSimulation({tutorial:true});
+  const simulation=createSimulation({tutorial:true,stationZombies:false});
   const escapeTool=simulation.crowbarLocation;
   const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(1);renderer.setSize(640,360,false);
@@ -101,7 +103,7 @@ export function createGame3D({canvas}) {
     box(buildRoot,width+.25,.16,.18,x,y,z,edge);box(buildRoot,width,.065,.2,x,y-.02,z+.025,material('#52615e',{emissive:'#47605a',emissiveIntensity:.07}));
   }
   function bench(s){
-    const {x,z,w,top,bottom}=s,station=s.id==='station-seat',backZ=z+(z>0?.27:-.27);
+    const {x,z,w,top,bottom}=s,station=s.id==='station-seat',backZ=z+(station||z>0?.27:-.27);
     for(const offset of [-w*.32,w*.32])box(buildRoot,.13,top-bottom,.38,x+offset,bottom+(top-bottom)/2,z,edge);
     box(buildRoot,w,.09,.58,x,top-.13,z,edge);
     const count=Math.round(w/.5),segment=w/count;
@@ -155,12 +157,12 @@ export function createGame3D({canvas}) {
       box(panel,.56,.035,.03,side*.475,1.65,TRAIN.rear+.09,silver);
       box(panel,.045,.3,.03,side*.08,1.3,TRAIN.rear+.1,dark);
     }
-    door.traverse(n=>{if(n.isMesh){n.userData.fade=true;n.material=n.material.clone();n.material.transparent=true;}});doorModels.push(door);
+    door.traverse(n=>{if(n.isMesh){n.userData.fade=true;n.material=n.material.clone();n.material.transparent=true;}});doorModels.push(door);occluders.push({group:door,dynamic:true});
   }
   box(buildRoot,36,.42,.15,0,.5,TRAIN.front,metal);
-  for(const x of [-18,18]){box(buildRoot,.14,1.35,6.7,x,.97,0,metal);box(buildRoot,.18,.07,6.7,x,1.67,0,silver);}
+  for(const x of [-18,18]){const end=new THREE.Group();staticRoot.add(end);box(end,.14,1.35,6.7,x,.97,0,metal);box(end,.18,.07,6.7,x,1.67,0,silver);occluders.push({group:end});}
   const trainForeground=new THREE.Group();staticRoot.add(trainForeground);
-  for(const s of LEVEL.seats){buildRoot=s.z>0?trainForeground:staticRoot;bench(s);}
+  for(const s of LEVEL.seats){const g=new THREE.Group();staticRoot.add(g);buildRoot=g;bench(s);occluders.push({group:g});}
   for(const p of LEVEL.poles){buildRoot=p.z>0?trainForeground:staticRoot;pole(buildRoot,p.x,.3,p.z,2.8);box(buildRoot,.13,.045,.13,p.x,.33,p.z,edge);}
   for(const z of [-1.75,1.75]){
     buildRoot=z>0?trainForeground:staticRoot;
@@ -175,116 +177,16 @@ export function createGame3D({canvas}) {
   const ceilingMaterial=tiledMaterial('steel',18,3);ceilingMaterial.color.set('#345356');
   ceilingMaterial.emissive.set('#173136');ceilingMaterial.emissiveIntensity=.25;
   ceilingMaterial.transparent=true;
-  const ceiling=box(buildRoot,36,.1,6.6,0,3.6,0,ceilingMaterial);ceiling.castShadow=false;ceiling.userData.fade=true;
+  const ceilingGroup=new THREE.Group();staticRoot.add(ceilingGroup);
+  const ceiling=box(ceilingGroup,36,.1,6.6,0,3.6,0,ceilingMaterial);ceiling.castShadow=false;occluders.push({group:ceilingGroup});
   for(const x of [-15,6,15]){
     const paper=box(buildRoot,.27,.005,.22,x,.306,.8,white);paper.rotation.y=x*.17;
   }
   box(buildRoot,.62,.34,.31,15,.48,1.2,material('#54463d'));box(buildRoot,.29,.07,.05,15,.69,1.2,dark);
 
-  // Station platform, tactile strip, back wall, pillars and street furniture.
-  buildRoot=stationRoot;
-  box(buildRoot,44,.6,8.25,0,0,-6.075,tiledMaterial('floor',44,8.25));
-  box(buildRoot,44,.035,.36,0,.322,-2.2,yellow);
-  // Raised tactile studs are geometry, visible under moving light.
-  for(let x=-21.8;x<22;x+=.25)for(const z of [-2.3,-2.16])box(buildRoot,.07,.025,.065,x,.35,z,material('#c29c4e'));
-  box(buildRoot,44,.25,.18,0,.12,-1.96,edge);
-  const wallMat=tiledMaterial('wall',14,4);
-  for(const [x,w] of [[-13.25,17.5],[13.25,17.5]]){
-    box(buildRoot,w,3.8,.25,x,2.1,-10.35,wallMat);
-    box(buildRoot,w,.12,.32,x,.48,-10.18,edge);box(buildRoot,w,.14,.36,x,4,-10.3,edge);
-  }
-  for(const x of [-20,-15,-10,-5,5,10,15,20])strip(x,3.4,-10.12,2.5);
-  for(const x of [-20,20])emergency(x,2.5,-10.06);
-  for(const source of LEVEL.columns){
-    const column=new THREE.Group();stationRoot.add(column);buildRoot=column;
-    const c={...source,z:source.z-STATION_SHIFT};
-    box(buildRoot,c.w+.2,.2,c.d+.2,c.x,.4,c.z,edge);
-    box(buildRoot,c.w,2.8,c.d,c.x,1.9,c.z,material('#697c7c'));
-    for(const side of [-1,1])box(buildRoot,.045,2.8,.045,c.x+side*.32,1.9,c.z+.39,edge);
-    box(buildRoot,c.w+.15,.22,c.d+.15,c.x,3.4,c.z,edge);
-    box(buildRoot,c.w+.03,.13,c.d+.03,c.x,.8,c.z,yellow);
-    strip(c.x,2.4,c.z+c.d/2,.45);
-    pole(buildRoot,c.x-.3,.55,c.z+.46,1.4);
-    occluders.push({group:column});
-  }
-  buildRoot=stationRoot;
-  mountSign('서울  ·  SEOUL',-9,2.5,-10.17,3.5,.65);
-  mountSign('↑  출구  EXIT',0,5.05,-15.48,3.5,.65,'#d8b66c');
-  mountSign('대합실  ↑',-3.7,1.65,-5.38,.65,.4);
-  // Route map built with short mounted lines, not a floating game label.
-  box(buildRoot,3,.9,.1,-5.5,2.1,-10.12,white);
-  for(const [offset,mat] of [[0,seatTop],[.19,yellow],[-.19,rust]]){
-    box(buildRoot,2.5,.035,.025,-5.5,2.1+offset,-10.05,mat);
-    for(let i=0;i<7;i++)box(buildRoot,.04,.09,.035,-6.6+i*.36,2.1+offset,-10.03,mat);
-  }
-  // Service doors and a vending machine, with readable silhouettes.
-  for(const x of [-14,14]){
-    box(buildRoot,1.45,2.5,.12,x,1.55,-10.15,edge);box(buildRoot,1.2,2.28,.14,x,1.48,-10.05,metal);
-    box(buildRoot,.07,.2,.08,x+.4,1.35,-9.93,silver);box(buildRoot,.7,.45,.02,x,2.1,-9.96,black);
-  }
-  box(buildRoot,1.1,2,.85,5,1.3,-9.7,material('#763e3b'));box(buildRoot,.82,1.16,.03,5,1.6,-9.255,black);
-  for(let row=0;row<3;row++)for(let col=0;col<4;col++)box(buildRoot,.13,.22,.04,4.7+col*.2,1.25+row*.3,-9.22,[white,seatTop,yellow][(row+col)%3]);
-  box(buildRoot,.6,.18,.035,5,.73,-9.22,dark);
-  mountSign('음료',5,2.2,-9.23,.7,.22);
-  // Stair treads and collision ramp share identical rise and run.
-  for(let i=0;i<20;i++){
-    const h=(i+1)*.125;
-    box(buildRoot,3.6,h,.25,0,.3+h/2,-9.325-i*.25,metal);
-    box(buildRoot,3.6,.025,.045,0,.31+h,-9.22-i*.25,silver);
-  }
-  box(buildRoot,4,.3,1.4,0,2.65,-14.9,tiledMaterial('floor',4,1.4));
-  mountSign('대합실 · 편의점 ←  /  정비 창고 →',0,5.7,-15.65,6,.5);
-  for(const x of [-2.15,2.15]){
-    box(buildRoot,.25,1.2,5.3,x,.9,-12.2,edge);
-    const rail=box(buildRoot,.09,.09,5.6,x,2.45,-11.7,silver);rail.rotation.x=Math.atan(.5);
-  }
-  // Escalators flank the usable stairs; fenced, decorative in this prototype.
-  for(const x of [-3.2,3.2]){
-    for(let i=0;i<20;i++){const h=(i+1)*.125;box(buildRoot,1.1,h,.25,x,.3+h/2,-9.325-i*.25,dark);}
-    for(const side of [-.65,.65]){
-      const rail=box(buildRoot,.14,.55,5.6,x+side,2.0,-11.7,metal);rail.rotation.x=Math.atan(.5);
-      const hand=box(buildRoot,.17,.09,5.7,x+side,2.32,-11.7,black);hand.rotation.x=Math.atan(.5);
-    }
-  }
-  // Small debris stays away from the boarding thresholds and stair approach.
-  for(const [x,z,r] of [[-11,-7,.2],[11,-4,-.3],[-4,-8,.5],[7,-7,-.2]]){
-    const paper=box(buildRoot,.33,.008,.24,x,.307,z,white);paper.rotation.y=r;
-  }
-  box(buildRoot,.65,.38,.4,8.5,.5,-9.1,material('#563d32'));
-  box(buildRoot,.34,.12,.12,8.5,.75,-9.1,edge);
-
-  // An elevated, fully traversable concourse continues directly from the stairs.
+  // Shared layout builds the long platform and the two walkable, stationary escalators.
   buildRoot=staticRoot;
-  const hall=CONCOURSE;
-  box(buildRoot,hall.w,.4,hall.d,0,hall.y-.2,hall.z+hall.d/2,tiledMaterial('floor',52,14));
-  box(buildRoot,STORE.w,.025,STORE.d,STORE.x+STORE.w/2,hall.y+.016,STORE.z+STORE.d/2,tiledMaterial('vinyl',10,7.5));
-  for(const s of HALL_SOLIDS){
-    if(s.id==='hall-column')continue;
-    // Full-height rooms provide a backdrop; only walls crossing the lens fade.
-    const group=new THREE.Group();staticRoot.add(group);
-    const height=s.top-s.bottom;
-    box(group,s.w,height,s.d,s.x,s.bottom+height/2,s.z,s.id==='shop-wall'?material('#557671'):wallMat);
-    box(group,s.w,.06,s.d+.06,s.x,s.top,s.z,silver);
-    occluders.push({group});
-  }
-  for(const x of [-44,-8,12,32,46])for(const z of [-28,-43]){
-    const column=new THREE.Group();staticRoot.add(column);
-    box(column,.65,3.2,.65,x,4.4,z,material('#5a7477'));
-    box(column,.72,.14,.72,x,3.3,z,yellow);occluders.push({group:column});
-  }
-  // Continuous tactile route and wayfinding make the larger floor navigable.
-  box(buildRoot,93,.025,.28,0,2.83,-23,yellow);
-  box(buildRoot,.28,.025,5,0,2.83,-20,yellow);
-  mountSign('서울역  ·  중앙 대합실',0,5.2,-42.5,7,.7);
-  mountSign('편의점  /  24 MART',-23,5.3,-25,9,.8,'#cde7b8');
-  mountSign('← 편의점     물품 보관소 · 정비 창고 →',0,5.4,-22,9,.55);
-  mountSign('물품 보관소',24,5.1,-40,6,.65);
-  mountSign('정비 창고 · 자재',41,5.1,-40,7,.65,'#dfbf83');
-  for(const x of [-46,-39,-5,5,15,30,47]){
-    box(buildRoot,2.8,.17,.65,x,3.32,-43,seatTop);
-    for(const side of [-1,1])box(buildRoot,.12,.5,.5,x+side,3.05,-43,metal);
-    box(buildRoot,2.8,.55,.12,x,3.65,-43.28,seat);
-  }
+  const stationArchitecture=buildStationArchitecture({THREE,root:stationRoot,box,material,tiledMaterial,mountSign,occluders,VENDING});
   const supplyModels=INTERACTABLES.map(p=>{
     const group=new THREE.Group();staticRoot.add(group);buildRoot=group;
     const {x,y,z,w,d,kind}=p;
@@ -322,7 +224,7 @@ export function createGame3D({canvas}) {
 
   // Batch static cubes by material. Hundreds of studs and fittings cost a few
   // instanced draw calls instead of a separate call for every piece.
-  for(const o of occluders)o.group.traverse(n=>{if(n.isMesh&&!n.userData.fade){n.userData.fade=true;n.material=n.material.clone();n.material.transparent=true;}});
+  for(const o of occluders)o.group.traverse(n=>{if(n.isMesh){if(!n.userData.fade){n.userData.fade=true;n.material=n.material.clone();n.material.transparent=true;}n.userData.baseOpacity=n.material.opacity;n.userData.baseDepthWrite=n.material.depthWrite;}});
   staticRoot.updateMatrixWorld(true);
   for(const o of occluders)o.bounds=new THREE.Box3().setFromObject(o.group);
   // Each ceiling fixture has its own emissive surface. It is deliberately
@@ -376,7 +278,7 @@ export function createGame3D({canvas}) {
     localLights.forEach((light,i)=>{
       const source=nearest[i];if(!source){light.intensity=0;return;}
       light.userData.fixture=source.id;light.color.set(source.color);
-      light.position.set(source.x,source.y-.12,source.z);light.target.position.set(source.x,source.hall?2.8:.3,source.z);
+      light.position.set(source.x,source.y-.12,source.z);light.target.position.set(source.x,source.floorY??.3,source.z);
       light.intensity=(source.room==='station'?115:78)*power(source);
     });
     for(const fixture of fixtureModels){
@@ -792,7 +694,7 @@ export function createGame3D({canvas}) {
       model.rig.rotation.x=-fall*Math.PI/2+(death&&!isZombie?Math.sin(age*45)*.025*(1-fall):0);model.rig.position.y=fall*.23;
       model.hips.position.y=LEG.hipHeight-.08*Math.sin(Math.PI*fall);model.hips.rotation.set(0,0,0);model.torso.position.set(0,.15,0);model.torso.rotation.set(0,0,0);model.head.rotation.set(0,0,0);
       model.arms.forEach((arm,i)=>{arm.rotation.x=-.25-(death&&!isZombie?.9*(1-fall):0);arm.rotation.z=i===0?.15:-.2;});model.elbows.forEach(elbow=>{elbow.rotation.x=-.15-(death&&!isZombie?.7*(1-fall):0);});model.legs.forEach(leg=>{leg.rotation.x=0;});model.knees.forEach(k=>{k.rotation.x=0;});model.ankles.forEach(ankle=>ankle.rotation.set(0,0,0));
-      if(a.surface==='stairs')model.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.atan(.5)*fall));
+      if(a.surface?.startsWith('escalator-'))model.root.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.atan(.5)*fall));
     }
   }
   function fit(){
@@ -807,19 +709,19 @@ export function createGame3D({canvas}) {
     camera.position.set(position.x,position.y,position.z);camera.fov=fov;camera.updateProjectionMatrix();
     const z=simulation.zombie;impactView=impactFocus.sample(a,z,dt,roomAt(a.x,a.z)===roomAt(z.x,z.z));
     const impactCameraBlend=impactView.blend;
-    const mid=(a.x+z.x)/2;
-    camera.position.x=mix(camera.position.x,mid,impactCameraBlend);camera.position.z+=3*impactCameraBlend;
-    camera.lookAt(mix(target.x,mid,impactCameraBlend),target.y,target.z);camera.updateMatrixWorld();
+    const right=cameraFrame.right;
+    const shift=((z.x-a.x)*right.x+(z.z-a.z)*right.z)*.5*impactCameraBlend;
+    camera.position.x+=right.x*shift+Math.sin(cameraFrame.yaw)*3*impactCameraBlend;
+    camera.position.z+=right.z*shift+Math.cos(cameraFrame.yaw)*3*impactCameraBlend;
+    camera.lookAt(target.x+right.x*shift,target.y,target.z+right.z*shift);camera.updateMatrixWorld();
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);
   }
-  function resetView(){hitFlash=0;hitPoint=null;impactFocus.reset();cameraRig.reset(simulation.player);cameraMotionTime=simulation.time;student.root.visible=true;zombieModels.forEach(m=>{m.root.visible=m.shadow.visible=true;});updateCamera();}
+  function resetView(){hitFlash=0;hitPoint=null;lastMovementKeys.clear();impactFocus.reset();cameraRig.reset(simulation.player);cameraMotionTime=simulation.time;student.root.visible=true;zombieModels.forEach(m=>{m.root.visible=m.shadow.visible=true;});updateCamera();}
   function reset(){simulation.reset();resetView();}
   function respawn(){const restored=simulation.respawn();resetView();return restored;}
   const occlusionRay=new THREE.Ray(),occlusionHit=new THREE.Vector3(),occlusionTarget=new THREE.Vector3();
   function render(fade=0){
     updateCamera();animate(student,simulation.player,false);
-    ceilingMaterial.opacity=1-smooth(0,.45,cameraFrame.depth);ceilingMaterial.depthWrite=cameraFrame.depth<.01;
-    ceiling.visible=ceilingMaterial.opacity>.001;
     const a=simulation.player;
     drinkModels.forEach(({root,variants,label},i)=>{
       const drink=simulation.drinks[i];root.visible=!!drink;label.visible=false;
@@ -901,17 +803,20 @@ export function createGame3D({canvas}) {
         const intersects=occlusionRay.intersectBox(o.bounds,occlusionHit);
         return !!intersects&&camera.position.distanceTo(occlusionHit)<distance-.25;
       });
-      o.group.traverse(n=>{if(n.isMesh){n.material.opacity=cut?.08:1;n.material.depthWrite=!cut;n.castShadow=!cut;}});
+      o.group.userData.occluded=cut;
+      o.group.traverse(n=>{if(n.isMesh){n.material.opacity=cut?Math.min(.08,n.userData.baseOpacity??1):(n.userData.baseOpacity??1);n.material.depthWrite=!cut&&(n.userData.baseDepthWrite??true);n.castShadow=!cut;}});
     }
     for(const door of doorModels){
       const state=simulation.doorStates.find(d=>d.x===door.position.x);
       const slide=.87*(.18*smooth(0,.78,state.progress)+.82*smooth(.72,1,state.progress));
       for(const {panel,side} of door.userData.panels)panel.position.x=side*slide;
       door.userData.label.material=state.locked?door.userData.lockedLabel:door.userData.openLabel;
-      const near=camera.position.z>TRAIN.rear&&a.z<TRAIN.rear&&Math.abs(a.x-door.position.x)<1.8;
-      const opacity=opening?.x===door.position.x?1:near?.24:1;
+      const opacity=door.userData.occluded?.08:1;
       door.traverse(n=>{if(n.isMesh){n.material.opacity=opacity;n.material.depthWrite=opacity===1;n.castShadow=opacity===1;}});
     }
+    const gateState=simulation.doorStates.find(d=>d.x===12);
+    const gateSlide=.87*(.18*smooth(0,.78,gateState.progress)+.82*smooth(.72,1,gateState.progress));
+    for(const {panel,side} of stationArchitecture.gatePanels)panel.position.x=side*gateSlide;
     spark.visible=hitFlash>0;
     if(spark.visible&&hitPoint)spark.position.set(hitPoint.x,hitPoint.y,hitPoint.z);
     renderer.render(scene,camera);
@@ -926,7 +831,13 @@ export function createGame3D({canvas}) {
     }
     canvas.style.filter=fade>0?`brightness(${Math.max(0,1-fade)})`:'';
   }
-  function update(dt,keys,bagOpen){simulation.update(dt,keys,bagOpen);hitFlash=Math.max(0,hitFlash-dt);}
+  let lastMovementKeys=new Set();
+  function update(dt,keys,bagOpen){lastMovementKeys=new Set(keys);simulation.update(dt,keys,bagOpen,cameraRig.input(keys));hitFlash=Math.max(0,hitFlash-dt);}
+  function cycleCamera(){
+    const a=simulation.player;
+    if(a.hp<=0||a.prying||!a.grounded||a.jumpPrep>0||simulation.tutorial?.dialogue?.blocking)return null;
+    const degrees=cameraRig.cycle(lastMovementKeys);if(degrees!==null)a.cameraQuarterTurn=cameraRig.quarterTurn;return degrees;
+  }
   function events(){const list=simulation.drainEvents();const hit=list.findLast(e=>e.type==='hit'||e.type==='crowbar-hit');if(hit){hitFlash=.16;hitPoint=hit;}return list;}
   function switchWaypoint(){
     const story=simulation.tutorial,a=simulation.player;
@@ -950,7 +861,7 @@ export function createGame3D({canvas}) {
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time,simulation.hallPower,simulation.trainPower),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
       switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
-      inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
+      inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{layout:'platform-right-angle-v2',platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
       crowbar:{...CROWBAR,collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pryVisible:pryCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
         grip:heldCrowbar.getWorldPosition(new THREE.Vector3()).toArray(),tip:heldCrowbar.userData.tip.getWorldPosition(new THREE.Vector3()).toArray(),hands:student.elbows.map(e=>e.localToWorld(new THREE.Vector3(0,-.29,.015)).toArray())},room:roomAt(a.x,a.z),train:{width:TRAIN.width,lengthMeters:TRAIN.lengthMeters,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
@@ -968,7 +879,7 @@ export function createGame3D({canvas}) {
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});
   fit();reset();
-  return{reset,respawn,get audioActors(){return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera:()=>cameraRig.cycle(),craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){return simulation.interactionHint;},get player(){return simulation.player;},
+  return{reset,respawn,get audioActors(){return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){const hint=simulation.interactionHint;return hint||(inTurnArea(simulation.player)?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower,simulation.trainPower)>.5;},
     setVisible(value){visible=value;canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
 }

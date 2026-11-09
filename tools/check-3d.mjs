@@ -1,27 +1,38 @@
 ﻿import assert from 'node:assert/strict';
-import {createSimulation,canOccupy,floorAt,LEVEL,TRAIN,stationZ} from '../world-3d.mjs';
-import {roomAt,visibilityAt} from '../room-visibility.mjs';
+import {createSimulation,canOccupy,floorAt,LEVEL,TRAIN,stationZ,EXIT_DEBRIS} from '../world-3d.mjs';
+import {roomAt,visibilityAt,ROOM_BOUNDS} from '../room-visibility.mjs';
 import {MOTION} from '../character-motion.mjs';
 const keys=(...codes)=>new Set(codes);
 function step(sim,seconds,input=keys()){for(let t=0;t<seconds;t+=1/120)sim.update(1/120,input);}
-function isolated(open=false){const s=createSimulation({doorsLocked:!open,stationZombies:false});s.zombie.x=21;s.zombie.z=stationZ(-9);return s;}
+function isolated(open=false){const s=createSimulation({doorsLocked:!open,stationZombies:false});s.zombie.hp=0;return s;}
+function travel(s,code,until,limit=60){for(let i=0;i<limit*120&&!until(s.player);i++)s.update(1/120,keys(code));assert.ok(until(s.player),`reachable route: ${code} ${JSON.stringify(s.player)}`);}
 assert.ok(Math.abs(TRAIN.width*TRAIN.depth/(24*3.3)-3)<1e-10,'tutorial floor area is three times the previous train');
 assert.ok(TRAIN.depth>=6.6,'width increases usable space rather than only elongating the corridor');
+for(const debris of EXIT_DEBRIS){
+  assert.ok(debris.z+debris.d/2<ROOM_BOUNDS.minZ,'all rubble is outside the train, including its visual bounds');
+  assert.ok(debris.z-debris.d/2> -3.8,'all rubble is outside the playable platform');
+  assert.equal(floorAt(debris.x,debris.z),null,'external blocked-door recess is not playable floor');
+}
 const locked=isolated();Object.assign(locked.player,{x:0,z:0});step(locked,2,keys('KeyW'));
 assert.ok(locked.player.z>TRAIN.rear+.3,'locked entrance blocks walking');
 locked.jump();step(locked,1,keys('KeyW'));assert.ok(locked.player.z>TRAIN.rear+.3,'jump cannot bypass a locked entrance');
 assert.equal(locked.interact(),true);assert.equal(locked.doorsLocked,true);assert.match(locked.drainEvents().at(-1).text,/무너진 잔해/);
 assert.ok(locked.interactionHint.includes('E'));locked.setDoorsLocked(false);step(locked,.7,keys('KeyW'));
-assert.equal(locked.player.surface,'platform','future tutorial unlock uses the same door collider');
+assert.equal(locked.player.surface,'train','blocked exit stays blocked independently of temporary locks');
+Object.assign(locked.player,{x:12,z:TRAIN.rear+.5});step(locked,.8,keys('KeyW'));
+assert.equal(locked.player.surface,'platform','only door three has a boarding floor');
 locked.reset();assert.equal(locked.doorsLocked,true,'new game restores locked state');
 const throughDoor=createSimulation();Object.assign(throughDoor.player,{x:0,z:TRAIN.rear+.5,angle:Math.PI});Object.assign(throughDoor.zombie,{x:0,z:TRAIN.rear-.5});
 throughDoor.attack();step(throughDoor,3);
 assert.equal(throughDoor.zombie.hp,100,'punch cannot pass through a locked door');assert.equal(throughDoor.player.hp,100,'unseen zombie cannot bite through a locked door');
 assert.equal(throughDoor.zombie.alerted,false,'closed room boundary blocks initial detection');
-const route=isolated(true);Object.assign(route.player,{x:0,z:0});step(route,18/MOTION.walkSpeed+1,keys('KeyW'));
-assert.ok(route.reachedExit,'unlocked geometry still connects to the elevated landing');
-assert.ok(Math.abs(route.player.y-2.8)<.01,'stairs change physical height');
-step(route,8,keys('KeyW'));assert.ok(route.player.z<stationZ(-16),'landing now continues into the expanded concourse');
+const route=isolated(true);Object.assign(route.player,{x:12,z:0});
+travel(route,'KeyW',p=>p.z<=-7.8);travel(route,'KeyD',p=>p.x>=42.5);travel(route,'KeyW',p=>p.z<=-24.5);
+assert.ok(route.reachedExit,'the right-hand turn reaches the upper landing');
+assert.ok(Math.abs(route.player.y-4.3)<.01,'escalators change physical height');
+step(route,3,keys('KeyW'));assert.ok(route.player.z>-25.8,'upper boundary prevents falling into the unbuilt next module');
+travel(route,'KeyA',p=>p.x<=38.3);travel(route,'KeyS',p=>p.z>=-8);assert.equal(route.player.y,.3,'stationary down lane allows walking back');
+const still={...route.player};step(route,1);assert.equal(route.player.x,still.x);assert.equal(route.player.z,still.z,'stopped escalators never carry the player');
 const lower=isolated();Object.assign(lower.player,{x:-6,z:0});step(lower,2,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'lower bench approach is blocked');lower.jump();step(lower,1,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'jump cannot enter the foreground benches');
@@ -36,13 +47,14 @@ assert.equal(fight.zombie.hp,0);assert.equal(fight.hits,20);
 const corpse={x:fight.zombie.x,y:fight.zombie.y,z:fight.zombie.z};step(fight,15);
 for(const k of ['x','y','z'])assert.equal(fight.zombie[k],corpse[k],'corpse stays at death location without a timer');
 assert.equal(fight.zombie.corpseRemoved,false);fight.reset();assert.equal(fight.zombie.hp,100);
-const chase=createSimulation({doorsLocked:false});Object.assign(chase.player,{x:0,z:.2});Object.assign(chase.zombie,{x:1,z:stationZ(-4)});
+const chase=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(chase.player,{x:12,z:.2});Object.assign(chase.zombie,{x:12,z:-4.8});
 step(chase,5);assert.ok(chase.zombie.z>TRAIN.rear,'zombie navigates an unlocked doorway');
-const pursuit=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(pursuit.player,{x:1,z:stationZ(-6)});Object.assign(pursuit.zombie,{x:8,z:stationZ(-5)});step(pursuit,.1);
-Object.assign(pursuit.player,{x:0,z:stationZ(-14.5),y:2.8,surface:'landing'});step(pursuit,30);
-assert.ok(pursuit.zombie.z<stationZ(-13),'an alerted zombie follows onto stairs');
+const pursuit=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(pursuit.player,{x:42.5,z:-13.5});Object.assign(pursuit.zombie,{x:42.5,z:-11.5});step(pursuit,.1);
+Object.assign(pursuit.player,{x:42.5,z:-24.5,y:4.3,surface:'landing'});step(pursuit,30);
+assert.ok(pursuit.zombie.z<-23,'an alerted zombie follows the same escalator geometry');
 assert.ok(LEVEL.columns.every(c=>!canOccupy({y:.3,grounded:true},c.x,c.z)));
-assert.equal(floorAt(0,stationZ(-14.5)).y,2.8);
+assert.equal(floorAt(42.5,-24.5).y,4.3);
+assert.equal(floorAt(0,-14.5),null,'the old central stairs are gone');
 const center={x:0,z:0},near={x:0,z:TRAIN.rear+.4};
 assert.equal(roomAt(center.x,center.z),'train');assert.equal(visibilityAt(4,1,center),1);
 assert.equal(visibilityAt(0,TRAIN.rear-1,center),0,'entire other room is black from inside');
@@ -52,4 +64,4 @@ assert.equal(visibilityAt(0,TRAIN.rear-3,near),0,'peeking has limited depth');
 assert.equal(visibilityAt(0,TRAIN.rear-.7,center),0,'moving away hides the exterior again');
 const outside={x:0,z:TRAIN.rear-2};assert.equal(roomAt(outside.x,outside.z),'station');
 assert.equal(visibilityAt(0,0,outside),0,'crossing a doorway changes the current room symmetrically');
-console.log('3D checks passed: 3x area, locked doors, future unlock route, height/collision, navigation, combat, corpses and room-local visibility/peeking.');
+console.log('PASS: outside-only debris, permanent blocked exits, third-door route, both stationary escalator lanes, upper barrier, pursuit, combat and room-local visibility.');

@@ -1,27 +1,32 @@
 import assert from 'node:assert/strict';
-import {cameraDepthAt,createCameraRig,createImpactFocus} from '../camera-3d.mjs';
-const player={x:0,y:.3,z:0,angle:0,grounded:true,moving:false};
-assert.equal(cameraDepthAt(player),0);
-assert.equal(cameraDepthAt({...player,z:-13}),1);
-assert.equal(cameraDepthAt({...player,x:8,z:-13}),0);
-assert.equal(cameraDepthAt({...player,z:-24}),0);
-for(let z=-24;z<0;z+=.01){
-  assert.ok(Math.abs(cameraDepthAt({...player,z})-cameraDepthAt({...player,z:z+.01}))<.01,'spatial shot boundaries are continuous');
-}
+import {createCameraRig,createImpactFocus,movementBasis,TURN_DURATION} from '../camera-3d.mjs';
+const player={x:0,y:.3,z:0,angle:Math.PI/2,grounded:true,moving:false};
 const rig=createCameraRig();rig.reset(player);
-let frame=rig.sample(player,0);assert.equal(frame.shot,'side');
-assert.ok((frame.position.y-frame.target.y)/(frame.position.z-frame.target.z)<.12,'default lens is nearly level');
-assert.equal(rig.cycle(),'depth');
-const first=rig.sample(player,1/60);assert.ok(first.depth>0&&first.depth<.1,'manual changes interpolate');
-const frozen=rig.sample(player,0);assert.deepEqual(frozen,first,'pause freezes the shot');
-for(let i=0;i<180;i++)frame=rig.sample(player,1/60);
-assert.ok(frame.depth>.999);assert.ok(frame.position.x-frame.target.x>3,'depth view changes the real camera azimuth');
-const before=frame.position.y;
-frame=rig.sample({...player,y:1.6,grounded:false},1/60);assert.ok(Math.abs(frame.position.y-before)<.001,'jump does not jerk the lens');
-rig.reset(player);assert.equal(rig.sample(player,0).mode,'auto');
-for(let i=0;i<180;i++)frame=rig.sample({...player,z:-13,y:1.55},1/60);
-assert.ok(frame.depth>.999);assert.ok(frame.target.y>2.9,'camera climbs with stair floor');
-console.log('Camera checks passed: low lens, continuous stair zones, manual blend, pause, jump isolation and reset.');
+let frame=rig.sample(player,0);
+assert.equal(frame.degrees,0);assert.equal(frame.fov,38);
+assert.ok((frame.position.y-frame.target.y)/9.4<.12,'keep the low side-on lens');
+for(let quarter=1;quarter<=4;quarter++){
+  const before=rig.sample(player,0);assert.equal(rig.cycle(),(quarter%4)*90);
+  const first=rig.sample(player,.01);assert.ok(first.yaw>before.yaw&&first.yaw<before.yaw+Math.PI/2);
+  assert.deepEqual(rig.sample(player,0),first,'pause freezes camera interpolation');
+  assert.equal(rig.cycle(),null,'turns cannot queue while interpolation is active');
+  frame=rig.sample(player,TURN_DURATION);
+  assert.equal(frame.degrees,(quarter%4)*90);assert.ok(Math.abs(frame.yaw-quarter*Math.PI/2)<1e-10);
+  assert.equal(frame.rotating,false);assert.equal(frame.pendingRelease,false);
+  const basis=movementBasis(quarter%4);const move=rig.input(new Set(['KeyD']));assert.deepEqual(move,basis.right);
+  rig.input(new Set());
+}
+assert.ok(frame.position.z>frame.target.z,'four turns return to the original side');
+rig.reset(player);rig.input(new Set(['KeyD']));rig.cycle(new Set(['KeyD']));
+rig.sample(player,1);assert.deepEqual(rig.input(new Set(['KeyD'])),{x:1,z:0},'held input keeps its world direction');
+assert.equal(rig.cycle(new Set(['KeyD'])),null,'release movement before another turn');
+rig.input(new Set());assert.deepEqual(rig.input(new Set(['KeyD'])),{x:0,z:-1},'new input uses the completed angle');
+const before=rig.sample(player,0).position.y;
+frame=rig.sample({...player,y:1.6,grounded:false},1/60);assert.equal(frame.position.y,before,'jump does not pull the lens');
+rig.reset({...player,y:4.3,cameraQuarterTurn:3});frame=rig.sample({...player,y:4.3},0);
+assert.equal(frame.degrees,270);assert.ok(frame.target.y>5.8,'restored upper-floor camera follows its support height');
+rig.reset(player);assert.equal(rig.sample(player,0).degrees,0);assert.equal(rig.pendingRelease,false);
+console.log('PASS: four exact 90-degree turns, monotonic wrap, fixed lens, pause, no queued turns, held-input latch, stairs and reset.');
 const focus=createImpactFocus(),watcher={x:-8.6,z:0,hp:100,angle:-Math.PI/2,moving:false},stunned={x:-17.5,z:1.2,hp:100,stunLeft:5};
 let impact;
 for(let i=0;i<240;i++)impact=focus.sample(watcher,{...stunned,stunLeft:5-i/60},1/60);

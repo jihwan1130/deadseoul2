@@ -12,8 +12,8 @@ export const STATION_ZOMBIES=Object.freeze([
   {type:'commuter',x:-12,z:-6.5},
   {type:'child',x:-7.8,z:-9.3},
   {type:'office',x:-3.8,z:-7},
-  {type:'commuter',x:3.8,z:-7.6},
-  {type:'teen',x:7.5,z:-9.4},
+  {type:'commuter',x:33,z:-7.6},
+  {type:'teen',x:23,z:-9.4},
   {type:'worker',x:12,z:-5.8},
-  {type:'child',x:18,z:-8.9},
+  {type:'child',x:47,z:-8.9},
 ].map(Object.freeze));
