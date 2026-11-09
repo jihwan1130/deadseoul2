@@ -88,14 +88,14 @@ export function buildExpansionArchitecture({THREE,root,box,material,tiledMateria
     roof(f.x+f.w/2,f.y+f.rise/2+3.7,f.z+f.d/2,alongX?length:f.w,alongX?f.d:length,alongX?-angle:sign*angle,alongX?'z':'x');
   }
   for(const f of EXIT_LANDINGS.filter(f=>f.id!=='exit-outside'))roof(f.x+f.w/2,f.y+3.7,f.z+f.d/2,f.w,f.d);
-  for(const w of EXPANSION_SOLIDS.filter(s=>['exit-one-landing-rail','exit-one-frame','outside-edge'].includes(s.id))){
+  for(const w of EXPANSION_SOLIDS.filter(s=>['exit-one-landing-rail','exit-one-frame'].includes(s.id))){
     const g=group(),h=w.id==='exit-one-frame'?3.6:1;
     box(g,w.w,h,w.d,w.x,w.bottom+h/2,w.z,w.id==='exit-one-frame'?stone:steel);
   }
   const final=group(true),exitPanels=[];
   for(const side of [-1,1]){const panel=new THREE.Group();final.add(panel);box(panel,1.36,3,.14,EXIT_ONE.x+side*.7,9.8,EXIT_ONE.z,steel);
     box(panel,.65,.85,.03,EXIT_ONE.x+side*.7,10.15,EXIT_ONE.z-.09,black);exitPanels.push({panel,side});}
-  label('1번 출구 · 지상 / E',-15.5,11.65,-15.25,6,Math.PI,'#c7dcad');
+  label('1번 출구 · 지상',-15.5,11.65,-15.25,6,Math.PI,'#c7dcad');
   const rubbleNodes=[];
   for(const w of EXPANSION_SOLIDS.filter(s=>['exit-two-cap','exit-three-cap'].includes(s.id))){
     const g=group();box(g,w.w,3.2,w.d,w.x,8.9,w.z,steel);

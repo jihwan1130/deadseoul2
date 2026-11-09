@@ -3,6 +3,8 @@ import { LEVEL, TRAIN, STATION_SHIFT, CROWBAR, NOTICE, FLASHLIGHT, TRAIN_SWITCH,
 import {CONCOURSE,INTERACTABLES} from './station-content.mjs';
 import {buildStationArchitecture} from './station-geometry.mjs';
 import {buildExpansionArchitecture} from './station-expansion-geometry.mjs';
+import {buildOutdoor} from './outdoor-geometry.mjs';
+import {createSharpSigns} from './sharp-signs.mjs';
 import {B1_PUBLIC,B1_PAID,SHOPS,nearExpansionTurn} from './station-expansion.mjs';
 import {PLATFORM,ESCALATORS,EXIT_DEBRIS,inTurnArea} from './station-layout.mjs';
 import {ROOM_BOUNDS,ROOM_SHADER,roomAt,wallProximity,visibilityAt} from './room-visibility.mjs';
@@ -23,13 +25,15 @@ export function createGame3D({canvas}) {
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.16;
   const scene=new THREE.Scene();scene.background=new THREE.Color('#000000');
-  const camera=new THREE.PerspectiveCamera(38,640/360,.08,150),cameraRig=createCameraRig();
+  const camera=new THREE.PerspectiveCamera(38,640/360,.08,450),cameraRig=createCameraRig();
   let cameraFrame,impactView={watching:false,blend:0};const impactFocus=createImpactFocus();
   const staticRoot=new THREE.Group();scene.add(staticRoot);
   const stationRoot=new THREE.Group();stationRoot.position.z=STATION_SHIFT;staticRoot.add(stationRoot);
   let buildRoot=staticRoot;
   const cube=new THREE.BoxGeometry(1,1,1),poleGeometry=new THREE.CylinderGeometry(.035,.035,1,6);
   const materials=new Map(),textures=new Map(),roundedGeometries=new Map(),occluders=[],doorModels=[];
+  const sharpSigns=createSharpSigns({THREE,canvas,camera,occluders,visibility:p=>visibilityAt(p.x,p.z,simulation.player)*sightAt(p.x,p.z,simulation.player,simulation.time,simulation.hallPower,simulation.trainPower)});
+  let endingCameraStart=null;
   let visible=false,hitFlash=0,hitPoint=null,cameraMotionTime=0,lastRenderStats={calls:0,triangles:0,passes:1};
   const clamp=THREE.MathUtils.clamp;
   function material(color,extra={}){
@@ -81,10 +85,11 @@ export function createGame3D({canvas}) {
   }
   function tiledMaterial(kind,rx,rz){const t=pixelTexture(kind).clone();t.repeat.set(rx,rz);t.needsUpdate=true;return new THREE.MeshStandardMaterial({map:t,roughness:.98,color:'#bac7c4'});}
   function sign(text,width=2.5,height=.52,color='#b7c5be',background='#142b36'){
-    const c=document.createElement('canvas');c.width=512;c.height=128;const p=c.getContext('2d');
-    p.fillStyle=background;p.fillRect(0,0,512,128);p.strokeStyle='#60767c';p.lineWidth=5;p.strokeRect(3,3,506,122);
-    p.fillStyle=color;p.font='bold 44px "Malgun Gothic",sans-serif';p.textAlign='center';p.textBaseline='middle';p.fillText(text,256,67,480);
-    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.NearestFilter;
+    const c=document.createElement('canvas');c.height=192;c.width=Math.min(4096,Math.round(192*width/height));const p=c.getContext('2d');
+    p.fillStyle=background;p.fillRect(0,0,c.width,c.height);p.strokeStyle='#60767c';p.lineWidth=3;p.strokeRect(2,2,c.width-4,c.height-4);
+    p.fillStyle=color;p.font='bold 112px "Malgun Gothic",sans-serif';p.textAlign='center';p.textBaseline='middle';
+    const size=Math.min(112,112*(c.width-36)/Math.max(1,p.measureText(text).width));p.font=`bold ${size}px "Malgun Gothic",sans-serif`;p.fillText(text,c.width/2,c.height*.52);
+    const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     const m=new THREE.MeshBasicMaterial({map:t});
     return{width,height,material:m};
   }
@@ -93,7 +98,7 @@ export function createGame3D({canvas}) {
     const s=sign(text,width,height,color);box(group,width+.08,height+.08,.1,x,y,z-.03,edge);
     const face=box(group,width,height,.015,x,y,z+.03,s.material);
     group.traverse(n=>{if(n.isMesh){n.userData.fade=true;n.material=n.material.clone();n.material.transparent=true;}});
-    occluders.push({group,dynamic:true});return face;
+    occluders.push({group,dynamic:true});sharpSigns.register(face);return face;
   }
   function emergency(x,y,z,front=true){
     box(buildRoot,.3,.44,.16,x,y,z,dark);box(buildRoot,.14,.23,.18,x,y,z+.04,red);
@@ -252,7 +257,7 @@ export function createGame3D({canvas}) {
     const mesh=new THREE.InstancedMesh(geometry,mat,matrices.length);matrices.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.castShadow=true;mesh.receiveShadow=true;staticRoot.add(mesh);
   }
 
-  scene.add(new THREE.HemisphereLight('#a1b7b7','#49534e',.65));
+  const ambientLight=new THREE.HemisphereLight('#a1b7b7','#49534e',.65);scene.add(ambientLight);
   // Reuse four local ceiling lights. The two nearest cast real soft shadows;
   // the remaining pair fill the edge of the view without extra shadow passes.
   const localLights=Array.from({length:4},(_,i)=>{
@@ -538,7 +543,7 @@ export function createGame3D({canvas}) {
     const mesh=new THREE.Mesh(new THREE.SphereGeometry(.016+(i%3)*.004,5,4),bloodMaterial);mesh.castShadow=false;bloodRoot.add(mesh);return mesh;
   });
   const bloodPool=new THREE.Mesh(new THREE.CircleGeometry(.36,14),bloodMaterial);bloodPool.rotation.x=-Math.PI/2;bloodPool.receiveShadow=true;bloodRoot.add(bloodPool);
-  const roomUniforms={uRoomPlayer:{value:new THREE.Vector2(-6,.35)},uRoomBounds:{value:new THREE.Vector4(ROOM_BOUNDS.minX,ROOM_BOUNDS.minZ,ROOM_BOUNDS.maxX,ROOM_BOUNDS.maxZ)},uActiveRoom:{value:0},uPeekPass:{value:0},uSightDirection:{value:new THREE.Vector2(0,-1)},uFlashlightOn:{value:1},uLampPower:{value:new Float32Array(LIGHT_SOURCES.length)}};
+  const roomUniforms={uOutdoorScene:{value:0},uRoomPlayer:{value:new THREE.Vector2(-6,.35)},uRoomBounds:{value:new THREE.Vector4(ROOM_BOUNDS.minX,ROOM_BOUNDS.minZ,ROOM_BOUNDS.maxX,ROOM_BOUNDS.maxZ)},uActiveRoom:{value:0},uPeekPass:{value:0},uSightDirection:{value:new THREE.Vector2(0,-1)},uFlashlightOn:{value:1},uLampPower:{value:new Float32Array(LIGHT_SOURCES.length)}};
   const patched=new Set();
   scene.traverse(object=>{
     if(!object.isMesh)return;
@@ -552,17 +557,19 @@ export function createGame3D({canvas}) {
             roomPosition=instanceMatrix*roomPosition;
           #endif
           vRoomPosition=(modelMatrix*roomPosition).xyz;`);
-        shader.fragmentShader=ROOM_SHADER+LIGHTING_SHADER+shader.fragmentShader.replace('#include <dithering_fragment>',`float roomLight=roomVisibility(vRoomPosition.xz);
+        shader.fragmentShader='uniform float uOutdoorScene;\n'+ROOM_SHADER+LIGHTING_SHADER+shader.fragmentShader.replace('#include <dithering_fragment>',`float roomLight=mix(roomVisibility(vRoomPosition.xz),1.0,uOutdoorScene);
           if(uPeekPass>0.5){
             if(roomLight>0.999||roomLight<0.001)discard;
             gl_FragColor.rgb *= roomLight;
           }else if(roomLight<0.999)discard;
-          gl_FragColor.rgb *= sightVisibility(vRoomPosition.xz);
+          gl_FragColor.rgb *= mix(sightVisibility(vRoomPosition.xz),1.0,uOutdoorScene);
           #include <dithering_fragment>`);
       };
-      mat.customProgramCacheKey=()=> 'dead-seoul-perspective-rooms-v4';mat.needsUpdate=true;
+      mat.customProgramCacheKey=()=> 'dead-seoul-perspective-rooms-v5';mat.needsUpdate=true;
     }
   });
+  // Build after the interior shader pass: the outdoor set has real daylight.
+  const outdoor=buildOutdoor({THREE,scene});
   // The replacement signs are assigned only after a door opens, so include
   // these off-scene materials in the same room-visibility shader contract.
   for(const door of doorModels){
@@ -604,7 +611,7 @@ export function createGame3D({canvas}) {
     model.crouchBlend=THREE.MathUtils.damp(model.crouchBlend,!isZombie&&a.crouching?1:0,14,dt);
     model.facing+=Math.atan2(Math.sin(a.angle-model.facing),Math.cos(a.angle-model.facing))*(1-Math.exp(-18*dt));
     model.root.position.set(a.x,a.y,a.z);model.root.rotation.set(0,model.facing,0);
-    const ground=floorAt(a.x,a.z,a.y+.025)?.y??.3;
+    const ground=a.surface==='outdoor-cinematic'?8.3:floorAt(a.x,a.z,a.y+.025)?.y??.3;
     const base=gaitPose(a.gait,model.walkBlend,model.runBlend,isZombie),jump=jumpPose(a,Math.max(0,a.y-ground));
     const pose=jump?{...base,...jump,sway:0,twist:0}:base;
     const crouch=model.crouchBlend;
@@ -705,9 +712,20 @@ export function createGame3D({canvas}) {
     const w=window.innerWidth,h=window.innerHeight,scale=Math.min(w/640,h/360);
     const width=640*scale,height=360*scale;
     Object.assign(canvas.style,{width:width+'px',height:height+'px',left:Math.floor((w-width)/2)+'px',top:Math.floor((h-height)/2)+'px'});
+    sharpSigns.fit();
   }
   function updateCamera(){
     const a=simulation.player,dt=clamp(simulation.time-cameraMotionTime,0,.05);cameraMotionTime=simulation.time;
+    const ending=simulation.ending;
+    if(ending){
+      endingCameraStart??={position:camera.position.clone(),target:new THREE.Vector3(cameraFrame.target.x,cameraFrame.target.y,cameraFrame.target.z),fov:camera.fov};
+      const blend=smooth(0,1.2,ending.elapsed),shot=ending.camera;
+      camera.position.copy(endingCameraStart.position).lerp(new THREE.Vector3(shot.position.x,shot.position.y,shot.position.z),blend);
+      const target=endingCameraStart.target.clone().lerp(new THREE.Vector3(shot.target.x,shot.target.y,shot.target.z),blend);
+      camera.fov=mix(endingCameraStart.fov,shot.fov,blend);camera.updateProjectionMatrix();camera.lookAt(target);camera.updateMatrixWorld();
+      projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);return;
+    }
+    endingCameraStart=null;
     cameraFrame=cameraRig.sample(a,dt);
     const {position,target,fov}=cameraFrame;
     camera.position.set(position.x,position.y,position.z);camera.fov=fov;camera.updateProjectionMatrix();
@@ -727,6 +745,12 @@ export function createGame3D({canvas}) {
   function render(fade=0){
     updateCamera();animate(student,simulation.player,false);
     const a=simulation.player;
+    const ending=simulation.ending,daylight=ending?smooth(0,1.1,ending.elapsed):0;
+    outdoor.setVisible(!!ending);staticRoot.visible=!ending||ending.elapsed<3.7;
+    scene.background.set('#000000').lerp(outdoor.sky,daylight);
+    ambientLight.color.set(ending?'#d6e7ef':'#a1b7b7');ambientLight.groundColor.set(ending?'#aea38a':'#49534e');ambientLight.intensity=mix(.65,1.3,daylight);
+    renderer.toneMappingExposure=mix(1.16,.88,daylight);
+    roomUniforms.uOutdoorScene.value=daylight;
     drinkModels.forEach(({root,variants,label},i)=>{
       const drink=simulation.drinks[i];root.visible=!!drink;label.visible=false;
       if(!drink)return;
@@ -739,7 +763,7 @@ export function createGame3D({canvas}) {
     simulation.zombies.forEach((z,i)=>{
       const model=zombieModels[i];animate(model,z,true);
       if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.85&&(z.id!==0||simulation.corpseSearched)){actorBox.setFromObject(model.root);if(!frustum.intersectsBox(actorBox))z.corpseRemoved=true;}
-      const local=!z.corpseRemoved&&z.tutorialActive!==false&&(!simulation.tutorial||simulation.escaped||z.region!=='station')&&visibilityAt(z.x,z.z,a)>0;
+      const local=!ending&&!z.corpseRemoved&&z.tutorialActive!==false&&(!simulation.tutorial||simulation.escaped||z.region!=='station')&&visibilityAt(z.x,z.z,a)>0;
       model.root.visible=model.shadow.visible=local;
     });
     heldCrowbar.visible=!simulation.tutorial&&a.weapon==='crowbar'&&!a.prying&&a.hp>0;
@@ -771,7 +795,7 @@ export function createGame3D({canvas}) {
       const grip=student.rig.worldToLocal(pryCrowbar.position.clone()),axis=new THREE.Vector3(0,1,0).applyQuaternion(pryCrowbar.quaternion);
       axis.applyQuaternion(student.rig.getWorldQuaternion(new THREE.Quaternion()).invert());placeHands(student,grip,axis);
     }
-    heldFlashlight.visible=a.hasFlashlight&&(a.hp>0||!!simulation.death);
+    heldFlashlight.visible=!ending&&a.hasFlashlight&&(a.hp>0||!!simulation.death);
     if(heldFlashlight.visible){
       if(a.prying||simulation.death){
         // Set the torch by the feet so both hands can work in the blackout.
@@ -797,6 +821,7 @@ export function createGame3D({canvas}) {
       bloodPool.visible=death.age>.4;bloodPool.position.set(0,.012,-.2);bloodPool.scale.setScalar(smooth(.4,2.2,death.age));
     }
     updateLighting(a);
+    if(ending){for(const light of localLights)light.intensity=0;sightLight.intensity=sightBaseLight.intensity=footLight.intensity=0;}
     roomUniforms.uRoomPlayer.value.set(a.x,a.z);roomUniforms.uActiveRoom.value=roomAt(a.x,a.z)==='train'?0:1;
     for(const o of occluders){
       if(o.dynamic||!o.bounds){o.group.updateWorldMatrix(true,true);o.bounds??=new THREE.Box3();o.bounds.setFromObject(o.group);}
@@ -837,7 +862,7 @@ export function createGame3D({canvas}) {
     if(spark.visible&&hitPoint)spark.position.set(hitPoint.x,hitPoint.y,hitPoint.z);
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,passes:1};
-    if(wallProximity(a).distance<.95){
+    if(!ending&&wallProximity(a).distance<.95){
       roomUniforms.uPeekPass.value=1;renderer.shadowMap.autoUpdate=false;
       renderer.setRenderTarget(peekTarget);renderer.render(scene,camera);renderer.setRenderTarget(null);
       lastRenderStats.calls+=renderer.info.render.calls;lastRenderStats.triangles+=renderer.info.render.triangles;
@@ -846,12 +871,13 @@ export function createGame3D({canvas}) {
       lastRenderStats.calls+=renderer.info.render.calls;lastRenderStats.triangles+=renderer.info.render.triangles;lastRenderStats.passes=3;
     }
     canvas.style.filter=fade>0?`brightness(${Math.max(0,1-fade)})`:'';
+    sharpSigns.render(fade,!!ending);
   }
   let lastMovementKeys=new Set();
   function update(dt,keys,bagOpen){lastMovementKeys=new Set(keys);simulation.update(dt,keys,bagOpen,cameraRig.input(keys));hitFlash=Math.max(0,hitFlash-dt);}
   function cycleCamera(){
     const a=simulation.player;
-    if(a.hp<=0||a.prying||!a.grounded||a.jumpPrep>0||simulation.tutorial?.dialogue?.blocking)return null;
+    if(simulation.ending||a.hp<=0||a.prying||!a.grounded||a.jumpPrep>0||simulation.tutorial?.dialogue?.blocking)return null;
     const degrees=cameraRig.cycle(lastMovementKeys);if(degrees!==null)a.cameraQuarterTurn=cameraRig.quarterTurn;return degrees;
   }
   function events(){const list=simulation.drainEvents();const hit=list.findLast(e=>e.type==='hit'||e.type==='crowbar-hit');if(hit){hitFlash=.16;hitPoint=hit;}return list;}
@@ -876,7 +902,7 @@ export function createGame3D({canvas}) {
       zombies:simulation.zombies.map((z,i)=>({...clean(z),id:z.id,type:z.type,name:ZOMBIE_TYPES[z.type].name,region:z.region,alerted:z.alerted,
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time,simulation.hallPower,simulation.trainPower),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
-      stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
+      ending:simulation.ending,outdoor:{...outdoor.stats,visible:outdoor.root.visible},sharpSigns:sharpSigns.count,stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
       inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{layout:'b1-shops-exits-v3',expansion:{public:B1_PUBLIC,paid:B1_PAID,shops:SHOPS},platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
       crowbar:{...CROWBAR,collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pryVisible:pryCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
@@ -895,7 +921,7 @@ export function createGame3D({canvas}) {
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});
   fit();reset();
-  return{reset,respawn,get audioActors(){return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
+  return{reset,respawn,get ending(){return simulation.ending;},get audioActors(){if(simulation.ending)return [];return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){if(simulation.ending)return '';const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower,simulation.trainPower)>.5;},
-    setVisible(value){visible=value;canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
+    setVisible(value){visible=value;sharpSigns.setVisible(value);canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
 }

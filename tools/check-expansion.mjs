@@ -31,11 +31,10 @@ travel('KeyA',p=>p.x<=-18);travel('KeyW',p=>p.z<=-46.1);travel('KeyA',p=>p.x<=-2
 assert.equal(s.player.y,7.3);s.interact();assert.match(s.drainEvents().at(-1).text,/2번 출구.*봉쇄/);step(2,keys('KeyA'));assert.ok(s.player.x> -28.7);
 travel('KeyD',p=>p.x>=-18);travel('KeyS',p=>p.z>=-42.1);travel('KeyD',p=>p.x>=40.4);travel('KeyW',p=>p.z<=-57.7);
 assert.equal(s.player.y,7.3);s.interact();assert.match(s.drainEvents().at(-1).text,/3번 출구.*봉쇄/);step(2,keys('KeyW'));assert.ok(s.player.z> -58.8);
-travel('KeyS',p=>p.z>=-42.1);travel('KeyA',p=>p.x<=-15.5);travel('KeyS',p=>p.z>=-16.1);
-assert.equal(s.player.y,8.3);assert.equal(s.stationProgress.stationEscaped,false);assert.match(s.interactionHint,/1번 최종 출구/);
-s.interact();step(.2,keys('KeyS'));assert.equal(s.stationProgress.exitOne.open,false);step(.3);
-assert.equal(s.stationProgress.exitOne.open,true);travel('KeyS',p=>p.z>=-13.7);
-assert.equal(s.stationProgress.stationEscaped,true);assert.match(s.objective,/탈출 완료/);assert.match(s.interactionHint,/탈출 완료/);
+travel('KeyS',p=>p.z>=-42.1);travel('KeyA',p=>p.x<=-15.5);travel('KeyS',p=>p.z>=-18.06);
+assert.equal(s.player.y,8.3);assert.equal(s.stationProgress.stationEscaped,false);assert.ok(s.ending,'summit starts cinematic automatically');
+assert.equal(s.interactionHint,'');assert.equal(s.interact(),false);step(12.1,keys('KeyW','KeyA','Space'));
+assert.equal(s.stationProgress.exitOne.open,true);assert.equal(s.stationProgress.stationEscaped,true);assert.match(s.objective,/탈출 완료/);
 assert.equal(s.zombies.length,1,'no new zombies in any expanded area');
 for(const f of EXIT_BRANCHES){
   const low=f.riseAxis==='x-'?[f.x+f.w,f.z+f.d/2]:f.riseAxis==='z+'?[f.x+f.w/2,f.z]:[f.x+f.w/2,f.z+f.d];

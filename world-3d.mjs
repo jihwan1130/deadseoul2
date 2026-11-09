@@ -1,6 +1,7 @@
 /* Three-dimensional gameplay coordinates: x along train, y up, z towards camera.
  * Shared by collision, navigation and the actual meshes in game-3d.mjs. */
 import {MOTION} from './character-motion.mjs';
+import {atExitSummit,endingFrame} from './station-ending.mjs';
 import {ZOMBIE_TYPES,STATION_ZOMBIES} from './zombie-types.mjs';
 import {ITEMS,RECIPES,recipeReady} from './survival-items.mjs';
 import {CONCOURSE,HALL_SOLIDS,INTERACTABLES,stationAreaAt} from './station-content.mjs';
@@ -152,7 +153,7 @@ function findPath(from,to,doorsLocked){
 export function createSimulation({doorsLocked:initialLocked=true,stationZombies=false,tutorial=false,random=Math.random}={}){
   let player,zombie,zombies,time,hits,events,visitedPlatform,reachedExit,doorsLocked,opening,drinks,dispensed,vendingCooldown,inventory,searched,tapUses,hallPower,noticeRead,corpseSearched,escaped;
   let tutorialFlow,checkpoint=null,pendingCheckpoint=null,respawns=0,death=null;
-  let gateMotion,exitMotion,stationEscaped,visitedB1;
+  let gateMotion,exitMotion,stationEscaped,visitedB1,ending=null;
   const copy=value=>JSON.parse(JSON.stringify(value));
   const crowbarLocation=tutorial?ESCAPE_TOOL:CROWBAR;
   const move=(a,dx,dz)=>{moveActor(a,dx,dz,doorsLocked);if(a===player)tutorialFlow?.constrain();};
@@ -171,7 +172,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     zombie=spawnZombie('student',12,-1.35,0,'train');zombie.angle=-Math.PI/2;
     zombies=[zombie,...(stationZombies?STATION_ZOMBIES.map((s,i)=>spawnZombie(s.type,s.x,s.z,i+1,'station')):[])];
     doorsLocked=new Set([...(initialLocked?LEVEL.doors:[-12,0]),'ticket-gate','exit-one']);opening=null;
-    gateMotion=exitMotion=null;stationEscaped=visitedB1=false;
+    gateMotion=exitMotion=ending=null;stationEscaped=visitedB1=false;
     time=0;hits=0;events=[];visitedPlatform=false;reachedExit=false;drinks=[];dispensed=0;vendingCooldown=0;noticeRead=false;corpseSearched=false;escaped=false;
     tutorialFlow=tutorial?createTrainTutorial(player,zombie,emit):null;
   }
@@ -185,7 +186,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     reset();Object.assign(player,saved.player);
     saved.zombies.forEach((a,i)=>Object.assign(zombies[i],a));
     ({time,hits,visitedPlatform,reachedExit,drinks,dispensed,vendingCooldown,inventory,tapUses,hallPower,noticeRead,corpseSearched,escaped}=saved);
-    stationEscaped=saved.stationEscaped??false;visitedB1=saved.visitedB1??false;gateMotion=exitMotion=null;
+    stationEscaped=saved.stationEscaped??false;visitedB1=saved.visitedB1??false;gateMotion=exitMotion=ending=null;
     doorsLocked=new Set(saved.doorsLocked);searched=new Set(saved.searched);opening=null;events=[];
     tutorialFlow?.restore(saved.tutorial);checkpoint=copy(saved);pendingCheckpoint=copy(saved);respawns=count;
     player.hp=Math.max(1,saved.player.hp);player.moving=player.running=player.prying=false;player.attack=0;
@@ -211,12 +212,14 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
   }
   const addItems=loot=>{for(const [id,n] of Object.entries(loot))inventory[id]=(inventory[id]??0)+n;};
   function craft(id){
+    if(ending)return false;
     const recipe=RECIPES.find(r=>r.id===id);
     if(player.hp<=0||player.prying||player.attack>0||!player.grounded||player.jumpPrep>0||!recipe||!recipeReady(recipe,inventory))return false;
     for(const [item,n] of Object.entries(recipe.ingredients))inventory[item]-=n;
     addItems({[id]:1});emit('craft',`${recipe.name} 제작 완료. 가방에서 ${ITEMS[id].kind==='weapon'?'장착':'사용'}할 수 있다.`);return true;
   }
   function useItem(id){
+    if(ending)return false;
     const item=ITEMS[id];if(!item||!inventory[id]||player.hp<=0||player.prying||player.attack>0||!player.grounded||player.jumpPrep>0)return false;
     if(item.kind==='weapon'){if(tutorial&&id==='crowbar'){tutorialFlow.warn('빠루는 출입문을 열 때 사용하자.');return false;}player.weapon=id;emit('equip',`${item.name} 장착`);return true;}
     if(item.kind==='armor'){player.armor=id;player.defense=item.defense;emit('equip',`${item.name} 착용 · 방어력 +${item.defense}`);return true;}
@@ -227,6 +230,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     inventory[id]--;emit('consume',`${item.name} 사용 · ${item.description}`);return true;
   }
   function interact(){
+    if(ending)return false;
     if(player.hp<=0||tutorialFlow?.blocking||!player.grounded||player.jumpPrep>0||player.attack>0||opening)return false;
     if(nearTicket()){
       if(!doorsLocked.has('ticket-gate')){emit('message','카드 인증이 완료된 개찰구다. 양방향으로 통과할 수 있다.');return true;}
@@ -289,10 +293,12 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     emit('pry-start',tutorial?undefined:'쇠지렛대를 문틈에 끼웠다. 힘을 주어 벌리는 중…');return true;
   }
   function searchCorpse(){
+    if(ending)return false;
     if(player.hp<=0||!nearCorpse())return false;
     corpseSearched=true;addItems({leatherJacket:1});emit('loot','찢어진 가죽자켓을 획득했다. 가방에서 착용할 수 있다.');return true;
   }
   function discardItem(id){
+    if(ending)return false;
     if(!inventory[id]||player.hp<=0)return false;
     if(ITEMS[id]?.kind==='key'){emit('message','통과에 필요한 교통카드는 가지고 있자.');return false;}
     if(tutorialFlow&&id==='crowbar'&&!escaped){tutorialFlow.warn('탈출에 필요한 도구다. 문을 열 때까지 가지고 있자.');return false;}
@@ -301,16 +307,18 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     emit('discard',`${ITEMS[id].name} 1개를 버렸다.`);return true;
   }
   function toggleFlashlight(){
+    if(ending)return false;
     if(player.hp<=0||!player.hasFlashlight||tutorialFlow?.blocking)return false;
     player.flashlightOn=!player.flashlightOn;emit('flashlight-toggle');return true;
   }
   function jump(){
+    if(ending)return false;
     if(tutorialFlow?.blocking||player.prying||player.hp<=0)return false;
     if(tutorialFlow&&player.z>=TRAIN.rear&&Math.abs(player.x)<=TRAIN.halfWidth){tutorialFlow.warn('여기서는 뛸 수 없을 것 같다.');return false;}
     if(player.crouching||!player.grounded||player.jumpPrep>0||player.landing>0||player.attack>0)return false;
     player.jumpPrep=MOTION.preparation;player.noiseTime=.9;emit('jump');return true;
   }
-  function attack(){if(tutorial||player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;const weapon=ITEMS[player.weapon];player.attack=weapon?.duration??.48;player.cooldown=weapon?.cooldown??.6;player.hit=false;player.swingId++;player.noiseTime=.9;emit(player.weapon?'crowbar-swing':'swing');return true;}
+  function attack(){if(ending||tutorial||player.prying||!player.grounded||player.jumpPrep>0||player.attack>0||player.cooldown>0||player.hp<=0)return false;const weapon=ITEMS[player.weapon];player.attack=weapon?.duration??.48;player.cooldown=weapon?.cooldown??.6;player.hit=false;player.swingId++;player.noiseTime=.9;emit(player.weapon?'crowbar-swing':'swing');return true;}
   function recoil(a,dx,dz,strength=.2){a.hitAge=0;a.hitDirX=dx;a.hitDirZ=dz;a.knockX=dx*COMBAT.knockbackScale*strength;a.knockZ=dz*COMBAT.knockbackScale*strength;}
   function contactDeath(z){
     if(z.hp<=0||z.corpseRemoved||player.hp<=0)return false;
@@ -337,6 +345,17 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     dt=Math.min(dt,.05);time+=dt;
     if(player.hp<=0)return;
     if(bagOpen)return;
+    if(ending){
+      if(ending.complete)return;
+      ending.elapsed+=dt;
+      const frame=endingFrame(ending.elapsed,ending.start),distance=Math.hypot(player.x-frame.x,player.z-frame.z);
+      Object.assign(player,{x:frame.x,y:frame.y,z:frame.z,angle:frame.angle,grounded:true,surface:'outdoor-cinematic',running:frame.running,moving:frame.running,speed:frame.running?distance/dt:0});
+      player.distance+=distance;player.gait+=distance/MOTION.runCycle;
+      const beat=Math.floor(player.gait*2);if(frame.running&&beat!==player.beat){player.beat=beat;emit('step',undefined,{running:true});}
+      ending.complete=frame.complete;
+      if(frame.complete){stationEscaped=true;emit('station-escape','1번 출구 · 지상 탈출 완료');}
+      return;
+    }
     if(tutorialFlow?.update(dt))return;
     if(gateMotion){gateMotion.elapsed+=dt;if(gateMotion.elapsed>=TICKET_GATE.duration){doorsLocked.delete('ticket-gate');gateMotion=null;invalidatePaths();saveB1Checkpoint();emit('gate-open','개찰구가 열렸다. 상가 통로로 이동할 수 있다.');}}
     if(exitMotion){exitMotion.elapsed+=dt;if(exitMotion.elapsed>=EXIT_ONE.duration){doorsLocked.delete('exit-one');exitMotion=null;invalidatePaths();saveB1Checkpoint();emit('exit-open','1번 출구가 열렸다. 밖으로 걸어나가자.');}}
@@ -393,7 +412,13 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(player.z<-3.85&&!visitedPlatform){visitedPlatform=true;if(tutorial&&escaped&&pendingCheckpoint)checkpoint=copy(pendingCheckpoint);emit('message','승강장에 도착했다. 오른쪽 끝의 멈춘 에스컬레이터로 이동하자.');}
     if(player.surface==='landing'&&player.y>4.2&&!reachedExit){reachedExit=true;emit('message','B1에 도착했다. 유실물함의 교통카드를 찾아 개찰구에 태그하자.');}
     if(player.y>=4.2&&player.z< -34.4&&!visitedB1){visitedB1=true;emit('message','B1 상가다. 2·3번 출구는 봉쇄되어 있다. 서쪽의 1번 출구를 찾자.');}
-    if(player.surface==='exit-outside'&&player.z>EXIT_ONE.z+.5&&!doorsLocked.has('exit-one')&&!stationEscaped){stationEscaped=true;saveB1Checkpoint();emit('station-escape','1번 출구를 통해 지상으로 탈출했다.');}
+    if(atExitSummit(player)){
+      // Save a replayable summit, never an unsupported background position.
+      saveB1Checkpoint();ending={elapsed:0,start:{x:player.x,z:player.z},complete:false};
+      doorsLocked.delete('exit-one');exitMotion=null;
+      Object.assign(player,{moving:false,running:false,crouching:false,bodyHeight:1.8,attack:0,jumpPrep:0,landing:0,vy:0,knockX:0,knockZ:0,flashlightOn:false,weapon:null});
+      emit('ending-start','드디어… 밖에 도착했다.');return;
+    }
     for(const zombie of zombies){
     if(zombie.corpseRemoved||(tutorial&&(zombie.tutorialActive===false||(!escaped&&zombie.region==='station'))))continue;
     if(contactDeath(zombie))break;
@@ -461,9 +486,11 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     get doorStates(){return LEVEL.doors.map(x=>({x,locked:doorsLocked.has(x),progress:opening?.x===x?Math.min(1,opening.elapsed/PRY_DURATION):doorsLocked.has(x)?0:1}));},
     get opening(){return opening&&{x:opening.x,progress:Math.min(1,opening.elapsed/PRY_DURATION)};},
     setDoorsLocked(value){doorsLocked=new Set([...(value?LEVEL.doors:[-12,0]),...['ticket-gate','exit-one'].filter(id=>doorsLocked.has(id))]);opening=null;player.prying=false;invalidatePaths();},
-    get stationProgress(){return{visitedB1,stationEscaped,hasCard:!!inventory.transitCard,ticketGate:{open:!doorsLocked.has('ticket-gate'),progress:gateMotion?Math.min(1,gateMotion.elapsed/TICKET_GATE.duration):doorsLocked.has('ticket-gate')?0:1},exitOne:{open:!doorsLocked.has('exit-one'),progress:exitMotion?Math.min(1,exitMotion.elapsed/EXIT_ONE.duration):doorsLocked.has('exit-one')?0:1}};},
+    get ending(){return ending?endingFrame(ending.elapsed,ending.start):null;},
+    get stationProgress(){return{visitedB1,stationEscaped,hasCard:!!inventory.transitCard,ticketGate:{open:!doorsLocked.has('ticket-gate'),progress:gateMotion?Math.min(1,gateMotion.elapsed/TICKET_GATE.duration):doorsLocked.has('ticket-gate')?0:1},exitOne:{open:!doorsLocked.has('exit-one'),progress:ending?Math.min(1,ending.elapsed/EXIT_ONE.duration):exitMotion?Math.min(1,exitMotion.elapsed/EXIT_ONE.duration):doorsLocked.has('exit-one')?0:1}};},
     get chasing(){return player.hp>0&&!tutorialFlow?.blocking&&zombies.some(z=>z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false&&z.hasSeenPlayer&&!z.retreating&&!z.leap&&!(z.stunLeft>0));},get tutorial(){return tutorialFlow?.snapshot??null;},get trainPower(){return tutorialFlow?.trainPower??true;},get crowbarLocation(){return crowbarLocation;},advanceDialogue:()=>tutorialFlow?.advance(),
     get interactionHint(){
+      if(ending)return '';
       if(tutorialFlow){
         if(tutorialFlow.blocking)return '';
         if(opening)return '';
@@ -490,6 +517,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     },
     get time(){return time;},get hits(){return hits;},get reachedExit(){return reachedExit;},
     get objective(){
+      if(ending)return ending.complete?'1번 출구로 지상 탈출 완료':'드디어… 밖에 도착했다.';
       if(tutorialFlow&&!escaped)return ({notice:'비상 안내문을 확인하자',flashlight:'의자 아래에서 후레쉬를 찾자',explore:'다음 칸을 둘러보자',encounter:'일단 도망치자',flee:'첫 번째 칸으로 도망치자',lights:'객차 끝의 조명 스위치와 후레쉬를 끄자',hide:'불빛을 끄고 조용히 기다리자',relight:'후레쉬를 다시 켜 보자','return-third':'세 번째 칸으로 돌아가자','search-tool':'의자 밑에서 비상탈출 용품을 찾자','open-door':'열차 문을 열어보자'})[tutorialFlow.phase];
       if(stationEscaped)return '1번 출구로 지상 탈출 완료';
       if(visitedB1||reachedExit&&!doorsLocked.has('ticket-gate'))return '상가 통로를 지나 서쪽의 1번 출구로 이동하세요';

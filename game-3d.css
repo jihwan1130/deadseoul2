@@ -1,5 +1,14 @@
 /* The original cinematic continues on #screen. Only gameplay uses WebGL. */
 #screen3d{position:absolute;image-rendering:pixelated}
+#station-ending{position:absolute;inset:0;z-index:18;pointer-events:none;color:#f7f4e9}
+.ending-bar{position:absolute;left:0;right:0;height:7%;background:#080c10}
+.ending-bar-top{top:0}.ending-bar-bottom{bottom:0}
+#ending-subtitle{position:absolute;bottom:10%;left:8%;right:8%;text-align:center;font:600 clamp(16px,2vw,26px)/1.5 "Malgun Gothic",sans-serif;text-shadow:0 2px 6px #000,0 0 3px #000}
+#ending-finish{position:absolute;inset:0;background:#080c10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;pointer-events:auto}
+#ending-finish h2{font:600 clamp(26px,4vw,48px) "Malgun Gothic",sans-serif;margin:0}
+#ending-finish p{color:#bcc8c9;margin:0;letter-spacing:.12em}
+#ending-title{margin-top:30px;padding:12px 28px;background:transparent;border:1px solid #899b9c;color:#e7edeb;cursor:pointer;font:inherit}
+#ending-title:focus-visible{outline:2px solid #f0d273;outline-offset:5px}
 #app[data-mode="game"] #hud{pointer-events:none}
 #app[data-mode="game"] #hud kbd{white-space:nowrap}
 #equipped-weapon{display:inline-block;margin-left:12px;padding-left:10px;border-left:1px solid #a79868;color:#e0c78e}

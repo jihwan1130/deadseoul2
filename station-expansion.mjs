@@ -51,7 +51,6 @@ export const EXPANSION_SOLIDS=Object.freeze([
   ...[-20,-11].map(x=>wall('exit-one-landing-rail',x,-15.35,.2,5.5,8.3)),
   wall('exit-one-frame',-18.45,-15.1,3.1,.22,8.3),wall('exit-one-frame',-12.55,-15.1,3.1,.22,8.3),
   wall('exit-one',EXIT_ONE.x,EXIT_ONE.z,EXIT_ONE.w,EXIT_ONE.d,8.3),
-  wall('outside-edge',-15.5,-12.6,9,.22,8.3),
 ].filter(w=>w.w>.001&&w.d>.001).map(Object.freeze));
 export const EXPANSION_POINTS=Object.freeze([
   {id:'b1-card-box',name:'교통카드가 꽂힌 유실물함',kind:'locker',x:32.4,z:-28.1,y:4.3,w:1.3,d:.65,loot:{transitCard:1},zone:'b1-paid'},
