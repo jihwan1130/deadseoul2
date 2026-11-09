@@ -4,6 +4,8 @@ import {CONCOURSE,INTERACTABLES} from './station-content.mjs';
 import {buildStationArchitecture} from './station-geometry.mjs';
 import {buildExpansionArchitecture} from './station-expansion-geometry.mjs';
 import {buildOutdoor} from './outdoor-geometry.mjs';
+import {ENDING_ZOMBIES} from './station-ending.mjs';
+import {insideTrain} from './train-zombie.mjs';
 import {createSharpSigns} from './sharp-signs.mjs';
 import {B1_PUBLIC,B1_PAID,SHOPS,nearExpansionTurn} from './station-expansion.mjs';
 import {PLATFORM,ESCALATORS,EXIT_DEBRIS,inTurnArea} from './station-layout.mjs';
@@ -462,6 +464,14 @@ export function createGame3D({canvas}) {
     return{root,rig,hips,torso,head,mouth,jaw,legs,knees,ankles,soles,arms,elbows,shadow,type,walkBlend:0,runBlend:0};
   }
   const student=character(false),zombieModels=simulation.zombies.map(z=>character(true,z.type)),infected=zombieModels[0];
+  const endingCast=ENDING_ZOMBIES.map(c=>{
+    const model=character(true,c.type);
+    model.root.name='ending-only-zombie-'+c.id;model.root.visible=model.shadow.visible=false;
+    scene.remove(model.root,model.shadow);
+    const actor={...simulation.zombie,id:c.id,type:c.type,hp:100,grounded:true,surface:'outdoor-cinematic',scale:ZOMBIE_TYPES[c.type].scale,
+      corpseRemoved:false,departed:false,leap:null,stunLeft:0,attack:0,hurt:0,hitAge:10,deadAge:0,crouching:false,jumpPrep:0,landing:0,running:false};
+    return {model,actor};
+  });
   const heldFlashlight=new THREE.Group();heldFlashlight.name='held-red-flashlight';student.rig.add(heldFlashlight);
   heldFlashlight.scale.setScalar(FLASHLIGHT.scale);
   const flashlightPaint=material('#bd3029',{metalness:.25,roughness:.42,emissive:'#8a1812',emissiveIntensity:.2});
@@ -746,6 +756,16 @@ export function createGame3D({canvas}) {
     updateCamera();animate(student,simulation.player,false);
     const a=simulation.player;
     const ending=simulation.ending,daylight=ending?smooth(0,1.1,ending.elapsed):0;
+    if(ending?.shouting){
+      student.mouth.scale.y=7;student.head.rotation.x=-.17;
+      student.arms.forEach((arm,i)=>arm.rotation.set(-1.8,0,i===0?.24:-.24));student.elbows.forEach(elbow=>elbow.rotation.x=-1.15);
+    }else student.mouth.scale.y=1;
+    endingCast.forEach(({model,actor},i)=>{
+      const frame=ending?.cast[i];
+      if(!frame?.visible){model.root.visible=model.shadow.visible=false;if(model.root.parent)scene.remove(model.root,model.shadow);return;}
+      if(!model.root.parent){scene.add(model.root,model.shadow);model.actor=null;}
+      Object.assign(actor,frame);animate(model,actor,true);
+    });
     outdoor.setVisible(!!ending);staticRoot.visible=!ending||ending.elapsed<3.7;
     scene.background.set('#000000').lerp(outdoor.sky,daylight);
     ambientLight.color.set(ending?'#d6e7ef':'#a1b7b7');ambientLight.groundColor.set(ending?'#aea38a':'#49534e');ambientLight.intensity=mix(.65,1.3,daylight);
@@ -761,7 +781,10 @@ export function createGame3D({canvas}) {
     });
     roomUniforms.uSightDirection.value.set(Math.sin(student.facing),Math.cos(student.facing));
     simulation.zombies.forEach((z,i)=>{
-      const model=zombieModels[i];animate(model,z,true);
+      const model=zombieModels[i];
+      if(z.region==='train'&&(!insideTrain(a)||z.dormant)){model.root.visible=model.shadow.visible=false;if(model.root.parent)scene.remove(model.root,model.shadow);return;}
+      if(!model.root.parent){scene.add(model.root,model.shadow);model.actor=null;}
+      animate(model,z,true);
       if(z.hp<=0&&!z.corpseRemoved&&z.deadAge>.85&&(z.id!==0||simulation.corpseSearched)){actorBox.setFromObject(model.root);if(!frustum.intersectsBox(actorBox))z.corpseRemoved=true;}
       const local=!ending&&!z.corpseRemoved&&z.tutorialActive!==false&&(!simulation.tutorial||simulation.escaped||z.region!=='station')&&visibilityAt(z.x,z.z,a)>0;
       model.root.visible=model.shadow.visible=local;
@@ -894,7 +917,7 @@ export function createGame3D({canvas}) {
       meters:Math.hypot(a.x-TRAIN_SWITCH.x,a.z-TRAIN_SWITCH.z)*TRAIN.lengthMeters/TRAIN.width};
   }
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,hasFlashlight:a.hasFlashlight,flashlightOn:a.flashlightOn,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,departed:a.departed,hasSeenPlayer:a.hasSeenPlayer,retreating:a.retreating,stunLeft:a.stunLeft??0,leaping:!!a.leap,chaseSpeed:a.chaseSpeed,nextGroan:a.nextGroan,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,hasFlashlight:a.hasFlashlight,flashlightOn:a.flashlightOn,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,departed:a.departed,dormant:!!a.dormant,returnSpot:a.returnSpot,hasSeenPlayer:a.hasSeenPlayer,retreating:a.retreating,stunLeft:a.stunLeft??0,leaping:!!a.leap,chaseSpeed:a.chaseSpeed,nextGroan:a.nextGroan,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}
@@ -902,7 +925,7 @@ export function createGame3D({canvas}) {
       zombies:simulation.zombies.map((z,i)=>({...clean(z),id:z.id,type:z.type,name:ZOMBIE_TYPES[z.type].name,region:z.region,alerted:z.alerted,
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time,simulation.hallPower,simulation.trainPower),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
-      ending:simulation.ending,outdoor:{...outdoor.stats,visible:outdoor.root.visible},sharpSigns:sharpSigns.count,stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
+      ending:simulation.ending,endingCast:endingCast.map(({model,actor})=>({id:actor.id,x:actor.x,y:actor.y,z:actor.z,visible:model.root.visible,moving:actor.moving})),outdoor:{...outdoor.stats,visible:outdoor.root.visible},sharpSigns:sharpSigns.count,stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
       inventory:simulation.inventory,recipes:RECIPES,progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},station:{layout:'b1-shops-exits-v3',expansion:{public:B1_PUBLIC,paid:B1_PAID,shops:SHOPS},platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
       crowbar:{...CROWBAR,collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pryVisible:pryCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
@@ -921,7 +944,7 @@ export function createGame3D({canvas}) {
   addEventListener('resize',fit);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();document.getElementById('error').textContent='3D 화면 연결이 끊겼습니다. 페이지를 새로고침해 주세요.';document.getElementById('error').classList.remove('hidden');});
   fit();reset();
-  return{reset,respawn,get ending(){return simulation.ending;},get audioActors(){if(simulation.ending)return [];return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){if(simulation.ending)return '';const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
+  return{reset,respawn,get ending(){return simulation.ending;},get audioActors(){if(simulation.ending)return simulation.ending.cast.map(z=>({id:z.id,x:z.x,z:z.z,active:z.visible&&z.hasSeenPlayer}));return simulation.zombies.map(z=>({id:z.id,x:z.x,z:z.z,active:!z.dormant&&(z.region!=='train'||insideTrain(simulation.player))&&z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false}));},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:ITEMS,recipes:RECIPES,jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){if(simulation.ending)return '';const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower,simulation.trainPower)>.5;},
     setVisible(value){visible=value;sharpSigns.setVisible(value);canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
 }

@@ -58,6 +58,14 @@ async function main(){
     await evaluate("document.getElementById('start').click()");
     await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB'}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB'}))");
     await until(s=>s?.mode==='game'&&s.time>2,'game');
+    await evaluate("Object.assign(__endingSim.player,{x:-10,y:.3,z:0});Object.assign(__endingSim.zombie,{x:10,y:.3,z:0})");
+    await until(s=>s.zombie.visible!==false&&!s.zombie.dormant,'train active');
+    await evaluate("Object.assign(__endingSim.player,{x:12,z:-5});");
+    await until(s=>s.zombie.dormant&&s.zombies.every(z=>!z.visible),'train sleeps outside');
+    await evaluate("window.__sleepSnapshot=JSON.stringify(__endingSim.zombie)");await delay(500);
+    assert.equal(await evaluate("JSON.stringify(__endingSim.zombie)===window.__sleepSnapshot"),true,'no off-train actor work');
+    await evaluate("Object.assign(__endingSim.player,{x:12,z:-2})");
+    await until(s=>!s.zombie.dormant&&s.zombies[0].visible,'reenter carriage');
     await evaluate("Object.assign(__endingSim.zombie,{hp:0,corpseRemoved:true});Object.assign(__endingSim.player,{x:41.2,y:4.3,z:-30.5,grounded:true,cameraQuarterTurn:0})");
     await delay(700);await screenshot('01-station-sharp-signs');
     const indoor=await state();assert.ok(indoor.sharpSigns>0,'physical signs rendered at display resolution');assert.equal(indoor.outdoor.visible,false);
@@ -67,13 +75,20 @@ async function main(){
     const locked=await state();assert.equal(locked.uiPanel,null);assert.equal(locked.player.jumpPrep,0);assert.equal(locked.camera.degrees,0);
     await until(s=>s.ending.elapsed>=6.5,'running exterior',90000);await screenshot('03-running-city-background');
     const outdoors=await state();assert.equal(outdoors.outdoor.visible,true);assert.equal(outdoors.zombies.filter(z=>z.visible).length,0);assert.equal(outdoors.player.y,8.3);assert.equal(outdoors.player.running,true);
+    await until(s=>s.ending.elapsed>=11.6&&s.ending.elapsed<14,'near alley reveal',90000);await screenshot('04-alley-near');
+    const reveal=await state();assert.equal(reveal.ending.shot,'alley-near');assert.ok(reveal.endingCast.filter(z=>z.visible).length===5);assert.equal(reveal.audio.endingShouts,1);
+    await until(s=>s.ending.elapsed>=15.5&&s.ending.elapsed<17.4,'east alley reaction',90000);await screenshot('05-alley-east');
+    await until(s=>s.ending.elapsed>=24,'gathering zombies',90000);await screenshot('06-gather');
+    const gather=await state();assert.equal(gather.ending.shot,'gather');assert.ok(gather.endingCast.every(z=>z.visible&&z.moving));assert.equal(gather.zombies.length,1,'cinematic cast stays separate from gameplay actors');
+    await until(s=>s.ending.elapsed>=28.8,'crowd closes in',90000);await screenshot('07-closing-in');
     await until(s=>s.ending.complete,'ending completion',90000);await screenshot('04-complete');
+    assert.match(await evaluate("document.getElementById('ending-finish').textContent"),/다음 시즌에서.*EARLY ACCESS 종료/);
     assert.equal(await evaluate("document.getElementById('ending-finish').classList.contains('hidden')"),false);
     assert.equal(await evaluate("document.getElementById('hud').classList.contains('hidden')"),true);
     await evaluate("document.getElementById('ending-title').click()");await until(s=>s.mode==='title','return to title');
     assert.equal(await evaluate("document.getElementById('world-signs').hidden"),true);
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
-    await fs.writeFile(path.join(out,'results.json'),JSON.stringify({indoor,outdoors,errors,failed},null,2));
+    await fs.writeFile(path.join(out,'results.json'),JSON.stringify({indoor,outdoors,reveal,gather,errors,failed},null,2));
     console.log(JSON.stringify({passed:true,screenshots:out,sharpSigns:indoor.sharpSigns,city:outdoors.outdoor}));
   }catch(error){await screenshot('failure').catch(()=>{});await fs.writeFile(path.join(out,'failure.json'),JSON.stringify({message:error.message,state:await state().catch(()=>null),errors,failed},null,2));throw error;}
   finally{ws.close();await fetch('http://127.0.0.1:'+port+'/json/close/'+target.id,{signal:AbortSignal.timeout(5000)}).catch(()=>{});if(chrome)chrome.kill();if(previewServer)await new Promise(resolve=>previewServer.close(resolve));}

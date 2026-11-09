@@ -51,7 +51,7 @@ assert.equal(s.useItem('wood'),false);
 assert.equal(s.useItem('scrapSpear'),true);assert.equal(s.player.weapon,'scrapSpear');
 // The crafted spear must be useful in combat at a distance fists cannot reach.
 Object.assign(s.player,{x:0,z:-8,y:.3,angle:Math.PI/2,surface:'platform'});
-Object.assign(s.zombie,{x:3.1,z:-8,y:.3,hp:100,attack:0,cooldown:2,grounded:true});
+Object.assign(s.zombie,{x:3.1,z:-8,y:.3,hp:100,attack:0,cooldown:2,grounded:true,region:'station',dormant:false});
 s.attack();step(s,.6);assert.equal(s.zombie.hp,35,'spear deals 65 damage beyond crowbar range');
 step(s,.6);s.attack();step(s,.6);assert.equal(s.zombie.hp,0);
 // Owning a spear does not grant the crowbar or make the pickup disappear.

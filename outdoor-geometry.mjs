@@ -89,6 +89,17 @@ export function buildOutdoor({THREE,scene}){
     for(let y=5;y<h-1;y+=3)for(let wx=-5;wx<=5;wx+=3)box(1.7,1.7,.08,x+wx,Y+y,z+6.06,windowMat);
   }
   // Softer, pale silhouettes create depth at the horizon in every camera direction.
+  // Three small street wings frame the ending's real, open alley passages.
+  for(const [x,z,w,h] of [[0,-23,8,8.5],[14,-25,8,10.5],[32,-23,10,9]]){
+    box(w,h,12,x,Y+h/2,z,facades[Math.floor(x/10)%5]);box(w+.25,.25,12.25,x,Y+h,z,curb);
+    box(w-.8,2.3,.12,x,Y+1.4,z+6.08,windowMat);box(w+.2,.45,1.1,x,Y+2.9,z+6.4,steel);
+    for(let y=4.6;y<h-1;y+=2.7)for(let wx=-w/2+1.3;wx<w/2;wx+=2.5)box(1.3,1.5,.1,x+wx,Y+y,z+6.07,windowMat);
+  }
+  const alley=mat('#56605b'),rubbish=mat('#4c5e50');
+  for(const [x,w,z] of [[7,6,-24],[22.5,9,-24],[-7.5,6.5,-22]]){
+    box(w,.025,14,x,Y+.015,z,alley);
+    box(.75,.9,.8,x-w/2+.6,Y+.45,z+2,rubbish);box(.8,.08,.9,x-w/2+.6,Y+.94,z+2,steel);
+  }
   const distant=[mat('#b8cbd1'),mat('#a6bfc9'),mat('#ccd5d3')];
   for(let i=0;i<40;i++){
     const a=i*Math.PI/20,r=145+(i%3)*18,h=15+(i*13%31);
@@ -101,5 +112,5 @@ export function buildOutdoor({THREE,scene}){
   sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,near:1,far:130});sun.shadow.normalBias=.06;
   scene.add(sun,sun.target);sun.visible=false;
   const sky=new THREE.Color('#a4cde2');
-  return {root,sun,sky,stats:{layers:4,buildings:72,vehicles:16,interactive:false},setVisible(value){root.visible=sun.visible=value;}};
+  return {root,sun,sky,stats:{layers:4,buildings:75,vehicles:16,interactive:false},setVisible(value){root.visible=sun.visible=value;}};
 }

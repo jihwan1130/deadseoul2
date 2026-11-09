@@ -32,7 +32,7 @@ const fist=hit(false),bar=hit(true);assert.equal(fist.zombie.hp,95);assert.equal
 assert.ok(Math.abs(Math.hypot(bar.zombie.knockX,bar.zombie.knockZ)/Math.hypot(fist.zombie.knockX,fist.zombie.knockZ)-4)<1e-10,'20% vs 5% is strength, not randomness');
 function bite(defense){const b=fresh();Object.assign(b.player,{x:0,z:0,defense});Object.assign(b.zombie,{x:.45,z:0,hurt:0,attack:0,hit:false});b.update(1/120,keys());return b.player.hp;}
 assert.equal(bite(0),0);assert.equal(bite(20),0,'contact is immediately fatal even with armor');
-const chase=fresh();Object.assign(chase.player,{x:0,z:0});Object.assign(chase.zombie,{x:5,z:0,hurt:0});step(chase,.1);assert.ok(Math.abs(chase.zombie.speed-MOTION.walkSpeed*.75)<1e-6);
+const chase=fresh();Object.assign(chase.player,{x:0,z:0});Object.assign(chase.zombie,{x:5,z:0,hurt:0});step(chase,.1);assert.ok(Math.abs(chase.zombie.speed-MOTION.walkSpeed*.75*1.4)<1e-6);
 assert.equal(s.discardItem('leatherJacket'),true);assert.equal(s.player.defense,0);assert.equal(s.player.armor,null);
 assert.equal(s.discardItem('crowbar'),true);assert.equal(s.player.weapon,null);assert.equal(s.useItem('crowbar'),false);
 s.reset();assert.equal(s.noticeRead,false);assert.equal(s.corpseSearched,false);assert.equal(s.escaped,false);assert.deepEqual(s.inventory,{});assert.equal(s.player.defense,0);

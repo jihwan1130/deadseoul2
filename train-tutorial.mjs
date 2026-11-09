@@ -25,6 +25,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     guardCooldown=Math.max(0,guardCooldown-dt);
     const blocked=!!dialogue?.blocking;
     if(dialogue){dialogue.remaining-=dt;if(dialogue.remaining<=0)advance();}
+    if(zombie.dormant)return false;
     if(blocked){freeze();return true;}
     if(zombie.leap){
       const leap=zombie.leap;leap.age+=dt;const t=Math.min(1,leap.age/.9);

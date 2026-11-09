@@ -17,7 +17,7 @@ const jumping=createSimulation({tutorial:true,stationZombies:false});assert.equa
 Object.assign(jumping.player,{x:0,z:-8,y:.3,surface:'platform'});assert.equal(jumping.jump(),true,'outside the train Space can jump');
 const chase=createSimulation({stationZombies:false});Object.assign(chase.player,{x:0,z:0});Object.assign(chase.zombie,{x:5,z:0});step(chase,.1);
 assert.equal(chase.zombie.hasSeenPlayer,true);Object.assign(chase.player,{x:-15,z:0});const start=chase.zombie.x;
-step(chase,6,keys('KeyC'));assert.equal(chase.zombie.alerted,true);assert.ok(chase.zombie.x<start-6);assert.ok(chase.zombie.speed<=1.350001);
+step(chase,6,keys('KeyC'));assert.equal(chase.zombie.alerted,true);assert.ok(chase.zombie.x<start-6);assert.ok(chase.zombie.speed<=1.890001);
 for(const defense of [0,20,100]){
   const s=createSimulation({stationZombies:false});Object.assign(s.player,{x:0,z:0,defense,hurt:99});Object.assign(s.zombie,{x:.48,z:0,attack:0});step(s,.01);
   assert.equal(s.player.hp,0,'touch kills immediately without windup, armor or invulnerability exceptions');assert.equal(s.checkpoint.active,false);
@@ -67,7 +67,7 @@ contact(inside);step(inside,.01);assert.equal(inside.player.hp,0);assert.equal(i
 const saved=createSimulation({tutorial:true});ready(saved);saved.player.cameraQuarterTurn=1;const thirst=saved.player.thirst;saved.interact();step(saved,PRY_DURATION+.1);
 step(saved,.9,keys('KeyW'));assert.ok(saved.player.z< -3.85);assert.equal(saved.checkpoint.active,true);
 for(let n=1;n<=2;n++){
-  contact(saved);step(saved,.01);assert.equal(saved.player.hp,0);
+  Object.assign(saved.player,{z:-2});step(saved,.01);saved.zombie.wakeDelay=0;contact(saved);step(saved,.01);assert.equal(saved.player.hp,0);
   assert.equal(saved.respawn(),true);assert.equal(saved.checkpoint.respawns,n);assert.equal(saved.tutorial.phase,'open-door');assert.equal(saved.player.prying,false);assert.equal(saved.isDoorLocked(12),true);
   assert.equal(saved.player.x,12);assert.equal(saved.player.z,TRAIN.rear+.72);assert.equal(saved.player.thirst,thirst);assert.equal(saved.player.hasFlashlight,true);assert.equal(saved.inventory.crowbar,1);assert.equal(saved.player.weapon,null);
   assert.equal(saved.player.cameraQuarterTurn,1,'checkpoint restores the selected quarter turn');assert.equal(saved.zombies.length,1,'respawn never adds ambient enemies');

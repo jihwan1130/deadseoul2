@@ -1,6 +1,8 @@
 /* The original cinematic continues on #screen. Only gameplay uses WebGL. */
 #screen3d{position:absolute;image-rendering:pixelated}
 #station-ending{position:absolute;inset:0;z-index:18;pointer-events:none;color:#f7f4e9}
+#ending-cut{position:absolute;inset:0;background:#080c10;opacity:0}
+#ending-finish .ending-next{font-size:clamp(18px,2.3vw,28px);letter-spacing:.08em;color:#e8e3d7}
 .ending-bar{position:absolute;left:0;right:0;height:7%;background:#080c10}
 .ending-bar-top{top:0}.ending-bar-bottom{bottom:0}
 #ending-subtitle{position:absolute;bottom:10%;left:8%;right:8%;text-align:center;font:600 clamp(16px,2vw,26px)/1.5 "Malgun Gothic",sans-serif;text-shadow:0 2px 6px #000,0 0 3px #000}
