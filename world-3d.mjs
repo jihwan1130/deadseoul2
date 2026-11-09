@@ -364,6 +364,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       if(frame.complete){stationEscaped=true;emit('station-escape','1번 출구 · 지상 탈출 완료');}
       return;
     }
+    if(Number.isFinite(movement?.facing))player.angle=movement.facing;
     for(const z of zombies)if(z.region==='train')updateTrainOccupancy(z,player,random);
     if(tutorialFlow?.update(dt))return;
     if(gateMotion){gateMotion.elapsed+=dt;if(gateMotion.elapsed>=TICKET_GATE.duration){doorsLocked.delete('ticket-gate');gateMotion=null;invalidatePaths();saveB1Checkpoint();emit('gate-open','개찰구가 열렸다. 상가 통로로 이동할 수 있다.');}}
@@ -412,7 +413,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(bagOpen||player.attack>0||player.prying){dx=0;dz=0;}
     if(dx||dz){
       const n=Math.hypot(dx,dz),x=player.x,z=player.z,speed=(player.crouching?SURVIVAL.crouchSpeed:player.running?MOTION.runSpeed:MOTION.walkSpeed)*(player.jumpPrep>0?.35:1)*(player.landing>0?.65:1);
-      player.angle=Math.atan2(dx,dz);move(player,dx/n*speed*dt,dz/n*speed*dt);
+      player.angle=Number.isFinite(movement?.facing)?movement.facing:Math.atan2(dx,dz);move(player,dx/n*speed*dt,dz/n*speed*dt);
       const distance=Math.hypot(player.x-x,player.z-z);player.moving=distance>.0001;player.distance+=distance;
       player.speed=distance/dt;if(player.grounded)player.gait+=distance/(player.running?MOTION.runCycle:MOTION.walkCycle*(player.crouching?SURVIVAL.crouchCycle:1));
       const beat=Math.floor(player.gait*2);if(player.grounded&&beat!==player.beat){player.beat=beat;emit(player.crouching?'quiet-step':'step',undefined,{running:player.running});}

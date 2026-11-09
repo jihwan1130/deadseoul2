@@ -1,5 +1,7 @@
 /* The original cinematic continues on #screen. Only gameplay uses WebGL. */
 #screen3d{position:absolute;image-rendering:pixelated}
+#fps-sight{position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);background:#e9e1c8;box-shadow:0 0 0 1px #1b2427;pointer-events:none;opacity:.8}
+#fps-lock-hint{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:90%;padding:9px 15px;color:#e9e1c8;background:#182426d9;border:1px solid #758478;font-size:13px;text-align:center;pointer-events:none}
 #station-ending{position:absolute;inset:0;z-index:18;pointer-events:none;color:#f7f4e9}
 #ending-cut{position:absolute;inset:0;background:#080c10;opacity:0}
 #ending-finish .ending-next{font-size:clamp(18px,2.3vw,28px);letter-spacing:.08em;color:#e8e3d7}

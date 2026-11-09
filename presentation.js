@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id),canvas=$('title-motion'),ctx=canvas.getContext('2d');
-  const title=$('title'),menu=[$('start'),$('title-controls'),$('title-settings')];
+  const title=$('title'),menu=[$('start'),$('start-first-person'),$('title-controls'),$('title-settings')];
   let mode='title',dialog=null,returnFocus=null,ready=false,time=1.7,last=performance.now(),since=0,frames=0,drawnBirds=0,enabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   try{const pref=localStorage.getItem('deadseoul-title-motion');if(pref!==null)enabled=pref==='1';}catch{}
   const art={};

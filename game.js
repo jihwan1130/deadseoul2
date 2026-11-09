@@ -42,6 +42,7 @@
   let lights = [];
   let ready = false, mode = 'title', elapsed = 0, last = performance.now();
   let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0,deathTime=0;
+  let playPerspective='third',fpsDragging=false,fpsPointerX=0,fpsPointerY=0,fpsLockWarned=false,lastControlsPerspective=null;
   let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
   let introEvents = new Set(), currentLine = '', lineSince = 0;
   const introDialogue = [
@@ -71,12 +72,12 @@
           this.master.connect(limiter).connect(this.context.destination);
           this.horror=window.DeadSeoulHorrorAudio.create(this.context,this.master);
           this.voiceState='loading';
-          fetch('assets/audio/zombie_1.mp3?v=0.13.1').then(r=>{if(!r.ok)throw new Error('Zombie audio '+r.status);return r.arrayBuffer();}).then(b=>this.context.decodeAudioData(b)).then(buffer=>{
+          fetch('assets/audio/zombie_1.mp3?v=0.14.0').then(r=>{if(!r.ok)throw new Error('Zombie audio '+r.status);return r.arrayBuffer();}).then(b=>this.context.decodeAudioData(b)).then(buffer=>{
             this.zombieClip=buffer;let peak=0;for(let ch=0;ch<buffer.numberOfChannels;ch++){const samples=buffer.getChannelData(ch);for(let i=0;i<samples.length;i++)peak=Math.max(peak,Math.abs(samples[i]));}
             this.voiceNormalize=Math.min(2,.85/Math.max(.01,peak));this.voiceState='ready';
           }).catch(error=>{this.voiceState='error';console.warn(error);});
           this.biteState='loading';
-          fetch('assets/audio/bite.mp3?v=0.13.1').then(r=>{if(!r.ok)throw new Error('Bite audio '+r.status);return r.arrayBuffer();}).then(b=>this.context.decodeAudioData(b)).then(buffer=>{
+          fetch('assets/audio/bite.mp3?v=0.14.0').then(r=>{if(!r.ok)throw new Error('Bite audio '+r.status);return r.arrayBuffer();}).then(b=>this.context.decodeAudioData(b)).then(buffer=>{
             this.biteClip=buffer;let peak=0;for(let ch=0;ch<buffer.numberOfChannels;ch++){for(const sample of buffer.getChannelData(ch))peak=Math.max(peak,Math.abs(sample));}
             this.biteNormalize=Math.min(2,.9/Math.max(.01,peak));this.biteState='ready';if(this.pendingBite&&mode==='over')this.playBite();
           }).catch(error=>{this.biteState='error';console.warn(error);});
@@ -380,6 +381,25 @@
     if(game3D)game3D.setVisible(mode==='game'||mode==='over');
     if(presentation)presentation.setMode(mode);
   }
+  function isFirstPerson(){return playPerspective==='first'&&!!game3D;}
+  function canLookFirstPerson(){return isFirstPerson()&&mode==='game'&&!paused&&!bagOpen&&!game3D.ending&&game3D.player.hp>0;}
+  function releaseFirstPerson(){fpsDragging=false;if(document.pointerLockElement===$('screen3d'))document.exitPointerLock();}
+  function requestFirstPerson(){
+    if(!canLookFirstPerson()||document.pointerLockElement===$('screen3d'))return;
+    const fallback=()=>{if(!fpsLockWarned){fpsLockWarned=true;toast('마우스 시점: 화면을 누른 채 드래그해도 둘러볼 수 있습니다.',4);}};
+    if(!$('screen3d').requestPointerLock){fallback();return;}
+    try{const pending=$('screen3d').requestPointerLock();pending?.catch(fallback);}catch{fallback();}
+  }
+  function syncFirstPersonUI(){
+    const first=isFirstPerson(),active=canLookFirstPerson();$('app').dataset.perspective=first?'first':'third';
+    show('fps-sight',active&&!game3D.tutorial?.dialogue?.blocking);
+    show('fps-lock-hint',active&&document.pointerLockElement!==$('screen3d')&&!fpsDragging&&!game3D.tutorial?.dialogue?.blocking);
+    if(lastControlsPerspective!==first){
+      lastControlsPerspective=first;$('movement-control').innerHTML=first?'<kbd>W A S D</kbd> 이동':'<kbd>↑ ← ↓ →</kbd> 이동';
+      $('camera-control').innerHTML=first?'<kbd>마우스</kbd> 시점':'<kbd>V</kbd> 90° 회전';
+    }
+  }
+  function startWithPerspective(view){if(!ready||view==='first'&&!game3D)return;playPerspective=view;game3D?.setPerspective(view);startIntro();}
   function resetCinemaUI() {
     $('eyelid-top').style.height = $('eyelid-bottom').style.height = '0%';
     $('impact-flash').style.opacity = $('blackout').style.opacity = 0;
@@ -390,11 +410,14 @@
     sound.stopBite();
     survivorUI?.close();
     if (!ready) return;
+    releaseFirstPerson();
+    if(isFirstPerson()){resetCinemaUI();sound.unlock();startGame();requestFirstPerson();return;}
     keys.clear(); mode = 'intro'; elapsed = 0; paused = false; bagOpen = false;
     introEvents = new Set(); sound.nextAlarm = 0; sound.nextClack = 0;
     resetCinemaUI(); layers(['cinema']); sound.unlock();
   }
   function toTitle() {
+    releaseFirstPerson();playPerspective='third';game3D?.setPerspective('third');show('station-ending',false);
     sound.stopBite();
     survivorUI?.close();
     keys.clear(); mode = 'title'; paused = false; bagOpen = false;
@@ -513,7 +536,7 @@
   const survivorUI=window.DeadSeoulUI?.create({
     getGame:()=>game3D,
     canOpen:()=>mode==='game'&&!paused&&!!game3D&&!game3D.ending&&game3D.player.hp>0&&!game3D.player.prying&&!game3D.tutorial?.dialogue?.blocking,
-    onPanelChange:panel=>{bagOpen=!!panel;keys.clear();},
+    onPanelChange:panel=>{bagOpen=!!panel;keys.clear();if(panel)releaseFirstPerson();else requestFirstPerson();},
     notify:toast
   });
   function renderBag(){survivorUI?.update();}
@@ -531,6 +554,7 @@
   function setPause(value) {
     if(mode!=='game')return;
     paused=value;keys.clear();show('pause',value);sound.stopRail();
+    if(value)releaseFirstPerson();else requestFirstPerson();
   }
   function syncTutorialUI(){
     if(!game3D)return;
@@ -548,6 +572,7 @@
   }
   function gameOver(){
     mode='over';deathTime=0;keys.clear();
+    releaseFirstPerson();
     const saved=!!game3D?.checkpoint.active;
     $('death-return').textContent=saved?'문을 열기 직전의 저장 지점으로 돌아갑니다.':'지하철에는 저장 지점이 없습니다. 처음부터 다시 시작합니다.';
     $('retry').textContent=saved?'저장 지점에서 계속':'지하철 다시 시작';
@@ -561,7 +586,7 @@
       game3D.update(dt,keys,bagOpen);
       const ending=game3D.ending;
       show('station-ending',!!ending);$('hud').classList.toggle('hidden',!!ending);
-      if(ending){keys.clear();$('ending-subtitle').textContent=ending.subtitle;$('ending-cut').style.opacity=ending.cutOpacity;show('ending-finish',ending.showTitle);$('ending-finish').style.opacity=ending.fade;$('ending-title').disabled=!ending.complete;}
+      if(ending){keys.clear();releaseFirstPerson();$('ending-subtitle').textContent=ending.subtitle;$('ending-cut').style.opacity=ending.cutOpacity;show('ending-finish',ending.showTitle);$('ending-finish').style.opacity=ending.fade;$('ending-title').disabled=!ending.complete;}
       for(const e of game3D.events()){
         if(e.type==='ending-shout')sound.endingShout();
         if(e.type==='ending-reveal')sound.tone(48,.85,.035,'sine',32);
@@ -860,12 +885,14 @@
       }
       else{ctx.fillStyle='#050b10';ctx.fillRect(0,0,W,H);}
     }
+    syncFirstPersonUI();
     sound.horror?.update({dt,active:ready&&mode==='game'&&!paused&&!document.hidden&&!game3D?.ending,chasing:!bagOpen&&!!game3D?.chasing,running:!bagOpen&&!!game3D?.player.running&&!!game3D?.player.moving});
     sound.updateZombieVoices(mode==='game'&&!paused&&!document.hidden?game3D?.audioActors:[],game3D?.player);
     requestAnimationFrame(frame);
   }
   $('start').disabled=true;
-  $('start').addEventListener('click',startIntro);
+  $('start').addEventListener('click',()=>startWithPerspective('third'));
+  $('start-first-person').addEventListener('click',()=>startWithPerspective('first'));
   $('audio-toggle').addEventListener('click',async()=>{await sound.unlock();sound.setMuted(!muted);});
   $('fullscreen').addEventListener('click',async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen();}catch(_){toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
@@ -877,7 +904,7 @@
   $('retry').addEventListener('click',()=>startGame(true));
   $('ending-title').addEventListener('click',()=>{show('station-ending',false);toTitle();});
   addEventListener('keydown',e=>{
-    if(e.code==='Escape')return;
+    if(e.code==='Escape'){if(canLookFirstPerson())setPause(true);return;}
     if(mode==='title'&&presentation&&presentation.handleTitleKey(e))return;
     if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(mode==='game'&&game3D?.ending){keys.clear();return;}
@@ -899,6 +926,21 @@
     if(!paused)keys.add(e.code);
   });
   addEventListener('keyup',e=>keys.delete(e.code));
+  $('screen3d').addEventListener('mousedown',e=>{
+    if(e.button!==0||!canLookFirstPerson())return;
+    if(document.pointerLockElement===$('screen3d')){game3D.attack();return;}
+    fpsDragging=true;fpsPointerX=e.clientX;fpsPointerY=e.clientY;requestFirstPerson();
+  });
+  addEventListener('mouseup',()=>fpsDragging=false);
+  addEventListener('mousemove',e=>{
+    if(!canLookFirstPerson())return;const locked=document.pointerLockElement===$('screen3d');if(!locked&&!fpsDragging)return;
+    const dx=locked?e.movementX:e.clientX-fpsPointerX,dy=locked?e.movementY:e.clientY-fpsPointerY;
+    game3D.look(dx,dy);fpsPointerX=e.clientX;fpsPointerY=e.clientY;
+  });
+  document.addEventListener('pointerlockchange',()=>{
+    if(document.pointerLockElement===$('screen3d')){fpsLockWarned=false;fpsDragging=false;return;}
+    if(canLookFirstPerson()&&!fpsDragging)setPause(true);
+  });
   addEventListener('resize',fitGameCanvas);
   addEventListener('blur',()=>{keys.clear();if(mode==='game'&&!paused&&!bagOpen&&!game3D?.ending)setPause(true);});
   document.addEventListener('visibilitychange',()=>{
@@ -918,7 +960,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=0.13.1').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
+    use3D?import('./game-3d.mjs?v=0.14.0').then(({createGame3D})=>{game3D=createGame3D({canvas:$('screen3d')});}):Promise.resolve(),
     loadImage('intro','assets/intro-commute-v02.png'),loadImage('map','assets/subway-map.png'),
     loadImage('studentIdle','assets/student-idle-breathe.png'),loadImage('zombieIdle','assets/zombie-idle-breathe.png'),
     loadImage('studentMotion','assets/student-motion.png'),loadImage('zombieMotion','assets/zombie-motion.png'),
@@ -929,7 +971,7 @@
     for(const name of ['studentMotion','zombieMotion'])prepareSheet(name,8,6);
     prepareSheet('studentAction',6,9);prepareSheet('zombieAction',6,6);
     prepareSheet('zombieCorpse',1,1);
-    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;
+    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;$('start-first-person').disabled=!game3D;
   }).catch(error=>{$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);
 })();
