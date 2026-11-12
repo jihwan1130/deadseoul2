@@ -22,6 +22,7 @@ export const LIGHT_SOURCES=Object.freeze([
   ...[-17,-7,3,13,23,33,42].map((x,i)=>({id:`b1-aisle-${i}`,room:'station',x,y:7.7,z:-42.1,floorY:4.3,rx:7,rz:5,kind:'live',seed:30+i,color:'#c8d7c6'})),
   ...SHOPS.map((s,i)=>({id:`b1-shop-${i}`,room:'station',x:s.x+s.w/2,y:7.6,z:s.z+s.d/2,floorY:4.3,rx:6,rz:4,kind:'live',seed:40+i,color:'#d6cfb4'})),
   ...[{x:37.2,z:-29.8},{x:-15.5,z:-30}].map((p,i)=>({id:`b1-link-${i}`,room:'station',...p,y:7.7,floorY:4.3,rx:7,rz:6,kind:'live',seed:50+i,color:'#c8d7c6'})),
+  {id:'b1-locker-front',room:'station',x:32.4,z:-26.9,y:7.7,floorY:4.3,rx:5,rz:4,kind:'live',seed:53,color:'#c8d7c6'},
   ...EXIT_BRANCHES.map((f,i)=>({id:`exit-stairs-${i}`,room:'station',x:f.x+f.w/2,z:f.z+f.d/2,y:f.y+f.rise/2+3.4,floorY:f.y+f.rise/2,rx:6,rz:6,kind:'live',seed:54+i,color:'#ccd7c0'})),
   ...EXIT_LANDINGS.filter(f=>f.id!=='exit-outside').map((f,i)=>({id:`exit-landing-${i}`,room:'station',x:f.x+f.w/2,z:f.z+f.d/2,y:f.y+3.4,floorY:f.y,rx:5,rz:5,kind:'live',seed:58+i,color:'#ccd7c0'})),
 ].map(l=>Object.freeze({...l,kind:l.id==='t-middle'?'faulty':'live'})));

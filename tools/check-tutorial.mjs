@@ -27,7 +27,7 @@ step(1);assert.equal(s.zombie.departed,false,'ceiling lights alone do not dismis
 s.toggleFlashlight();step(2);assert.equal(s.tutorial.phase,'hide');assert.equal(s.zombie.departed,false);
 s.toggleFlashlight();step(.1);assert.equal(s.tutorial.phase,'lights','turning a light back on interrupts hiding');
 s.toggleFlashlight();step(BLACKOUT_SEARCH.duration+.2);assert.equal(s.zombie.departed,true);assert.equal(s.zombie.corpseRemoved,false);assert.equal(s.zombie.hp,100,'zombie remains alive in the first carriage');
-assert.equal(s.tutorial.phase,'search-tool');assert.equal(s.tutorial.dialogue.text,'의자 아래를 잘 찾아보자.');assert.equal(s.searchCorpse(),false);
+assert.equal(s.tutorial.phase,'search-tool');assert.match(s.tutorial.dialogue.text,/F키.*손전등.*의자 아래/);assert.equal(s.searchCorpse(),false);
 s.toggleFlashlight();step(.1);assert.equal(s.tutorial.phase,'search-tool');assert.match(s.tutorial.dialogue.text,/C키/);
 aisle(6.1);step(.02);assert.equal(s.tutorial.phase,'search-tool');
 aisle(ESCAPE_TOOL.x);travel('KeyW',()=>s.player.z<=-1.3);assert.equal(s.interact(),true);

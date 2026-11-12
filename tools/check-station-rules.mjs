@@ -31,7 +31,7 @@ const hidden=createSimulation({stationZombies:true}),spot=HIDING_SPOTS[0];hidden
 Object.assign(hidden.player,{x:spot.x,z:spot.z+1.1,y:spot.y});assert.equal(hidden.interact(),true);assert.equal(hidden.player.hidden,spot.id);
 const guard=hidden.zombies.find(z=>z.section===SECTIONS.before);Object.assign(guard,{x:hidden.player.x,z:hidden.player.z+.3,hasSeenPlayer:true});
 const hidePosition=[hidden.player.x,hidden.player.z];step(hidden,.5,keys('KeyD','ShiftLeft'));assert.equal(hidden.player.hp,100);assert.ok(hidden.player.z<hidePosition[1]-.5,'entry moves inside the box');assert.equal(guard.hasSeenPlayer,false);
-hidden.interact();assert.equal(hidden.player.hidden,null);assert.equal(hidden.player.hp,0,'early exit is fatal');
+hidden.interact();assert.equal(hidden.player.hidden,null);assert.equal(hidden.player.hp,100,'unnoticed entry is safe to leave');
 const belt=createSimulation();belt.zombie.hp=0;Object.assign(belt.player,{x:38.3,z:-15.12,y:floorAt(38.3,-15.12).y,surface:'escalator-down'});
 step(belt,3,keys('KeyW','ShiftLeft'));assert.ok(belt.player.z> -15.3,'down belt beats sprinting uphill');
 Object.assign(belt.player,{x:38.3,z:-18,y:floorAt(38.3,-18).y,surface:'escalator-down'});assert.equal(belt.jump(),false,'jumping cannot bypass the down belt');
@@ -43,14 +43,14 @@ Object.assign(s.player,{x:NOTICE.x,z:NOTICE.z});s.interact();Object.assign(s.pla
 Object.assign(s.player,{x:6.1,z:0});step(s,.02);s.advanceDialogue();assert.equal(s.zombie.chaseSpeed,TUTORIAL_CHASE_SPEED);
 s.player.x=-8.6;step(s,6.1);assert.equal(s.zombie.chaseSpeed,TUTORIAL_CHASE_SPEED,'wall impact never raises base speed');
 Object.assign(s.player,{x:TRAIN_SWITCH.x,z:-1.3});s.interact();s.toggleFlashlight();step(s,BLACKOUT_SEARCH.duration+.1);
-assert.equal(s.tutorial.phase,'search-tool');assert.equal(s.tutorial.dialogue.text,'의자 아래를 잘 찾아보자.');
+assert.equal(s.tutorial.phase,'search-tool');assert.match(s.tutorial.dialogue.text,/F키.*손전등.*의자 아래/);
 Object.assign(s.zombie,{x:0,z:0,stunLeft:0,hasSeenPlayer:false});Object.assign(s.player,{x:8,z:.7});step(s,.6,keys('KeyD','ShiftLeft'));
 assert.equal(s.zombie.hasSeenPlayer,false,'running after departure cannot restart dark chase');assert.equal(s.chasing,false);
 s.toggleFlashlight();Object.assign(s.zombie,{x:s.player.x-4,z:.7,retreating:true});step(s,.1);assert.equal(s.zombie.hasSeenPlayer,true,'relighting restores detection');
 s.toggleFlashlight();Object.assign(s.player,{x:ESCAPE_TOOL.x,z:-1.3});s.interact();assert.equal(s.inventory.crowbar,1,'tool can be found without forced relight');
-Object.assign(s.player,{x:12,z:-2.63});s.interact();step(s,PRY_DURATION+.1);Object.assign(s.player,{x:12,z:-5});step(s,.02);
+Object.assign(s.player,{x:12,z:-2.63});s.interact();step(s,PRY_DURATION+.1);Object.assign(s.player,{x:12,z:-5});step(s,.02);assert.match(s.tutorial.dialogue.text,/분위기.*주위를 둘러보자/);
 Object.assign(s.player,{x:32.4,z:-26.95,y:4.3,surface:'b1-paid'});s.interact();assert.equal(s.inventory.transitCard,1);
-Object.assign(s.player,{x:TICKET_GATE.x,z:-33,y:4.3});s.interact();step(s,.5);assert.equal(s.stationProgress.ticketGate.open,true);
+Object.assign(s.player,{x:TICKET_GATE.x,z:-33,y:4.3});s.interact();step(s,.5);assert.equal(s.stationProgress.ticketGate.open,true);Object.assign(s.player,{x:41.2,z:-34.6,y:4.3});step(s,.02);assert.equal(s.tutorial.dialogue.text,'이제 역사 밖으로 나가보자.');
 for(const [n,x,z] of [[2,-27.7,-46.2],[3,40.4,-57.8]]){
   Object.assign(s.player,{x,z,y:7.3,surface:n===2?'exit-two-landing':'exit-three-landing'});step(s,.02);
   assert.equal(s.player.hp,0);assert.equal(s.death.reason,'fake-exit');assert.equal(s.death.exitNumber,n);assert.equal(s.respawn(),true);

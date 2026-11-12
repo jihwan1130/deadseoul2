@@ -29,7 +29,6 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
   }
   // Raised tactile marks never become a physical barrier at the open exit.
   box(root,75,.025,.3,14,.326,-4.42,yellow);
-  for(const x of [-6,31])box(root,.12,.018,7.8,x,.322,-8,material('#235f79'));
   for(let x=-23.3;x<51.5;x+=.35)for(const z of [-4.48,-4.35])box(root,.065,.02,.05,x,.35,z,yellow);
   // A sliding screen gate is coupled to the existing third carriage door.
   const gate=group(true);gate.position.x=12;

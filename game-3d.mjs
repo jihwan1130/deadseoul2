@@ -205,24 +205,26 @@ export function createGame3D({canvas}) {
     const hideDoors=[];
     const {x,y,z,w,d,kind}=p;
     const h=kind==='luggage'?.42:kind==='crate'?.8:kind==='counter'?.95:1.9;
-    const color=kind==='hide'?'#23566d':kind==='medical'?'#d2d2b9':kind==='crate'?'#7b6247':kind==='shelf'?'#9caa9a':kind==='fridge'?'#d2dbd4':'#506974';
+    const color=kind==='hide'?'#364044':kind==='medical'?'#d2d2b9':kind==='crate'?'#7b6247':kind==='shelf'?'#9caa9a':kind==='fridge'?'#d2dbd4':'#506974';
     if(kind==='hide'||p.canHide){
       const shell=material(color),inside=material('#16252b');
       for(const side of [-1,1])box(buildRoot,.07,h,d,x+side*(w/2-.035),y+h/2,z,shell);
       box(buildRoot,w,h,.07,x,y+h/2,z-d/2,inside);box(buildRoot,w,.07,d,x,y+h-.035,z,shell);
       box(buildRoot,w,.07,d,x,y+.035,z,inside);
-      // The crouched player's eyes look through a real gap in both door leaves.
+      // From inside, full-height doors remain ajar. AI still treats the occupant
+      // as concealed: the opening is a deliberate gameplay allowance.
       for(const side of [-1,1]){
         const door=new THREE.Group();buildRoot.add(door);door.position.set(x+side*w/2,y,z+d/2);hideDoors.push({door,side});
-        box(door,w/2-.018,1.04,.06,-side*w*.25,.52,0,shell);
-        box(door,w/2-.018,h-1.18,.06,-side*w*.25,1.18+(h-1.18)/2,0,shell);
+        box(door,w/2-.018,h-.08,.065,-side*w*.25,h/2,0,shell);
+        box(door,.045,.22,.09,-side*(w*.46),1.05,.065,silver);
+        for(const sy of [.32,.5,1.42,1.6])box(door,w*.27,.018,.075,-side*w*.25,sy,0,edge);
         box(buildRoot,.045,h,.07,x+side*(w/2-.03),y+h/2,z+d/2,edge);
       }
     }else box(buildRoot,w,h,d,x,y+h/2,z,material(color));
     if(kind==='shelf'||kind==='fridge'){
       box(buildRoot,w-.12,h-.15,.035,x,y+h/2,z+d/2+.025,black);
       for(const sy of [.4,.95,1.5])box(buildRoot,w-.08,.06,d+.08,x,y+sy,z,metal);
-    }else if(kind==='locker'||kind==='hide'){
+    }else if(kind==='locker'&&!p.canHide){
       box(buildRoot,w-.12,.04,.03,x,y+.95,z+d/2+.02,silver);
       for(const side of [-1,1])box(buildRoot,.055,.18,.04,x+side*w*.24,y+1.1,z+d/2+.03,yellow);
     }else if(kind==='medical'){
@@ -840,7 +842,7 @@ export function createGame3D({canvas}) {
       const empty=searched.has(point.id)||(point.kind==='tap'&&simulation.tapUses>=point.uses);
       if(stock)stock.visible=!empty;
       marker.visible=false;
-      const entry=a.hidden===point.id?Math.sin(Math.PI*clamp(a.hiding.elapsed/.65,0,1))*1.25:0;
+      const entry=a.hidden===point.id?1+Math.sin(Math.PI*clamp(a.hiding.elapsed/.65,0,1))*.25:0;
       for(const {door,side} of hideDoors)door.rotation.y=side*entry;
     }
     const opening=simulation.opening;pryCrowbar.visible=!!opening&&!eyes;
@@ -968,7 +970,7 @@ export function createGame3D({canvas}) {
       label:target.label,kind:target.kind,meters:Math.hypot(a.x-target.x,a.z-target.z)*TRAIN.lengthMeters/TRAIN.width};
   }
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,hidden:a.hidden??null,hiding:a.hiding?{elapsed:a.hiding.elapsed,safe:a.hiding.safe,progress:a.hiding.progress}:null,carriedSpeed:a.carriedSpeed??0,withdrawn:!!a.withdrawn,section:a.section??simulation.section,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,hasFlashlight:a.hasFlashlight,flashlightOn:a.flashlightOn,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,departed:a.departed,dormant:!!a.dormant,returnSpot:a.returnSpot,hasSeenPlayer:a.hasSeenPlayer,retreating:a.retreating,stunLeft:a.stunLeft??0,leaping:!!a.leap,chaseSpeed:a.chaseSpeed,nextGroan:a.nextGroan,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,hidden:a.hidden??null,hiding:a.hiding?{elapsed:a.hiding.elapsed,safe:a.hiding.safe,wasChased:a.hiding.wasChased,progress:a.hiding.progress}:null,carriedSpeed:a.carriedSpeed??0,withdrawn:!!a.withdrawn,section:a.section??simulation.section,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,hasFlashlight:a.hasFlashlight,flashlightOn:a.flashlightOn,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,departed:a.departed,dormant:!!a.dormant,returnSpot:a.returnSpot,hasSeenPlayer:a.hasSeenPlayer,retreating:a.retreating,stunLeft:a.stunLeft??0,leaping:!!a.leap,chaseSpeed:a.chaseSpeed,nextGroan:a.nextGroan,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(!firstPerson&&wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}

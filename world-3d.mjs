@@ -175,6 +175,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(a===player)tutorialFlow?.constrain();
   };
   const emit=(type,text,extra={})=>events.push({type,text,...extra});
+  const narrate=text=>{if(tutorialFlow)tutorialFlow.speak(text);else emit('message',text);};
   const invalidatePaths=()=>{for(const z of zombies){z.path=[];z.pathTimer=0;}};
   function spawnZombie(type,x,z,id,region){
     const style=ZOMBIE_TYPES[type],a=body(x,z,Math.PI*(id%3)/2);
@@ -320,11 +321,12 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     emit('death',undefined,{checkpoint:!!checkpoint,reason:'fake-exit'});
   }
   function enterHiding(spot){
+    const pursuers=zombies.filter(z=>z.section===sectionAt(player)&&z.hp>0&&!z.dormant&&!z.withdrawn&&!z.retreating&&!z.leap&&!(z.stunLeft>0)&&(z.hasSeenPlayer||z.alerted)).map(z=>z.id);
     player.hidden=spot.id;
-    player.hiding={spot,elapsed:0,safe:false,progress:0,origin:{x:player.x,y:player.y,z:player.z,surface:player.surface},flashlightOn:player.flashlightOn};
+    player.hiding={spot,elapsed:0,safe:pursuers.length===0,wasChased:pursuers.length>0,pursuers,progress:0,origin:{x:player.x,y:player.y,z:player.z,surface:player.surface},flashlightOn:player.flashlightOn};
     player.moving=player.running=player.crouching=player.crouchHeld=false;player.speed=player.noiseTime=0;player.flashlightOn=false;
     player.knockX=player.knockZ=0;
-    emit('message','안으로 몸을 숨겼다. 틈으로 밖을 살피며 5초 동안 기다리자.');return true;
+    emit('message',pursuers.length?'안으로 몸을 숨겼다. 밖을 살피며 발소리가 멀어질 때까지 기다리자.':'안으로 들어왔다. 문 사이로 주위를 살펴보자.');return true;
   }
   function updateHiding(dt){
     const h=player.hiding;if(!player.hidden||!h)return;
@@ -337,18 +339,18 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
         Object.assign(z,z.home,{withdrawn:true,hasSeenPlayer:false,alerted:false,moving:false,speed:0,attack:0,knockX:0,knockZ:0,grounded:true});
         z.surface=floorAt(z.x,z.z)?.id??z.surface;z.path=[];z.pathTimer=0;
       }
-      emit('message','발소리가 경계선 너머로 멀어졌다. 이제 나가도 된다.');
+      emit('message','발소리가 멀어졌다. 이제 나가도 될 것 같다.');
     }
   }
   function leaveHiding(){
     const h=player.hiding;if(!h)return false;
-    const threat=zombies.find(z=>z.section===sectionAt(player)&&z.hp>0&&!z.withdrawn);
+    const threat=zombies.find(z=>h.pursuers.includes(z.id)&&z.section===sectionAt(player)&&z.hp>0&&!z.withdrawn);
     Object.assign(player,h.origin);player.flashlightOn=h.flashlightOn;player.hidden=null;player.hiding=null;
-    if(!h.safe&&threat){
+    if(h.wasChased&&!h.safe&&threat){
       player.hp=0;player.deadAge=0;player.moving=player.running=false;
       death={killerId:threat.id,reason:'early-hide-exit',age:0,x:player.x,y:player.y,z:player.z};
       emit('message','너무 일찍 나왔다. 아직 좀비가 밖에 있었다.');emit('death',undefined,{checkpoint:!!checkpoint,reason:'early-hide-exit'});
-    }else emit('message','은신처에서 나왔다. 경계선을 다시 넘기 전까지 좀비는 나타나지 않는다.');
+    }else emit('message','조심스럽게 밖으로 나왔다.');
     return true;
   }
   function applyBelt(a,dt){
@@ -400,7 +402,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(Number.isFinite(movement?.facing)&&!player.hidden)player.angle=movement.facing;
     for(const z of zombies)if(z.region==='train')updateTrainOccupancy(z,player,random);
     if(tutorialFlow?.update(dt))return;
-    if(gateMotion){gateMotion.elapsed+=dt;if(gateMotion.elapsed>=TICKET_GATE.duration){doorsLocked.delete('ticket-gate');gateMotion=null;invalidatePaths();saveB1Checkpoint();if(checkpoint){Object.assign(checkpoint.player,{x:TICKET_GATE.x,z:TICKET_GATE.z+1.4,y:4.3,surface:'b1-paid',hidden:null});pendingCheckpoint=copy(checkpoint);}emit('gate-open','개찰구가 열렸다. 상가 통로로 이동할 수 있다.');}}
+    if(gateMotion){gateMotion.elapsed+=dt;if(gateMotion.elapsed>=TICKET_GATE.duration){doorsLocked.delete('ticket-gate');gateMotion=null;invalidatePaths();saveB1Checkpoint();if(checkpoint){Object.assign(checkpoint.player,{x:TICKET_GATE.x,z:TICKET_GATE.z+1.4,y:4.3,surface:'b1-paid',hidden:null});pendingCheckpoint=copy(checkpoint);}emit('gate-open','개찰구가 열렸다.');}}
     if(exitMotion){exitMotion.elapsed+=dt;if(exitMotion.elapsed>=EXIT_ONE.duration){doorsLocked.delete('exit-one');exitMotion=null;invalidatePaths();saveB1Checkpoint();emit('exit-open','1번 출구가 열렸다. 밖으로 걸어나가자.');}}
     vendingCooldown=Math.max(0,vendingCooldown-dt);player.noiseTime=Math.max(0,player.noiseTime-dt);
     for(const drink of drinks){
@@ -462,9 +464,9 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     lastDeadline=deadline;
     const fake=nearBlockedExit();if(fake){fakeExitDeath(fake);return;}
     // No food/drink farming: survival meters do not force replenishment.
-    if(player.z<-3.85&&!visitedPlatform){visitedPlatform=true;if(tutorial&&escaped&&pendingCheckpoint)checkpoint=copy(pendingCheckpoint);emit('message','승강장에 도착했다. 오른쪽 끝의 상행 에스컬레이터로 이동하자.');}
+    if(player.z<-3.85&&!visitedPlatform){visitedPlatform=true;if(tutorial&&escaped&&pendingCheckpoint)checkpoint=copy(pendingCheckpoint);narrate('지하철역 분위기가 뭔가 이상한데… 주위를 둘러보자.');}
     if(player.surface==='landing'&&player.y>4.2&&!reachedExit){reachedExit=true;emit('message','B1에 도착했다. 유실물함의 교통카드를 찾아 개찰구에 태그하자.');}
-    if(player.y>=4.2&&player.z< -34.4&&!visitedB1){visitedB1=true;emit('message','B1 상가다. 출구를 찾아보자.');}
+    if(player.y>=4.2&&player.z< -34.4&&!visitedB1){visitedB1=true;narrate('이제 역사 밖으로 나가보자.');}
     if(atExitSummit(player)){
       // Save a replayable summit, never an unsupported background position.
       saveB1Checkpoint();ending={elapsed:0,start:{x:player.x,z:player.z},complete:false};
@@ -551,7 +553,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     get chasing(){return !ending&&player.hp>0&&!tutorialFlow?.blocking&&zombies.some(z=>activeZombie(z)&&z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false&&z.hasSeenPlayer&&!z.retreating&&!z.leap&&!(z.stunLeft>0));},get tutorial(){return tutorialFlow?.snapshot??null;},get trainPower(){return tutorialFlow?.trainPower??true;},get crowbarLocation(){return crowbarLocation;},advanceDialogue:()=>tutorialFlow?.advance(),
     get interactionHint(){
       if(ending)return '';
-      if(player.hidden)return player.hiding.safe?'E  밖으로 나오기 · 인기척이 사라졌다':`E  나가기 · 아직 위험하다 (${Math.max(0,HIDE_SECONDS-player.hiding.elapsed).toFixed(1)}초)`;
+      if(player.hidden)return player.hiding.safe?player.hiding.wasChased?'E  밖으로 나오기 · 인기척이 사라졌다':'E  밖으로 나오기':`E  나가기 · 아직 위험하다 (${Math.max(0,HIDE_SECONDS-player.hiding.elapsed).toFixed(1)}초)`;
       if(tutorialFlow){
         if(tutorialFlow.blocking)return '';
         if(opening)return '';

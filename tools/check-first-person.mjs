@@ -16,4 +16,9 @@ player.crouching=true;for(let i=0;i<50;i++)frame=rig.sample(player,.05);assert.o
 player.y=1.7;frame=rig.sample(player,0);assert.ok(frame.position.y>2.7,'eye follows actual jump elevation');
 player.hp=0;for(let i=0;i<50;i++)frame=rig.sample(player,.05,1.5);assert.ok(frame.position.y<player.y+.261);assert.equal(frame.roll,-.45,'death stays inside first-person view');
 rig.reset({...player,hp:100,crouching:false,firstPersonYaw:-.8,firstPersonPitch:.3});assert.equal(rig.yaw,-.8);assert.equal(rig.pitch,.3,'checkpoint keeps aim');
+const inside={...player,hp:100,hidden:'locker',hiding:{spot:{front:1},progress:1},crouching:false};rig.reset(inside);
+for(let i=0;i<60;i++)frame=rig.sample(inside,1/60);
+assert.equal(frame.shot,'wardrobe-interior');assert.ok(Math.abs(frame.position.y-inside.y-1.48)<.001,'eyes are inside the cabinet below its 1.9m roof');
+assert.ok(frame.target.z>frame.position.z&&Math.abs(frame.target.y-frame.position.y)<.001,'look out horizontally through open doors');
+rig.look(10000,10000);assert.ok(Math.abs(rig.yaw)<=.60001&&Math.abs(rig.pitch)<=.40001,'head movement stays within the wardrobe opening');
 console.log('PASS: eye-level first-person lens, relative WASD, strafe aim, mouse yaw/pitch clamps, crouch, jump, death and checkpoint look.');

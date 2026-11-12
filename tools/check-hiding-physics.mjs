@@ -15,6 +15,11 @@ function hidingGame(){
   const guard=s.zombies.find(z=>z.section===SECTIONS.before);Object.assign(guard,{x:2,z:-8,hurt:100,hasSeenPlayer:true,alerted:true});
   return{s,p,guard};
 }
+const calm=createSimulation({stationZombies:true});calm.zombie.hp=0;
+Object.assign(calm.player,{x:0,z:-10.35,y:.3});calm.interact();assert.equal(calm.player.hiding.wasChased,false);
+step(calm,.8);assert.ok(calm.zombies.every(z=>!z.hasSeenPlayer),'open doors do not expose the occupant');calm.interact();
+assert.equal(calm.player.hp,100);assert.equal(calm.death,null,'an unpursued player may immediately leave');
+assert.ok(calm.zombies.slice(1).every(z=>!z.withdrawn),'calm hiding does not remove unrelated enemies');
 const early=hidingGame();assert.equal(early.s.interact(),true);step(early.s,4.9);assert.equal(early.s.player.hiding.safe,false);
 early.s.interact();assert.equal(early.s.player.hp,0);assert.equal(early.s.death.reason,'early-hide-exit');assert.equal(early.guard.withdrawn,false,'leaving early does not remove enemies');
 const safe=hidingGame(),origin={x:safe.s.player.x,z:safe.s.player.z};safe.s.interact();step(safe.s,.8);

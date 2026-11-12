@@ -105,20 +105,28 @@ async function main(){
     assert.equal((await state()).crowbar.pryVisible,false,'only the first-person tool is drawn at the door');
     if(process.argv.includes('--hiding-update')){
       await until(s=>s.progress.escaped,'door opens');
-      await evaluate("Object.assign(__fpsSim.player,{x:0,z:-10.35,y:.3,surface:'platform'})");
-      await press('KeyE');await until(s=>s.player.hiding?.progress===1&&s.camera.shot==='hiding-slit','cabinet entry and slit view');
-      s=await state();assert.equal(s.player.z,-11.45);assert.ok(s.camera.y-s.player.y<1.14);await screenshot('update-02-hiding-slit');
+      await evaluate("__fpsSim.zombies.forEach(z=>Object.assign(z,{hurt:100,hasSeenPlayer:false,alerted:false,angle:-Math.PI/2}));Object.assign(__fpsSim.player,{x:0,z:-10.35,y:.3,surface:'platform',crouchHeld:true,noiseTime:0})");
+      await until(s=>s.tutorial.dialogue?.text.includes('분위기'),'station arrival thought');await press('Space');
+      await press('KeyE');await until(s=>s.player.hiding?.progress===1,'unnoticed cabinet entry');s=await state();assert.equal(s.player.hiding.wasChased,false);
+      await press('KeyE');s=await until(s=>!s.player.hidden,'quick unnoticed exit');assert.equal(s.player.hp,100);
+      await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:0,z:-8,hurt:100,hasSeenPlayer:true,alerted:true})");
+      await press('KeyE');await until(s=>s.player.hiding?.progress===1&&s.camera.shot==='wardrobe-interior','wardrobe interior view');
+      s=await state();assert.equal(s.player.z,-11.45);assert.equal(s.player.hiding.wasChased,true);assert.ok(s.camera.y-s.player.y>1.45&&s.camera.y-s.player.y<1.52);await screenshot('update-02-hiding-slit');
       await until(s=>s.player.hiding?.safe,'five seconds hidden');s=await state();assert.ok(s.zombies.filter(z=>z.section==='before-gate').every(z=>z.withdrawn));
       await press('KeyE');s=await until(s=>!s.player.hidden,'safe exit');assert.equal(s.player.hp,100);
       await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'card pickup');
-      await press('KeyE');await until(s=>s.player.hiding?.progress===1,'card locker entry');await screenshot('update-03-card-locker-slit');
+      await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:34,y:4.3,z:-29,hurt:100,withdrawn:false,hasSeenPlayer:true,alerted:true})");
+      await press('KeyE');await until(s=>s.player.hiding?.progress===1,'card locker entry');assert.equal((await state()).player.hiding.wasChased,true);
+      await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:32.4,y:4.3,z:-26.95,hurt:100})");await screenshot('update-03-card-locker-slit');
       await until(s=>s.player.hiding?.safe,'card locker five seconds');await press('KeyE');await until(s=>!s.player.hidden,'card locker safe exit');
+      await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'gate opens');await aim(Math.PI);await hold('KeyW',s=>s.player.z< -34.5,'pass gate');await until(s=>s.tutorial.dialogue?.text==='이제 역사 밖으로 나가보자.','exit station thought');
+      assert.equal(await evaluate("document.getElementById('hud').textContent.includes('경계선')"),false);
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-32,y:4.3})");await until(s=>s.player.x===41.2,'leave lobby trigger');
       await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3})");await until(s=>s.zombies.some(z=>z.section==='before-gate'&&!z.withdrawn),'cross dead line again');
       await press('KeyE');await until(s=>!!s.player.hidden,'hide again');await press('KeyE');
       await until(s=>s.mode==='over'&&s.death?.reason==='early-hide-exit','leaving early is fatal');await screenshot('update-04-too-early');
       assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
-      await fs.writeFile(path.join(out,'hiding-update-results.json'),JSON.stringify({passed:true,checks:['no initial arrows','boundary-triggered hints','real under-seat crowbar','Space without jump','cabinet entry and slit','5s enemy withdrawal','card locker','deadline reactivation','early exit death'],errors,failed},null,2));
+      await fs.writeFile(path.join(out,'hiding-update-results.json'),JSON.stringify({passed:true,checks:['no initial arrows','boundary-triggered hints','real under-seat crowbar','Space without jump','wardrobe interior','unnoticed exit safe','arrival and gate thoughts','5s enemy withdrawal','card locker','deadline reactivation','early exit death'],errors,failed},null,2));
       console.log('PASS: real under-seat crowbar, conditional arrows, no jump, physical cabinet entry/slit, 5s withdrawal, card locker and fatal early exit.');return;
     }
     if(process.argv.includes('--station-rules')){

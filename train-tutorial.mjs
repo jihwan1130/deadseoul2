@@ -69,7 +69,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
       }else if((hideTime+=dt)>=BLACKOUT_SEARCH.duration){
         phase='search-tool';escapedThreat=true;zombie.departed=true;zombie.corpseRemoved=false;
         zombie.attack=0;zombie.alerted=false;
-        say('의자 아래를 잘 찾아보자.');
+        say('F키를 눌러 손전등을 켠 후, 주위와 의자 아래를 살펴보자.');
       }else{
         const leg=hideTime<BLACKOUT_SEARCH.linger?0:1;
         if(leg!==searchLeg){
@@ -91,7 +91,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     return false;
   }
   return{
-    update,advance,warn,requestExitHint,
+    update,advance,warn,requestExitHint,speak:text=>say(text),
     constrain(){
       const limit=phase==='notice'?-9.3:!player.hasFlashlight?4.3:Infinity;
       if(player.x>limit){player.x=limit;requestExitHint();}
