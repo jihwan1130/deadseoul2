@@ -12,7 +12,7 @@ travel('KeyS',()=>s.player.z>=-.1);step(6,keys('KeyD'));
 assert.equal(s.player.x,-9.3);assert.match(s.tutorial.dialogue.text,/안내문/);
 aisle(NOTICE.x);assert.equal(s.interact(),true);assert.equal(s.noticeRead,true);
 assert.match(s.drainEvents().find(e=>e.type==='notice').text,/손전등과 비상 탈출 도구/);
-aisle(4.28);step(1,keys('KeyD'));assert.equal(s.player.x,4.3);assert.match(s.tutorial.dialogue.text,/후레쉬를 찾아/);
+aisle(4.28);step(1,keys('KeyD'));assert.equal(s.player.x,4.3);assert.match(s.tutorial.dialogue.text,/손전등을 찾아/);
 aisle(FLASHLIGHT.x);travel('KeyW',()=>s.player.z<=-1.3);assert.equal(s.interact(),true);
 assert.equal(s.player.hasFlashlight,true);assert.equal(s.player.flashlightOn,true);assert.match(s.tutorial.dialogue.text,/ON\/OFF/);
 aisle(5.98);step(.1,keys('KeyD'));assert.equal(s.tutorial.phase,'encounter');assert.equal(s.tutorial.dialogue.blocking,true);

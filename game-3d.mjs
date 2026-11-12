@@ -202,10 +202,23 @@ export function createGame3D({canvas}) {
   const expansionArchitecture=buildExpansionArchitecture({THREE,root:stationRoot,box,material,tiledMaterial,mountSign,occluders});
   const supplyModels=STATION_FURNITURE.map(p=>{
     const group=new THREE.Group();staticRoot.add(group);buildRoot=group;
+    const hideDoors=[];
     const {x,y,z,w,d,kind}=p;
     const h=kind==='luggage'?.42:kind==='crate'?.8:kind==='counter'?.95:1.9;
     const color=kind==='hide'?'#23566d':kind==='medical'?'#d2d2b9':kind==='crate'?'#7b6247':kind==='shelf'?'#9caa9a':kind==='fridge'?'#d2dbd4':'#506974';
-    box(buildRoot,w,h,d,x,y+h/2,z,material(color));
+    if(kind==='hide'||p.canHide){
+      const shell=material(color),inside=material('#16252b');
+      for(const side of [-1,1])box(buildRoot,.07,h,d,x+side*(w/2-.035),y+h/2,z,shell);
+      box(buildRoot,w,h,.07,x,y+h/2,z-d/2,inside);box(buildRoot,w,.07,d,x,y+h-.035,z,shell);
+      box(buildRoot,w,.07,d,x,y+.035,z,inside);
+      // The crouched player's eyes look through a real gap in both door leaves.
+      for(const side of [-1,1]){
+        const door=new THREE.Group();buildRoot.add(door);door.position.set(x+side*w/2,y,z+d/2);hideDoors.push({door,side});
+        box(door,w/2-.018,1.04,.06,-side*w*.25,.52,0,shell);
+        box(door,w/2-.018,h-1.18,.06,-side*w*.25,1.18+(h-1.18)/2,0,shell);
+        box(buildRoot,.045,h,.07,x+side*(w/2-.03),y+h/2,z+d/2,edge);
+      }
+    }else box(buildRoot,w,h,d,x,y+h/2,z,material(color));
     if(kind==='shelf'||kind==='fridge'){
       box(buildRoot,w-.12,h-.15,.035,x,y+h/2,z+d/2+.025,black);
       for(const sy of [.4,.95,1.5])box(buildRoot,w-.08,.06,d+.08,x,y+sy,z,metal);
@@ -221,6 +234,7 @@ export function createGame3D({canvas}) {
     }
     mountSign(p.name,x,y+(kind==='shelf'||kind==='fridge'?2.13:h+.22),z+d/2+.04,Math.min(w+1,2.4),.25,'#d8d2ac');
     let stock=null;
+    if(p.canHide)stock=box(buildRoot,.24,.13,.025,x,y+1.36,z+d/2+.045,material('#79a8a5'));
     if(kind==='shelf'||kind==='fridge'){
       const itemColor=Object.keys(p.loot)[0];
       stock=new THREE.InstancedMesh(cube,material(({chocolate:'#693d31',ramen:'#cf6b3f',water:'#8fc4ce',cola:'#b24538',crackers:'#d9bb6d',canned:'#8a9d84'})[itemColor]??'#a5be8a'),12);
@@ -231,7 +245,7 @@ export function createGame3D({canvas}) {
     }
     const marker=new THREE.Group();marker.visible=false;
     if(p.front===-1){group.rotation.y=Math.PI;group.position.set(2*x,0,2*z);}
-    occluders.push({group});return{point:p,stock,marker};
+    occluders.push({group,dynamic:hideDoors.length>0});return{point:p,stock,marker,hideDoors};
   });
   buildRoot=staticRoot;
 
@@ -511,7 +525,7 @@ export function createGame3D({canvas}) {
   box(heldSpear,.085,.32,.085,0,.2,0,black);
   box(heldSpear,.09,.18,.09,0,1.76,0,material('#b3ac8c'));
   const spearTip=new THREE.Mesh(new THREE.ConeGeometry(.13,.45,4),silver);spearTip.position.y=2;heldSpear.add(spearTip);
-  const droppedCrowbar=crowbar(staticRoot);droppedCrowbar.position.set(escapeTool.x,TRAIN.floor+.08,escapeTool.z);droppedCrowbar.rotation.set(-Math.PI/2,0,-.65);
+  const droppedCrowbar=crowbar(staticRoot);droppedCrowbar.position.set(escapeTool.x,TRAIN.floor+.08,escapeTool.z+.28);droppedCrowbar.rotation.set(-Math.PI/2,0,-.65);
   const noticeModel=new THREE.Group();staticRoot.add(noticeModel);noticeModel.position.set(NOTICE.x,TRAIN.floor+.025,NOTICE.z);noticeModel.rotation.y=.22;
   box(noticeModel,.45,.012,.32,0,0,0,material('#bcb295'));
   for(let i=0;i<5;i++)box(noticeModel,i===0?.3:.33,.002,.008,0,.008,-.105+i*.045,material(i===0?'#6b4837':'#797565'));
@@ -744,7 +758,7 @@ export function createGame3D({canvas}) {
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);return;
     }
     endingCameraStart=null;
-    if(firstPerson){
+    if(firstPerson||a.hidden){
       cameraFrame=firstPersonRig.sample(a,dt,simulation.death?.age??0);
       const {position,target,fov,roll}=cameraFrame;
       camera.position.set(position.x,position.y,position.z);camera.fov=fov;camera.updateProjectionMatrix();
@@ -772,7 +786,7 @@ export function createGame3D({canvas}) {
     updateCamera();animate(student,simulation.player,false);
     const a=simulation.player;
     const ending=simulation.ending,daylight=ending?smooth(0,1.1,ending.elapsed):0;
-    const eyes=firstPerson&&!ending;
+    const eyes=(firstPerson||!!a.hidden)&&!ending;
     student.root.visible=student.shadow.visible=(!firstPerson||!!ending&&ending.elapsed>=.3)&&!a.hidden;
     roomUniforms.uFirstPerson.value=eyes?1:0;
     student.mouth.scale.y=1;
@@ -814,7 +828,7 @@ export function createGame3D({canvas}) {
       held.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(axis.x,axis.y,axis.z));
       heldSpear.scale.setScalar(a.weapon==='woodSpear'?.83:1);
     }
-    droppedCrowbar.visible=false;
+    droppedCrowbar.visible=!simulation.inventory.crowbar&&insideTrain(a);
     droppedFlashlight.visible=!a.hasFlashlight&&simulation.noticeRead;
     noticeModel.visible=!simulation.noticeRead;
     noticeLabel.visible=false;pickupLabel.visible=false;
@@ -822,10 +836,12 @@ export function createGame3D({canvas}) {
     switchButton.rotation.x=simulation.trainPower?-.1:.15;
     switchIndicator.emissiveIntensity=simulation.trainPower?1.5:.04;
     const searched=new Set(simulation.searched);
-    for(const {point,stock,marker} of supplyModels){
+    for(const {point,stock,marker,hideDoors} of supplyModels){
       const empty=searched.has(point.id)||(point.kind==='tap'&&simulation.tapUses>=point.uses);
       if(stock)stock.visible=!empty;
       marker.visible=false;
+      const entry=a.hidden===point.id?Math.sin(Math.PI*clamp(a.hiding.elapsed/.65,0,1))*1.25:0;
+      for(const {door,side} of hideDoors)door.rotation.y=side*entry;
     }
     const opening=simulation.opening;pryCrowbar.visible=!!opening&&!eyes;
     if(opening){
@@ -916,7 +932,7 @@ export function createGame3D({canvas}) {
       lastRenderStats.calls+=stats.calls;lastRenderStats.triangles+=stats.triangles;lastRenderStats.passes++;
     }else firstPersonView.hide();
     canvas.style.filter=fade>0?`brightness(${Math.max(0,1-fade)})`:'';
-    sharpSigns.render(fade,!!ending);
+    sharpSigns.render(fade,!!ending||!!a.hidden);
   }
   let lastMovementKeys=new Set();
   function update(dt,keys,bagOpen){
@@ -938,9 +954,9 @@ export function createGame3D({canvas}) {
   function switchWaypoint(){
     const story=simulation.tutorial,a=simulation.player;
     if(!story||a.hp<=0||!insideTrain(a))return null;
-    const target=story.phase==='notice'?{...NOTICE,y:TRAIN.floor,label:'비상 안내문',kind:'notice'}:
-      story.phase==='flashlight'?{...FLASHLIGHT,y:TRAIN.floor,label:'손전등',kind:'flashlight'}:
-      story.phase==='lights'&&simulation.trainPower&&!simulation.zombie.leap?{...TRAIN_SWITCH,label:'객실 조명',kind:'switch'}:null;
+    const target=story.hintTarget==='notice'?{...NOTICE,y:TRAIN.floor,label:'비상 안내문',kind:'notice'}:
+      story.hintTarget==='flashlight'?{...FLASHLIGHT,y:TRAIN.floor,label:'손전등',kind:'flashlight'}:
+      story.hintTarget==='switch'&&simulation.trainPower&&!simulation.zombie.leap?{...TRAIN_SWITCH,label:'객실 조명',kind:'switch'}:null;
     if(!target)return null;
     const p=new THREE.Vector3(target.x,target.y+.25,target.z+.1).project(camera);
     const view=canvas.getBoundingClientRect(),cx=window.innerWidth/2,cy=window.innerHeight/2;
@@ -952,7 +968,7 @@ export function createGame3D({canvas}) {
       label:target.label,kind:target.kind,meters:Math.hypot(a.x-target.x,a.z-target.z)*TRAIN.lengthMeters/TRAIN.width};
   }
   function snapshot(){
-    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,hidden:a.hidden??null,section:a.section??simulation.section,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,hasFlashlight:a.hasFlashlight,flashlightOn:a.flashlightOn,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,departed:a.departed,dormant:!!a.dormant,returnSpot:a.returnSpot,hasSeenPlayer:a.hasSeenPlayer,retreating:a.retreating,stunLeft:a.stunLeft??0,leaping:!!a.leap,chaseSpeed:a.chaseSpeed,nextGroan:a.nextGroan,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
+    const clean=a=>({x:a.x,y:a.y,z:a.z,hp:a.hp,hidden:a.hidden??null,hiding:a.hiding?{elapsed:a.hiding.elapsed,safe:a.hiding.safe,progress:a.hiding.progress}:null,carriedSpeed:a.carriedSpeed??0,withdrawn:!!a.withdrawn,section:a.section??simulation.section,thirst:a.thirst,hunger:a.hunger,armor:a.armor,defense:a.defense,hasFlashlight:a.hasFlashlight,flashlightOn:a.flashlightOn,crouching:a.crouching,grounded:a.grounded,surface:a.surface,angle:a.angle,moving:a.moving,running:a.running,attack:a.attack,jumpPrep:a.jumpPrep,landing:a.landing,hitAge:a.hitAge,corpseRemoved:a.corpseRemoved,departed:a.departed,dormant:!!a.dormant,returnSpot:a.returnSpot,hasSeenPlayer:a.hasSeenPlayer,retreating:a.retreating,stunLeft:a.stunLeft??0,leaping:!!a.leap,chaseSpeed:a.chaseSpeed,nextGroan:a.nextGroan,weapon:a.weapon,prying:a.prying,swingId:a.swingId});
     const a=simulation.player,probe=(x,z)=>{const p=new THREE.Vector3(x,.32,z).project(camera);return{x:Math.round((p.x+1)*320),y:Math.round((1-p.y)*180),visibility:visibilityAt(x,z,a)};};
     const nearProbe=probe(a.x,TRAIN.rear-.7),wall=wallProximity(a);let peekPixel=null;
     if(!firstPerson&&wall.distance<.95&&nearProbe.x>=0&&nearProbe.x<640&&nearProbe.y>=0&&nearProbe.y<360){const pixel=new Uint8Array(4);renderer.readRenderTargetPixels(peekTarget,nearProbe.x,359-nearProbe.y,1,1,pixel);peekPixel=Array.from(pixel);}
@@ -963,7 +979,7 @@ export function createGame3D({canvas}) {
       ending:simulation.ending,endingCast:endingCast.map(({model,actor})=>({id:actor.id,x:actor.x,y:actor.y,z:actor.z,visible:model.root.visible,moving:actor.moving})),outdoor:{...outdoor.stats,visible:outdoor.root.visible},sharpSigns:sharpSigns.count,stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
       inventory:simulation.inventory,recipes:[],progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},section:simulation.section,station:{layout:'b1-shops-exits-v3',expansion:{public:B1_PUBLIC,paid:B1_PAID,shops:SHOPS},platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
-      crowbar:{...CROWBAR,collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pryVisible:pryCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
+      crowbar:{...CROWBAR,pickupVisible:droppedCrowbar.visible,pickupPosition:droppedCrowbar.position.toArray(),collected:!!simulation.inventory.crowbar,heldVisible:heldCrowbar.visible,pryVisible:pryCrowbar.visible,pose:student.weaponPose,handErrors:student.handErrors,
         grip:heldCrowbar.getWorldPosition(new THREE.Vector3()).toArray(),tip:heldCrowbar.userData.tip.getWorldPosition(new THREE.Vector3()).toArray(),hands:student.elbows.map(e=>e.localToWorld(new THREE.Vector3(0,-.29,.015)).toArray())},room:roomAt(a.x,a.z),train:{width:TRAIN.width,lengthMeters:TRAIN.lengthMeters,depth:TRAIN.depth,area:TRAIN.width*TRAIN.depth,previousArea:24*3.3},
       flashlight:{visible:heldFlashlight.visible,on:a.flashlightOn,scale:FLASHLIGHT.scale,pickupVisible:droppedFlashlight.visible,color:flashlightPaint.color.getHexString(),grip:heldFlashlight.getWorldPosition(new THREE.Vector3()).toArray(),hand:student.elbows[0].localToWorld(new THREE.Vector3(0,-.29,.035)).toArray(),lens:flashlightLens.getWorldPosition(new THREE.Vector3()).toArray(),emitter:sightLight.position.toArray(),target:sightLight.target.position.toArray(),intensity:sightLight.intensity},
       visibility:{wall,outside:visibilityAt(a.x,TRAIN.rear-.7,a),farProbe:probe(a.x,TRAIN.rear-3.5),nearProbe,peekPixel},

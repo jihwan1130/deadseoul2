@@ -7,7 +7,7 @@ export const EMERGENCY_NOTICE='비상 정차 등으로 출입문이 열리지 �
 
 // The train opening is a one-way story. Later station systems remain independent.
 export function createTrainTutorial(player,zombie,emit=()=>{}){
-  let phase='notice',trainPower=true,dialogue=null,serial=0,guardCooldown=0,hideTime=0,searchOrigin=null,searchLeg=-1,flashlightWarningShown=false,escapedThreat=false,crouchHintShown=false,blackout=false,toolHintPending=false;
+  let phase='notice',trainPower=true,dialogue=null,serial=0,guardCooldown=0,hideTime=0,searchOrigin=null,searchLeg=-1,flashlightWarningShown=false,escapedThreat=false,crouchHintShown=false,blackout=false,toolHintPending=false,hintTarget=null;
   player.hasFlashlight=false;player.flashlightOn=false;
   zombie.tutorialActive=false;zombie.departed=false;zombie.retreating=false;
   const freeze=()=>{for(const a of [player,zombie]){a.moving=false;a.speed=0;a.attack=0;a.knockX=a.knockZ=0;}};
@@ -15,6 +15,8 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     dialogue={id:++serial,text,blocking,remaining:duration,next};
   }
   function warn(text){if(guardCooldown>0||dialogue?.blocking)return;guardCooldown=2.5;say(text,{duration:3.5});}
+  function requestHint(kind,text){hintTarget=kind;warn(text);}
+  function requestExitHint(){if(phase==='notice')requestHint('notice','우선 비상 안내문을 확인하자.');else if(!player.hasFlashlight)requestHint('flashlight','우선 손전등을 찾아보자.');else if(phase==='lights'&&trainPower)requestHint('switch','나가기 전에 객실 조명 스위치를 찾아 불을 끄자.');}
   function warnFlashlight(){if(flashlightWarningShown)return;flashlightWarningShown=true;say('후레쉬도 꺼서 시야를 완전히 차단하자.');}
   function advance(){
     if(!dialogue)return false;
@@ -89,15 +91,16 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     return false;
   }
   return{
-    update,advance,warn,
+    update,advance,warn,requestExitHint,
     constrain(){
       const limit=phase==='notice'?-9.3:!player.hasFlashlight?4.3:Infinity;
-      if(player.x>limit){player.x=limit;warn(phase==='notice'?'우선 비상 안내문을 확인하자.':'우선 후레쉬를 찾아보자.');}
+      if(player.x>limit){player.x=limit;requestExitHint();}
+      if(phase==='lights'&&trainPower&&Math.abs(player.x-12)<1.2&&player.z< -2.25)requestExitHint();
     },
-    readNotice(){if(phase==='notice')phase='flashlight';},
+    readNotice(){hintTarget=null;if(phase==='notice')phase='flashlight';},
     takeFlashlight(){
       if(phase!=='flashlight')return false;
-      player.hasFlashlight=true;player.flashlightOn=true;phase='explore';
+      hintTarget=null;player.hasFlashlight=true;player.flashlightOn=true;phase='explore';
       say('F키를 눌러서 후레쉬를 ON/OFF 할 수 있다.',{duration:6});return true;
     },
     takeTool(){if(phase!=='search-tool')return false;phase='open-door';toolHintPending=false;say('열차 문을 열어보자.');return true;},
@@ -105,19 +108,19 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
       if(['notice','flashlight','explore','encounter','flee'].includes(phase)){
         warn(phase==='flee'?'우선 첫 번째 칸으로 도망치자.':'우선 주위를 더 둘러보자.');return false;
       }
-      trainPower=!trainPower;
+      trainPower=!trainPower;if(!trainPower)hintTarget=null;
       if(!trainPower&&player.flashlightOn)warnFlashlight();
       return true;
     },
     finish(){phase='complete';say('문이 열렸다. 밖으로 나가 보자.');},
-    save(){return{phase,trainPower,dialogue,serial,guardCooldown,hideTime,searchOrigin,searchLeg,flashlightWarningShown,escapedThreat,crouchHintShown,blackout,toolHintPending};},
-    restore(saved){({phase,trainPower,dialogue,serial,guardCooldown,hideTime,searchOrigin,searchLeg,flashlightWarningShown,escapedThreat,crouchHintShown,blackout,toolHintPending}=saved);},
+    save(){return{phase,trainPower,dialogue,serial,guardCooldown,hideTime,searchOrigin,searchLeg,flashlightWarningShown,escapedThreat,crouchHintShown,blackout,toolHintPending,hintTarget};},
+    restore(saved){({phase,trainPower,dialogue,serial,guardCooldown,hideTime,searchOrigin,searchLeg,flashlightWarningShown,escapedThreat,crouchHintShown,blackout,toolHintPending,hintTarget}=saved);},
     get canEscape(){return escapedThreat;},
     get darkSafe(){return escapedThreat&&!trainPower&&!player.flashlightOn;},
     get canSearchTool(){return phase==='search-tool';},
     get phase(){return phase;},get trainPower(){return trainPower;},
     get blocking(){return !!dialogue?.blocking;},
     get dialogue(){return dialogue&&{id:dialogue.id,text:dialogue.text,blocking:dialogue.blocking};},
-    get snapshot(){return{phase,trainPower,hasFlashlight:player.hasFlashlight,zombieGone:zombie.departed,hideTime,flashlightWarningShown,crouchHintShown,escapedThreat,searchSound:zombie.searchSound??null,dialogue:this.dialogue};}
+    get snapshot(){return{phase,trainPower,hintTarget,hasFlashlight:player.hasFlashlight,zombieGone:zombie.departed,hideTime,flashlightWarningShown,crouchHintShown,escapedThreat,searchSound:zombie.searchSound??null,dialogue:this.dialogue};}
   };
 }

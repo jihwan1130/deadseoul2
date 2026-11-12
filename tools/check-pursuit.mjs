@@ -13,8 +13,8 @@ function ready(s){
   s.toggleFlashlight();Object.assign(p,{x:6.1,z:0});step(s,.02);Object.assign(p,{x:14,z:-1.3});s.interact();
   Object.assign(p,{x:12,z:TRAIN.rear+.72,angle:Math.PI});s.drainEvents();
 }
-const jumping=createSimulation({tutorial:true,stationZombies:false});assert.equal(jumping.jump(),false);assert.equal(jumping.player.jumpPrep,0);assert.match(jumping.tutorial.dialogue.text,/여기서는 뛸 수/);
-Object.assign(jumping.player,{x:0,z:-8,y:.3,surface:'platform'});assert.equal(jumping.jump(),true,'outside the train Space can jump');
+const jumping=createSimulation({tutorial:true,stationZombies:false});assert.equal(jumping.jump(),false);assert.equal(jumping.player.jumpPrep,0);assert.match(jumping.tutorial.dialogue.text,/사고인가/,'Space/jump API emits no jump warning');
+Object.assign(jumping.player,{x:0,z:-8,y:.3,surface:'platform'});assert.equal(jumping.jump(),false,'jump is removed outside the train as well');
 const chase=createSimulation({stationZombies:false});Object.assign(chase.player,{x:0,z:0});Object.assign(chase.zombie,{x:5,z:0});step(chase,.1);
 assert.equal(chase.zombie.hasSeenPlayer,true);Object.assign(chase.player,{x:-15,z:0});const start=chase.zombie.x;
 chase.toggleCrouch();step(chase,6);assert.equal(chase.zombie.alerted,true);assert.ok(chase.zombie.x<start-6);assert.ok(chase.zombie.speed<=1.890001);

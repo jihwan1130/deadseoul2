@@ -23,7 +23,7 @@ for(const run of [0,1]){
   assert.ok(Math.hypot(before.y-after.y,before.z-after.z)<.001,'cycle seam does not pop');
 }
 assert.ok(Array.from({length:100},(_,i)=>gaitPose(i/100,1,1)).some(p=>p.feet.every(f=>!f.contact)),'running has a short flight phase');
-const sim=createSimulation();sim.zombie.x=21;sim.zombie.z=-11;assert.equal(sim.jump(),true);assert.equal(sim.jump(),false);
+const sim=createSimulation();sim.zombie.x=21;sim.zombie.z=-11;assert.equal(sim.jump(),false);sim.player.jumpPrep=.1; // Scripted vertical motion fixture; gameplay has no jump input.
 sim.update(.05,new Set());assert.equal(sim.player.grounded,true);assert.ok(jumpPose(sim.player,0).hip<LEG.hipHeight,'jump visibly loads the knees before takeoff');
 let airborne=false,landed=false,peak=.3;
 for(let i=0;i<160;i++){sim.update(1/120,new Set());peak=Math.max(peak,sim.player.y);airborne||=!sim.player.grounded;if(airborne&&sim.player.grounded&&sim.player.landing>0){landed=true;assert.ok(jumpPose(sim.player,0).hip<LEG.hipHeight,'landing absorbs the impact before recovering');}}

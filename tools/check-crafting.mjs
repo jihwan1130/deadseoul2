@@ -27,10 +27,10 @@ for(const p of INTERACTABLES){
   assert.ok(s.interactionHint.includes(p.kind==='hide'?'숨기':'교통카드'));
   assert.equal(s.interact(),true);
   if(p.kind==='hide'){assert.equal(s.player.hidden,p.id);s.interact();assert.equal(s.player.hidden,null);}
-  else {assert.equal(s.inventory.transitCard,1);s.interact();assert.equal(s.inventory.transitCard,1);}
+  else {assert.equal(s.inventory.transitCard,1);s.interact();assert.equal(s.inventory.transitCard,1);if(s.player.hidden)s.interact();}
 }
 assert.deepEqual(s.inventory,{transitCard:1});
 for(const r of RECIPES)assert.equal(s.craft(r.id),false,'all former crafting recipes are disabled');
 for(const id of ['chocolate','water','ramen','bandage','woodSpear','scrapSpear','leatherJacket'])assert.equal(s.useItem(id),false);
-assert.equal(s.searchCorpse(),false);s.reset();assert.deepEqual(s.inventory,{});assert.equal(s.player.hidden,undefined);
+assert.equal(s.searchCorpse(),false);s.reset();assert.deepEqual(s.inventory,{});assert.equal(s.player.hidden,null);
 console.log('PASS: every hiding/card point is reachable, card cannot duplicate, hiding toggles, former farming/crafting/consumption is disabled, reset.');

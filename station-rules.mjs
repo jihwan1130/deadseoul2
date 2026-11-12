@@ -20,3 +20,14 @@ export const HIDING_SPOTS=Object.freeze([
   {id:'b1-hide-locker',name:'은신용 보관함',kind:'hide',x:34.8,z:-36.5,y:4.3,w:1.6,d:.7},
 ].map(p=>Object.freeze({...p,loot:{},front:1})));
 export const ESSENTIAL_ITEMS=Object.freeze(['crowbar','transitCard']);
+export const HIDE_SECONDS=5;
+export const HIDE_ENTRY_SECONDS=.65;
+// Crossing into these areas reactivates the enemies after a successful hide.
+export function deadlineAt(p){
+  const section=sectionAt(p);
+  if(section===SECTIONS.train)return null;
+  if(section===SECTIONS.after)return p.z< -34.4?'after-gate':null;
+  if(p.y<1&&p.z< -3.8)return p.x< -6?'west':p.x>31?'east':null;
+  if(p.z<=-15.1&&p.z>=-23.1&&p.x>=41&&p.x<=44)return 'up-escalator';
+  return p.y>=4.1&&p.z> -34.1&&p.x<36.4?'card-lobby':null;
+}

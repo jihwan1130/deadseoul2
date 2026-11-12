@@ -33,7 +33,7 @@
     </section>
     <section id="controls" class="modal title-dialog hidden" aria-label="조작 안내" role="dialog" aria-modal="true" aria-labelledby="controls-heading"><div class="paper-sheet">
       <button id="controls-close" class="corner-close" aria-label="조작 안내 닫기">×</button><p class="eyebrow">주머니 속 메모</p><h2 id="controls-heading">살아남는 방법</h2>
-      <dl class="control-list"><div><dt><kbd>↑ ← ↓ →</kbd></dt><dd>주변을 살핀다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C</kbd></dt><dd>한 번 누르면 숙이고 다시 누르면 일어난다 · 좀비 정면은 위험</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>뛰어오른다 · 대사와 안내를 넘긴다</dd></div><div><dt><kbd>V</kbd></dt><dd>시야 90° 회전 · 0° / 90° / 180° / 270°</dd></div><div><dt><kbd>F</kbd></dt><dd>후레쉬 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>상호작용 · 줍기 / 문 / 자판기 / 음료 마시기</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>B</kbd></dt><dd>전체 건너뛰기 · 닫기 · 잠시 멈추기</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
+      <dl class="control-list"><div><dt><kbd>WASD / ↑ ← ↓ →</kbd></dt><dd>이동한다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C</kbd></dt><dd>몸을 낮추거나 일어난다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>대사와 안내 내용만 넘긴다</dd></div><div><dt><kbd>V</kbd></dt><dd>3인칭 시야 90° 회전</dd></div><div><dt><kbd>F</kbd></dt><dd>손전등 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>줍기 · 문 · 은신처 들어가기 / 나오기</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>B</kbd></dt><dd>전체 건너뛰기 · 닫기 · 잠시 멈추기</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
     </div></section>
     <section id="settings" class="modal title-dialog hidden" aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-heading"><div class="paper-sheet">
       <button id="settings-close" class="corner-close" aria-label="설정 닫기">×</button><p class="eyebrow">출발 전 확인</p><h2 id="settings-heading">설정</h2>
@@ -45,7 +45,7 @@
       <div id="impact-flash"></div><div id="blackout"></div>
     </section>
     <section id="hud" class="layer hidden" aria-label="플레이 정보">
-      <div class="hud-controls"><p class="control-hint metal-panel"><span id="movement-control"><kbd>↑ ← ↓ →</kbd> 이동</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>SPACE</kbd> 점프</span><span><kbd>C</kbd> 은신 전환</span><span id="flashlight-control" class="hidden"><kbd>F</kbd> 후레쉬</span><span id="camera-control"><kbd>V</kbd> 90° 회전</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
+      <div class="hud-controls"><p class="control-hint metal-panel"><span id="movement-control"><kbd>↑ ← ↓ →</kbd> 이동</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>C</kbd> 은신 전환</span><span id="flashlight-control" class="hidden"><kbd>F</kbd> 후레쉬</span><span id="camera-control"><kbd>V</kbd> 90° 회전</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
       <div id="fps-sight" class="hidden" aria-hidden="true"></div><p id="fps-lock-hint" class="hidden">화면 클릭 · 마우스로 시점 조작 / B · 일시정지</p>
       <div id="play-dialogue" class="play-dialogue hidden" role="status" aria-live="polite"><p id="play-line"></p><span id="play-dialogue-next" class="hidden">SPACE ▸</span></div>
       <div id="switch-waypoint" class="switch-waypoint hidden" aria-label="객실 조명 스위치 위치"><span class="waypoint-copy">객실 조명 <strong id="switch-distance"></strong></span><span class="waypoint-arrow" aria-hidden="true"></span></div>

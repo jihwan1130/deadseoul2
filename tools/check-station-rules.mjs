@@ -30,8 +30,8 @@ assert.ok(furthestX> -9&&d.z< -45.6,'glass frontage forces a detour toward the d
 const hidden=createSimulation({stationZombies:true}),spot=HIDING_SPOTS[0];hidden.zombie.hp=0;
 Object.assign(hidden.player,{x:spot.x,z:spot.z+1.1,y:spot.y});assert.equal(hidden.interact(),true);assert.equal(hidden.player.hidden,spot.id);
 const guard=hidden.zombies.find(z=>z.section===SECTIONS.before);Object.assign(guard,{x:hidden.player.x,z:hidden.player.z+.3,hasSeenPlayer:true});
-const hidePosition=[hidden.player.x,hidden.player.z];step(hidden,.5,keys('KeyD','ShiftLeft'));assert.equal(hidden.player.hp,100);assert.deepEqual([hidden.player.x,hidden.player.z],hidePosition);assert.equal(guard.hasSeenPlayer,false);
-hidden.interact();assert.equal(hidden.player.hidden,null);
+const hidePosition=[hidden.player.x,hidden.player.z];step(hidden,.5,keys('KeyD','ShiftLeft'));assert.equal(hidden.player.hp,100);assert.ok(hidden.player.z<hidePosition[1]-.5,'entry moves inside the box');assert.equal(guard.hasSeenPlayer,false);
+hidden.interact();assert.equal(hidden.player.hidden,null);assert.equal(hidden.player.hp,0,'early exit is fatal');
 const belt=createSimulation();belt.zombie.hp=0;Object.assign(belt.player,{x:38.3,z:-15.12,y:floorAt(38.3,-15.12).y,surface:'escalator-down'});
 step(belt,3,keys('KeyW','ShiftLeft'));assert.ok(belt.player.z> -15.3,'down belt beats sprinting uphill');
 Object.assign(belt.player,{x:38.3,z:-18,y:floorAt(38.3,-18).y,surface:'escalator-down'});assert.equal(belt.jump(),false,'jumping cannot bypass the down belt');

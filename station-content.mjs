@@ -40,7 +40,7 @@ add('station-record','역무실 상황 기록','sign',0,-41.7,{}, {w:2.3,text:'�
 // Original hall content stays available for the future upper-floor module.
 export const ARCHIVED_INTERACTABLES=Object.freeze(points.map(p=>Object.freeze(p)));
 // Only the unique card and explicit hiding furniture can be interacted with.
-export const INTERACTABLES=Object.freeze([EXPANSION_POINTS.find(p=>p.id==='b1-card-box'),...HIDING_SPOTS]);
+export const INTERACTABLES=Object.freeze([Object.freeze({...EXPANSION_POINTS.find(p=>p.id==='b1-card-box'),canHide:true}),...HIDING_SPOTS]);
 export const STATION_FURNITURE=Object.freeze([...INTERACTABLES,...EXPANSION_POINTS.filter(p=>p.id!=='b1-card-box').map(p=>Object.freeze({...p,loot:{},decorative:true}))]);
 // Room walls are cut away visually above waist height; collision remains full height.
 export const ARCHIVED_HALL_SOLIDS=Object.freeze([

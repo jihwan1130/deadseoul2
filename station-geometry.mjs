@@ -1,4 +1,4 @@
-import {PLATFORM,LOWER_LANDING,UPPER_LANDING,ESCALATORS,SCREEN_SEGMENTS,SCREEN_Z,EXIT_DEBRIS} from './station-layout.mjs';
+import {PLATFORM,LOWER_LANDING,UPPER_LANDING,ESCALATORS,SCREEN_SEGMENTS,SCREEN_Z,EXIT_DEBRIS,ESCALATOR_BELT_SPEED} from './station-layout.mjs';
 
 export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,mountSign,occluders,VENDING}){
   const metal=material('#87918f',{metalness:.55,roughness:.5}),edge=material('#34434b'),black=material('#111b20');
@@ -98,7 +98,7 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
   const transform=new THREE.Matrix4();
   function animateEscalators(time){
     for(const {mesh,lane} of movingEdges)for(let i=0;i<24;i++){
-      const direction=lane.id==='escalator-down'?-1:1,t=((i/24+direction*time*.19)%1+1)%1;
+      const direction=lane.id==='escalator-down'?-1:1,t=((i/24+direction*time*ESCALATOR_BELT_SPEED/ESCALATORS.d)%1+1)%1;
       transform.makeTranslation(lane.centerX,.34+t*4,-15.1-t*8);mesh.setMatrixAt(i,transform);mesh.instanceMatrix.needsUpdate=true;
     }
   }

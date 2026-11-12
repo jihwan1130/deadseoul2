@@ -36,8 +36,8 @@ const still={...route.player};step(route,1);assert.equal(route.player.x,still.x)
 const lower=isolated();Object.assign(lower.player,{x:-6,z:0});step(lower,2,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'lower bench approach is blocked');lower.jump();step(lower,1,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'jump cannot enter the foreground benches');
-const seat=isolated();Object.assign(seat.player,{x:-6,z:-2.1});assert.equal(seat.jump(),true);assert.equal(seat.jump(),false);
-step(seat,.5,keys('KeyW'));step(seat,.7);assert.equal(seat.player.surface,'train-seat');assert.equal(seat.player.y,.86);
+const seat=isolated();Object.assign(seat.player,{x:-6,z:-2.1});assert.equal(seat.jump(),false);assert.equal(seat.jump(),false);
+step(seat,.5,keys('KeyW'));step(seat,.7);assert.equal(seat.player.surface,'train');assert.equal(seat.player.y,.3);
 const diagonal=isolated(),straight=isolated();Object.assign(diagonal.player,{x:-6,z:.35});Object.assign(straight.player,{x:-6,z:.35});step(diagonal,.2,keys('KeyD','KeyW'));step(straight,.2,keys('KeyD'));
 assert.ok(Math.abs(Math.hypot(diagonal.player.x+6,diagonal.player.z-.35)-(straight.player.x+6))<.02,'diagonal speed is normalized');
 const bag=isolated();for(let i=0;i<120;i++)bag.update(1/120,keys('KeyD'),true);assert.equal(bag.player.x,-15.475);

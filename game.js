@@ -420,7 +420,7 @@
     healthUI(100);
     $('stealth-status').textContent='';
     $('toast').textContent='';toastUntil=0;$('toast').style.opacity=0;
-    if(!game3D)toast('Space로 위쪽 좌석에 올라갈 수 있다. 아래 좌석 앞은 막혀 있다.',6);
+
     syncTutorialUI();
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
@@ -527,12 +527,7 @@
     if(mode!=='game'||paused||!player.grounded||player.jump>0||player.attack>0)return;
     bagOpen=!bagOpen;bagTime=0;keys.clear();show('inventory',bagOpen);
   }
-  function jump() {
-    if(game3D){if(mode==='game'&&!paused&&!bagOpen)game3D.jump();return;}
-    if(mode!=='game'||paused||bagOpen||player.jump>0||player.attack>0)return;
-    if(!terrain.jump(player))return;
-    sound.noise(.07,.035,800);
-  }
+
   function setPause(value) {
     if(mode!=='game')return;
     paused=value;keys.clear();show('pause',value);sound.stopRail();
@@ -544,7 +539,7 @@
     show('flashlight-control',!!game3D.player.hasFlashlight);
     show('play-dialogue',!!speech);
     $('play-line').textContent=speech?.text??'';
-    show('play-dialogue-next',!!speech?.blocking);
+    show('play-dialogue-next',!!speech);
     const waypoint=game3D.switchWaypoint,marker=$('switch-waypoint');show('switch-waypoint',!!waypoint);
     if(waypoint){
       marker.setAttribute('aria-label',waypoint.label+' 위치');
@@ -558,7 +553,7 @@
     mode='over';deathTime=0;keys.clear();
     releaseFirstPerson();
     const saved=!!game3D?.checkpoint.active;
-    $('death-return').textContent=game3D?.snapshot().death?.reason==='fake-exit'?'봉쇄된 가짜 출구입니다. 개찰구 앞에서 다시 시작합니다.':saved?'저장 지점으로 돌아갑니다.':'지하철에는 저장 지점이 없습니다. 처음부터 다시 시작합니다.';
+    $('death-return').textContent=game3D?.snapshot().death?.reason==='early-hide-exit'?'5초가 지나기 전에 나와 좀비에게 들켰습니다.':game3D?.snapshot().death?.reason==='fake-exit'?'봉쇄된 가짜 출구입니다. 개찰구 앞에서 다시 시작합니다.':saved?'저장 지점으로 돌아갑니다.':'지하철에는 저장 지점이 없습니다. 처음부터 다시 시작합니다.';
     $('retry').textContent=saved?'저장 지점에서 계속':'지하철 다시 시작';
     layers(['hud']);show('play-dialogue',false);$('hud').classList.add('death-scene');
   }
@@ -893,7 +888,7 @@
     if(mode==='game'&&game3D?.ending){keys.clear();return;}
     if(mode==='intro'&&e.code==='Space'){e.preventDefault();if(!e.repeat)advanceIntroDialogue();return;}
     if(mode==='intro'&&e.code==='Enter')return;
-    if(mode==='game'&&game3D?.tutorial?.dialogue?.blocking&&e.code==='Space'){
+    if(mode==='game'&&game3D?.tutorial?.dialogue&&e.code==='Space'){
       e.preventDefault();
       if(!paused&&!e.repeat){game3D.advanceDialogue();keys.clear();syncTutorialUI();}return;
     }
@@ -902,7 +897,7 @@
     if(e.code==='KeyB'){e.preventDefault();if(e.repeat)return;if(mode==='intro')startGame();else if(mode==='game'){if(bagOpen)toggleBag();else setPause(!paused);}return;}
     if(mode!=='game')return;
     if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
-    if(e.code==='Space'&&!e.repeat){jump();return;}
+    if(e.code==='Space')return;
     if(e.code==='KeyC'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleCrouch();return;}
     if(e.code==='KeyF'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
     if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();if(view!==null)toast(`시야 ${view}° · 이동키를 놓으면 새 방향으로 이동합니다`,2);}return;}

@@ -198,21 +198,10 @@ function click(id){nodes.get(id).listeners.click();}
   const runningFrames=new Set();
   key('KeyD');key('ShiftLeft');for(let i=0;i<20;i++){step(.05);runningFrames.add(state().player.pose.frame);assert.equal(state().player.pose.row,4,'side run has its own eight-frame row');}key('KeyD','keyup');key('ShiftLeft','keyup');assert.ok(state().player.x>walkEnd+250,'running is faster');
   assert.equal(runningFrames.size,8,'running plays all eight poses, including both passing frames');
-  // Space is a complete, movable jump with preparation, ascent and landing.
-  for(const [face,code] of [[0,'KeyS'],[1,'KeyA'],[2,'KeyD'],[3,'KeyW']]){
-    key(code);step(.05);key(code,'keyup');key('Space');step(.05);
-    assert.equal(state().player.attack,0,'Space never punches');
-    assert.equal(state().player.pose.sheet,'studentAction');
-    assert.equal(state().player.pose.row,6+(face===0?0:face===3?2:1),'jump art follows facing');
-    assert.equal(state().player.pose.mirrored,face===2);
-    const jumpBefore=state().player.jump;key('Space','keydown',true);key('KeyQ');key('Tab');
-    assert.equal(state().player.jump,jumpBefore,'repeat does not restart jump');
-    assert.equal(state().player.attack,0,'attack cannot overwrite jump');assert.equal(state().bagOpen,false);
-    step(.30);assert.ok(state().player.jumpHeight>85,'jump reaches its apex');
-    assert.equal(state().player.pose.contacts.length,0,'airborne feet never cast sole contact marks');
-    key('KeyB');const frozenHeight=state().player.jumpHeight;step(.2);assert.equal(state().player.jumpHeight,frozenHeight,'pause freezes jump physics');key('Space');assert.equal(state().player.jumpHeight,frozenHeight);key('KeyB');
-    step(.45);key('Space','keyup');assert.equal(state().player.jump,0);assert.equal(state().player.jumpHeight,0);
-    assert.equal(state().player.pose.sheet,'studentIdle','landing returns to idle');
+  // Space skips content only; repeated gameplay presses never jump or warn.
+  for(const code of ['KeyS','KeyA','KeyD','KeyW']){
+    key(code);step(.05);key(code,'keyup');const height=state().player.z;
+    key('Space');step(.3);key('Space','keyup');assert.equal(state().player.jump,0);assert.equal(state().player.jumpHeight,0);assert.equal(state().player.z,height);
   }
   key('KeyQ');step(.05);assert.equal(state().player.attack,0,'Q attack binding is removed');
   key('KeyQ','keyup');assert.equal(state().player.pose.sheet,'studentIdle');
@@ -243,10 +232,10 @@ function click(id){nodes.get(id).listeners.click();}
   assert.equal(state().zombie.hp,100);assert.equal(state().zombie.corpseRemoved,false,'new game resets corpse lifecycle');
   key('KeyA');key('ShiftLeft');step(1.3);key('ShiftLeft','keyup');step(.1);key('KeyA','keyup');
   key('KeyW');step(.9);key('KeyW','keyup');key('Space');key('KeyW');step(.4);key('KeyW','keyup');step(.5);
-  assert.equal(state().player.z,54,'keyboard jump reaches the upper seat');
-  assert.ok(state().player.occluders.includes('pole-north-0'),'upper seat character is occluded by foreground pole');
+  assert.equal(state().player.z,0,'Space cannot jump onto the upper seat');
+
   const frameLayers=drawTrace.filter(d=>d.time===now).map(d=>d.layer),poleIndex=frameLayers.indexOf('pole-north-0');
-  assert.ok(poleIndex>frameLayers.indexOf('actor'),'real canvas draw order places rod AFTER character');
+
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);
   key('Space');assert.equal(state().introTime,1.7,'Space reaches the first dialogue');
   key('Space');assert.equal(node('line').textContent,'아… 오늘도 똑같은 등교길. 너무 힘들다…','Space completes the current dialogue');
@@ -265,5 +254,5 @@ function click(id){nodes.get(id).listeners.click();}
   const canonicalPatches=bakedPatches.map(p=>p.data);
   assert.equal(canonicalPatches.length,219,'all source poses, including corpse, baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, B skip, jump, disabled Q, inventory and reset.`);
+  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, B skip, no gameplay jump, disabled Q, inventory and reset.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});
