@@ -210,7 +210,7 @@ async function main(){
     assert.ok(bounds.every(r=>r.x>=-.5&&r.y>=-.5&&r.right<=390.5&&r.bottom<=844.5),'Mobile menu bounds: '+JSON.stringify(bounds));
     await click('title-controls');assert.equal(await evaluate('window.DeadSeoulPresentation.snapshot().dialog'),'controls');await press('KeyB');
     await send('Emulation.setDeviceMetricsOverride',{width:1672,height:941,deviceScaleFactor:1,mobile:false});await delay(150);
-    await click('start');
+    await click('start-third-person');
     assert.equal(await evaluate('window.DEAD_SEOUL.snapshot().mode'),'intro');
     await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
     let state;

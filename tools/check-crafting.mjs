@@ -4,7 +4,7 @@ import {illuminationAt} from '../lighting-3d.mjs';
 const step=(s,n,keys=new Set())=>{for(let t=0;t<n;t+=1/120)s.update(1/120,keys);};
 const fresh=()=>{const s=createSimulation({stationZombies:false});s.zombie.hp=0;return s;};
 const s=fresh();
-assert.ok(INTERACTABLES.length>=14,'wall-mounted supplies preserve food, materials and utilities');
+assert.ok(INTERACTABLES.every(p=>p.kind==='hide'||Object.keys(p.loot).join(',')==='transitCard'),'only hiding and card interactions remain');
 // Flood the new corridor from the escalator landing, using actual supported heights.
 const stride=.25,originX=Math.floor(Math.min(...LEVEL.floors.map(f=>f.x))/stride)*stride,originZ=Math.floor(Math.min(...LEVEL.floors.map(f=>f.z))/stride)*stride;
 const width=Math.ceil((Math.max(...LEVEL.floors.map(f=>f.x+f.w))-originX)/stride)+1,depth=Math.ceil((Math.max(...LEVEL.floors.map(f=>f.z+f.d))-originZ)/stride)+1;
@@ -24,44 +24,13 @@ for(const p of INTERACTABLES){
   assert.ok(canOccupy(target,target.x,target.z,false),`${p.id} has an unobstructed front`);
   assert.ok([-.5,0,.5].some(dx=>[-.5,0,.5].some(dz=>seen.has(node(target.x+dx,target.z+dz)))),`${p.id} is reachable from the stairs`);
   Object.assign(s.player,target,{surface:'concourse'});
-  assert.ok(s.interactionHint.includes(p.name),`${p.id} has the correct interaction prompt: ${s.interactionHint}`);
+  assert.ok(s.interactionHint.includes(p.kind==='hide'?'숨기':'교통카드'));
   assert.equal(s.interact(),true);
-  if(Object.keys(p.loot).length&&p.kind!=='tap'){
-    assert.ok(s.searched.includes(p.id));const saved=s.inventory;
-    s.interact();assert.deepEqual(s.inventory,saved,`${p.id} cannot duplicate loot`);
-  }
+  if(p.kind==='hide'){assert.equal(s.player.hidden,p.id);s.interact();assert.equal(s.player.hidden,null);}
+  else {assert.equal(s.inventory.transitCard,1);s.interact();assert.equal(s.inventory.transitCard,1);}
 }
-assert.ok(s.inventory.chocolate>=3&&s.inventory.ramen>=3&&s.inventory.water>=5);
-assert.equal(s.craft('cola'),false);assert.equal(s.craft('water'),false);assert.equal(s.craft('crowbar'),false);
-for(const r of RECIPES){
-  assert.ok(Object.keys(r.ingredients).every(id=>ITEMS[id].kind==='material'));
-  const before=s.inventory;assert.equal(s.craft(r.id),true);
-  for(const [id,n] of Object.entries(r.ingredients))assert.equal(s.inventory[id],before[id]-n);
-  assert.equal(s.inventory[r.id],(before[r.id]??0)+1);
-}
-const empty=fresh();assert.equal(empty.craft('scrapSpear'),false);assert.deepEqual(empty.inventory,{});
-Object.assign(s.player,{hunger:40,thirst:40,hp:40});
-let n=s.inventory.chocolate;assert.equal(s.useItem('chocolate'),true);assert.equal(s.player.hunger,62);assert.equal(s.inventory.chocolate,n-1);
-assert.equal(s.useItem('water'),true);assert.equal(s.player.thirst,65);
-assert.equal(s.useItem('ramen'),true);assert.equal(s.player.hunger,90);assert.equal(s.player.thirst,60);
-assert.equal(s.useItem('bandage'),true);assert.equal(s.player.hp,70);
-Object.assign(s.player,{hunger:100,thirst:100,hp:100});n=s.inventory.chocolate;
-assert.equal(s.useItem('chocolate'),false);assert.equal(s.inventory.chocolate,n);
-assert.equal(s.useItem('wood'),false);
-assert.equal(s.useItem('scrapSpear'),true);assert.equal(s.player.weapon,'scrapSpear');
-// The crafted spear must be useful in combat at a distance fists cannot reach.
-Object.assign(s.player,{x:0,z:-8,y:.3,angle:Math.PI/2,surface:'platform'});
-Object.assign(s.zombie,{x:3.1,z:-8,y:.3,hp:100,attack:0,cooldown:2,grounded:true,region:'station',dormant:false});
-s.attack();step(s,.6);assert.equal(s.zombie.hp,35,'spear deals 65 damage beyond crowbar range');
-step(s,.6);s.attack();step(s,.6);assert.equal(s.zombie.hp,0);
-// Owning a spear does not grant the crowbar or make the pickup disappear.
-Object.assign(s.player,{x:-6,z:-1.4,y:.3,attack:0,cooldown:0});assert.match(s.interactionHint,/의자 수색/);
-s.interact();assert.equal(s.inventory.crowbar,1);assert.equal(s.useItem('scrapSpear'),true);
-Object.assign(s.player,{x:12,z:-2.7});s.interact();assert.equal(s.player.weapon,'crowbar','door interaction equips the retained crowbar');step(s,3);assert.equal(s.isDoorLocked(12),false);
-// Archived hall geometry no longer creates walkable ground or remote loot.
-assert.equal(floorAt(-23,-29),null);Object.assign(s.player,{x:-31,z:-41,y:2.8});assert.equal(s.interact(),false);
-assert.ok(illuminationAt(35,-8,0,true)>illuminationAt(35,-8,0,false));
-const tap=INTERACTABLES.find(p=>p.kind==='tap');Object.assign(s.player,{x:tap.x,z:tap.z+1,y:tap.y});
-for(let i=0;i<10;i++)s.interact();assert.equal(s.tapUses,4,'water supply is finite');
-s.reset();assert.deepEqual(s.inventory,{});assert.equal(s.player.hunger,100);assert.equal(s.player.weapon,null);assert.deepEqual(s.searched,[]);assert.equal(s.hallPower,true);assert.equal(s.tapUses,0);
-console.log(`PASS: ${INTERACTABLES.length} reachable wall supplies, one-time loot, food, finite water, recipes, spear combat, retained crowbar, inactive old hall and reset.`);
+assert.deepEqual(s.inventory,{transitCard:1});
+for(const r of RECIPES)assert.equal(s.craft(r.id),false,'all former crafting recipes are disabled');
+for(const id of ['chocolate','water','ramen','bandage','woodSpear','scrapSpear','leatherJacket'])assert.equal(s.useItem(id),false);
+assert.equal(s.searchCorpse(),false);s.reset();assert.deepEqual(s.inventory,{});assert.equal(s.player.hidden,undefined);
+console.log('PASS: every hiding/card point is reachable, card cannot duplicate, hiding toggles, former farming/crafting/consumption is disabled, reset.');

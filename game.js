@@ -42,7 +42,7 @@
   let lights = [];
   let ready = false, mode = 'title', elapsed = 0, last = performance.now();
   let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0,deathTime=0;
-  let playPerspective='third',fpsDragging=false,fpsPointerX=0,fpsPointerY=0,fpsLockWarned=false,lastControlsPerspective=null;
+  let playPerspective='first',fpsDragging=false,fpsPointerX=0,fpsPointerY=0,fpsLockWarned=false,lastControlsPerspective=null;
   let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
   let introEvents = new Set(), currentLine = '', lineSince = 0;
   const introDialogue = [
@@ -399,7 +399,7 @@
     resetCinemaUI(); layers(['cinema']); sound.unlock();
   }
   function toTitle() {
-    releaseFirstPerson();playPerspective='third';game3D?.setPerspective('third');show('station-ending',false);
+    releaseFirstPerson();playPerspective='first';game3D?.setPerspective('first');show('station-ending',false);
     sound.stopBite();
     survivorUI?.close();
     keys.clear(); mode = 'title'; paused = false; bagOpen = false;
@@ -547,6 +547,8 @@
     show('play-dialogue-next',!!speech?.blocking);
     const waypoint=game3D.switchWaypoint,marker=$('switch-waypoint');show('switch-waypoint',!!waypoint);
     if(waypoint){
+      marker.setAttribute('aria-label',waypoint.label+' 위치');
+      marker.querySelector('.waypoint-copy').firstChild.textContent=waypoint.label+' ';
       marker.style.left=waypoint.x+'px';marker.style.top=waypoint.y+'px';marker.style.setProperty('--waypoint-angle',waypoint.angle+'deg');
       marker.classList.toggle('at-edge',waypoint.edge);
       const distance=Math.round(waypoint.meters)+' M';if($('switch-distance').textContent!==distance)$('switch-distance').textContent=distance;
@@ -556,7 +558,7 @@
     mode='over';deathTime=0;keys.clear();
     releaseFirstPerson();
     const saved=!!game3D?.checkpoint.active;
-    $('death-return').textContent=saved?'문을 열기 직전의 저장 지점으로 돌아갑니다.':'지하철에는 저장 지점이 없습니다. 처음부터 다시 시작합니다.';
+    $('death-return').textContent=game3D?.snapshot().death?.reason==='fake-exit'?'봉쇄된 가짜 출구입니다. 개찰구 앞에서 다시 시작합니다.':saved?'저장 지점으로 돌아갑니다.':'지하철에는 저장 지점이 없습니다. 처음부터 다시 시작합니다.';
     $('retry').textContent=saved?'저장 지점에서 계속':'지하철 다시 시작';
     layers(['hud']);show('play-dialogue',false);$('hud').classList.add('death-scene');
   }
@@ -872,8 +874,8 @@
     requestAnimationFrame(frame);
   }
   $('start').disabled=true;
-  $('start').addEventListener('click',()=>startWithPerspective('third'));
-  $('start-first-person').addEventListener('click',()=>startWithPerspective('first'));
+  $('start').addEventListener('click',()=>startWithPerspective(game3D?'first':'third'));
+  $('start-third-person').addEventListener('click',()=>startWithPerspective('third'));
   $('audio-toggle').addEventListener('click',async()=>{await sound.unlock();sound.setMuted(!muted);});
   $('fullscreen').addEventListener('click',async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await $('app').requestFullscreen();}catch(_){toast('이 브라우저에서는 전체 화면을 사용할 수 없습니다.');}
@@ -953,7 +955,7 @@
     for(const name of ['studentMotion','zombieMotion'])prepareSheet(name,8,6);
     prepareSheet('studentAction',6,9);prepareSheet('zombieAction',6,6);
     prepareSheet('zombieCorpse',1,1);
-    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;$('start-first-person').disabled=!game3D;
+    prepareIntro();prepareLights();prepareMap();ready=true;$('start').disabled=false;$('start-third-person').disabled=!game3D;
   }).catch(error=>{$('error').textContent=`${error.message}\n로컬 서버로 실행해 주세요: python -m http.server 8080`;show('error',true);console.error(error);});
   requestAnimationFrame(frame);
 })();

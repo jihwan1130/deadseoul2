@@ -57,7 +57,7 @@ assert.ok(LIGHT_SOURCES.filter(l=>l.room==='train'&&l.kind==='live').every(l=>la
 assert.ok(LIGHT_SOURCES.filter(l=>l.room==='train'&&l.kind!=='live').every(l=>lampPower(l,3)===0));
 assert.equal(illuminationAt(2,0,3,true,false),0);assert.ok(illuminationAt(2,0,3,true,true)>0);dark.interact();assert.equal(dark.trainPower,false);
 step(dark,.1);assert.equal(dark.zombie.alerted,false);
-dark.toggleCrouch();step(dark,.1,keys('KeyD','ShiftLeft'));assert.equal(dark.zombie.alerted,true,'running is heard from far away even in darkness');
+dark.toggleCrouch();step(dark,.1,keys('KeyD','ShiftLeft'));assert.equal(dark.zombie.alerted,false,'after departure, running never restarts the dark chase');
 dark.toggleCrouch();step(dark,.1);assert.equal(dark.zombie.alerted,false);dark.toggleFlashlight();step(dark,.1);
 assert.match(dark.tutorial.dialogue.text,/C키를 눌러 조용히/);assert.equal(dark.zombie.alerted,false);
 const inside=createSimulation({tutorial:true});ready(inside);inside.interact();step(inside,PRY_DURATION+.1);

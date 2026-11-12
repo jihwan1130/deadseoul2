@@ -18,9 +18,7 @@ for(let i=0;i<4;i++){
  assert.equal(s.attack(),true);step(s,.8);assert.equal(s.zombie.hp,100-25*(i+1));
 }
 assert.equal(s.hits,4);const death={x:s.zombie.x,z:s.zombie.z};step(s,2);assert.deepEqual({x:s.zombie.x,z:s.zombie.z},death);
-Object.assign(s.player,{x:s.zombie.x-1,z:s.zombie.z});assert.equal(s.corpseSearchable,true);assert.equal(s.searchCorpse(),true);
-assert.equal(s.inventory.leatherJacket,1);assert.equal(s.searchCorpse(),false);assert.equal(s.inventory.leatherJacket,1);
-assert.equal(s.useItem('leatherJacket'),true);assert.equal(s.player.defense,20);assert.equal(s.player.armor,'leatherJacket');
+Object.assign(s.player,{x:s.zombie.x-1,z:s.zombie.z});assert.equal(s.corpseSearchable,false);assert.equal(s.searchCorpse(),false);assert.equal(s.inventory.leatherJacket,undefined);
 Object.assign(s.player,{x:12,z:TRAIN.rear+.7});s.interact();assert.equal(s.player.prying,true);assert.equal(s.isDoorLocked(12),true);assert.equal(s.escaped,false);
 assert.equal(s.attack(),false);assert.equal(s.jump(),false);assert.equal(s.interact(),false);
 step(s,PRY_DURATION/2,keys('KeyW','KeyD'));assert.equal(s.isDoorLocked(12),true);assert.equal(s.player.x,12);
@@ -33,7 +31,7 @@ assert.ok(Math.abs(Math.hypot(bar.zombie.knockX,bar.zombie.knockZ)/Math.hypot(fi
 function bite(defense){const b=fresh();Object.assign(b.player,{x:0,z:0,defense});Object.assign(b.zombie,{x:.45,z:0,hurt:0,attack:0,hit:false});b.update(1/120,keys());return b.player.hp;}
 assert.equal(bite(0),0);assert.equal(bite(20),0,'contact is immediately fatal even with armor');
 const chase=fresh();Object.assign(chase.player,{x:0,z:0});Object.assign(chase.zombie,{x:5,z:0,hurt:0});step(chase,.1);assert.ok(Math.abs(chase.zombie.speed-MOTION.walkSpeed*.75*1.4)<1e-6);
-assert.equal(s.discardItem('leatherJacket'),true);assert.equal(s.player.defense,0);assert.equal(s.player.armor,null);
-assert.equal(s.discardItem('crowbar'),true);assert.equal(s.player.weapon,null);assert.equal(s.useItem('crowbar'),false);
+assert.equal(s.discardItem('leatherJacket'),false);assert.equal(s.player.defense,0);assert.equal(s.player.armor,null);
+assert.equal(s.discardItem('crowbar'),false);assert.equal(s.inventory.crowbar,1);
 s.reset();assert.equal(s.noticeRead,false);assert.equal(s.corpseSearched,false);assert.equal(s.escaped,false);assert.deepEqual(s.inventory,{});assert.equal(s.player.defense,0);
-assert.equal(COMBAT.unarmedDamage,5);console.log('PASS: note, search, 25/5 damage, 20%/5% strength, 4-hit kill, doors, corpse loot, armor, discard, speed, reset.');
+assert.equal(COMBAT.unarmedDamage,5);console.log('PASS: note, search, 25/5 damage, 20%/5% strength, 4-hit kill, doors, no corpse farming, essential tool retention, speed, reset.');

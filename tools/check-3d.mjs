@@ -31,8 +31,8 @@ travel(route,'KeyW',p=>p.z<=-7.8);travel(route,'KeyD',p=>p.x>=42.5);travel(route
 assert.ok(route.reachedExit,'the right-hand turn reaches the upper landing');
 assert.ok(Math.abs(route.player.y-4.3)<.01,'escalators change physical height');
 step(route,1,keys('KeyW'));assert.ok(route.player.z< -26.1,'upper landing now connects into B1');
-travel(route,'KeyA',p=>p.x<=38.3);travel(route,'KeyS',p=>p.z>=-8);assert.equal(route.player.y,.3,'stationary down lane allows walking back');
-const still={...route.player};step(route,1);assert.equal(route.player.x,still.x);assert.equal(route.player.z,still.z,'stopped escalators never carry the player');
+travel(route,'KeyA',p=>p.x<=38.3);travel(route,'KeyS',p=>p.z>=-8);assert.equal(route.player.y,.3,'down lane carries the player back');
+const still={...route.player};step(route,1);assert.equal(route.player.x,still.x);assert.equal(route.player.z,still.z,'outside the belt the player stands still');
 const lower=isolated();Object.assign(lower.player,{x:-6,z:0});step(lower,2,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'lower bench approach is blocked');lower.jump();step(lower,1,keys('KeyS'));
 assert.ok(lower.player.z<2.2,'jump cannot enter the foreground benches');
@@ -41,7 +41,7 @@ step(seat,.5,keys('KeyW'));step(seat,.7);assert.equal(seat.player.surface,'train
 const diagonal=isolated(),straight=isolated();Object.assign(diagonal.player,{x:-6,z:.35});Object.assign(straight.player,{x:-6,z:.35});step(diagonal,.2,keys('KeyD','KeyW'));step(straight,.2,keys('KeyD'));
 assert.ok(Math.abs(Math.hypot(diagonal.player.x+6,diagonal.player.z-.35)-(straight.player.x+6))<.02,'diagonal speed is normalized');
 const bag=isolated();for(let i=0;i<120;i++)bag.update(1/120,keys('KeyD'),true);assert.equal(bag.player.x,-15.475);
-const fight=createSimulation({stationZombies:false});Object.assign(fight.player,{x:0,z:-6,angle:Math.PI/2});Object.assign(fight.zombie,{x:1.1,z:-6,region:'station'});
+const fight=createSimulation({stationZombies:false});Object.assign(fight.player,{x:0,z:-6,angle:Math.PI/2});Object.assign(fight.zombie,{x:1.1,z:-6,region:'station',section:'before-gate'});
 for(let i=0;i<20;i++){assert.equal(fight.attack(),true);step(fight,.7);if(fight.zombie.hp>0)Object.assign(fight.zombie,{x:fight.player.x+1.1,z:-6,attack:0});}
 assert.equal(fight.zombie.hp,0);assert.equal(fight.hits,20);
 const corpse={x:fight.zombie.x,y:fight.zombie.y,z:fight.zombie.z};step(fight,15);
@@ -49,7 +49,7 @@ for(const k of ['x','y','z'])assert.equal(fight.zombie[k],corpse[k],'corpse stay
 assert.equal(fight.zombie.corpseRemoved,false);fight.reset();assert.equal(fight.zombie.hp,100);
 const chase=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(chase.player,{x:12,z:-6});Object.assign(chase.zombie,{x:12,z:-2});
 step(chase,5);assert.equal(chase.zombie.dormant,true);assert.equal(chase.zombie.z,-2,'train zombie stays asleep inside the unlocked carriage');
-const pursuit=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(pursuit.player,{x:42.5,z:-13.5});Object.assign(pursuit.zombie,{x:42.5,z:-11.5,region:'station'});step(pursuit,.1);
+const pursuit=createSimulation({doorsLocked:false,stationZombies:false});Object.assign(pursuit.player,{x:42.5,z:-13.5});Object.assign(pursuit.zombie,{x:42.5,z:-11.5,region:'station',section:'before-gate'});step(pursuit,.1);
 Object.assign(pursuit.player,{x:42.5,z:-24.5,y:4.3,surface:'landing'});step(pursuit,30);
 assert.ok(pursuit.zombie.z<-23,'an alerted zombie follows the same escalator geometry');
 assert.ok(LEVEL.columns.every(c=>!canOccupy({y:.3,grounded:true},c.x,c.z)));
@@ -64,4 +64,4 @@ assert.equal(visibilityAt(0,TRAIN.rear-3,near),0,'peeking has limited depth');
 assert.equal(visibilityAt(0,TRAIN.rear-.7,center),0,'moving away hides the exterior again');
 const outside={x:0,z:TRAIN.rear-2};assert.equal(roomAt(outside.x,outside.z),'station');
 assert.equal(visibilityAt(0,0,outside),0,'crossing a doorway changes the current room symmetrically');
-console.log('PASS: outside-only debris, permanent blocked exits, third-door route, both stationary escalator lanes, upper barrier, pursuit, combat and room-local visibility.');
+console.log('PASS: outside-only debris, permanent blocked exits, third-door route, directional escalator lanes, upper barrier, pursuit, combat and room-local visibility.');

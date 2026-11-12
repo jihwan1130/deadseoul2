@@ -27,9 +27,9 @@ step(1);assert.equal(s.zombie.departed,false,'ceiling lights alone do not dismis
 s.toggleFlashlight();step(2);assert.equal(s.tutorial.phase,'hide');assert.equal(s.zombie.departed,false);
 s.toggleFlashlight();step(.1);assert.equal(s.tutorial.phase,'lights','turning a light back on interrupts hiding');
 s.toggleFlashlight();step(BLACKOUT_SEARCH.duration+.2);assert.equal(s.zombie.departed,true);assert.equal(s.zombie.corpseRemoved,false);assert.equal(s.zombie.hp,100,'zombie remains alive in the first carriage');
-assert.equal(s.tutorial.phase,'relight');assert.equal(s.searchCorpse(),false);
+assert.equal(s.tutorial.phase,'search-tool');assert.equal(s.tutorial.dialogue.text,'의자 아래를 잘 찾아보자.');assert.equal(s.searchCorpse(),false);
 s.toggleFlashlight();step(.1);assert.equal(s.tutorial.phase,'search-tool');assert.match(s.tutorial.dialogue.text,/C키/);
-aisle(6.1);step(.02);assert.equal(s.tutorial.phase,'search-tool');assert.match(s.tutorial.dialogue.text,/비상탈출 용품/);
+aisle(6.1);step(.02);assert.equal(s.tutorial.phase,'search-tool');
 aisle(ESCAPE_TOOL.x);travel('KeyW',()=>s.player.z<=-1.3);assert.equal(s.interact(),true);
 assert.equal(s.inventory.crowbar,1);assert.equal(s.player.weapon,null);assert.equal(s.useItem('crowbar'),false);assert.match(s.tutorial.dialogue.text,/문을 열/);
 assert.equal(s.discardItem('crowbar'),false,'unique escape tool cannot be lost before opening the door');
@@ -37,4 +37,4 @@ aisle(12);travel('KeyW',()=>s.player.z<=-2.6);assert.equal(s.interact(),true);as
 step(PRY_DURATION+.1);assert.equal(s.player.prying,false);assert.equal(s.player.weapon,null);assert.equal(s.isDoorLocked(12),false);assert.equal(s.tutorial.phase,'complete');
 const audio=s.drainEvents();assert.ok(audio.some(e=>e.type==='step'));assert.ok(audio.some(e=>e.type==='zombie-step'));assert.ok(audio.some(e=>e.type==='zombie-groan'||e.type==='zombie-roar'));
 s.reset();assert.equal(s.tutorial.phase,'notice');assert.equal(s.player.hasFlashlight,false);assert.equal(s.trainPower,true);assert.equal(s.zombie.departed,false);
-console.log('PASS: complete train tutorial through real movement: gates, flashlight, frozen encounter, retreat, E light switch, sustained blackout, live zombie departure, relight, tool, E door and reset.');
+console.log('PASS: complete train tutorial through real movement: gates, flashlight, frozen encounter, retreat, E light switch, sustained blackout, live zombie departure, optional relight, tool, E door and reset.');

@@ -70,7 +70,7 @@ async function main(){
         if(p.x<x)await travel('KeyD',s=>s.player.x>=x,'walk east');else await travel('KeyA',s=>s.player.x<=x,'walk west');
       };
       await evaluate("window.__speechCalls=0;if(window.speechSynthesis)speechSynthesis.speak=()=>window.__speechCalls++;");
-      await evaluate("document.getElementById('start').click()");
+      await evaluate("document.getElementById('start-third-person').click()");
       if(process.argv.includes('--impact-fix')){
         const before=(await state()).introTime;await press('Space');assert.ok((await state()).introTime<before+1,'Space does not skip dialogue');
         await press('Escape');assert.equal((await state()).mode,'intro','native Escape does not skip the cinematic');
@@ -249,7 +249,7 @@ async function main(){
     assert.equal(await evaluate("(()=>{const b=document.getElementById('title-settings').getBoundingClientRect();return b.bottom<innerHeight-20&&b.right<innerWidth;})()"),true,'mobile title menu fits in the viewport');
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});await delay(100);
     if(process.argv.includes('--ui-only')){assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'ui-results.json'),JSON.stringify({passed:true,changedPixels:changed,titleBefore:titleBefore.presentation,titleAfter:titleAfter.presentation,errors,failed},null,2));console.log('PASS: illustrated title, sprite motion, motion setting, dialogs, keyboard handling and mobile layout.');return;}
-    await evaluate("document.getElementById('start').click()");
+    await evaluate("document.getElementById('start-third-person').click()");
     await until(s=>s.mode==='intro'&&s.introTime>.3,'original cinematic');
     if(process.argv.includes('--minimal-ui')){
       assert.equal(await evaluate("document.querySelector('#loading,.cinema-top,.cinema-bottom,#chapter,#location,#timecode,#transition-text')===null"),true);

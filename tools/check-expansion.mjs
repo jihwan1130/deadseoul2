@@ -12,7 +12,7 @@ s.jump();step(1.1,keys('KeyW'));assert.ok(s.player.z> -33.77,'jump cannot bypass
 const closedLocks=new Set([-12,0,'ticket-gate','exit-one']);
 assert.equal(canOccupy({y:4.3,grounded:true},35,-34.1,closedLocks),false,'closed test lanes are not bypasses');
 assert.equal(canOccupy({y:4.3,grounded:true},0,-30,closedLocks),false,'central yellow core is solid');
-travel('KeyS',p=>p.z>=-26.85);travel('KeyA',p=>p.x<=32.4);assert.match(s.interactionHint,/유실물함/);
+travel('KeyS',p=>p.z>=-26.85);travel('KeyA',p=>p.x<=32.4);assert.match(s.interactionHint,/교통카드/);
 s.interact();assert.equal(s.inventory.transitCard,1);s.interact();assert.equal(s.inventory.transitCard,1,'card is unique');
 assert.equal(s.discardItem('transitCard'),false);assert.equal(s.useItem('transitCard'),false);assert.equal(s.inventory.transitCard,1);
 travel('KeyD',p=>p.x>=41.2);travel('KeyW',p=>p.z<=-33.5);s.interact();assert.equal(s.stationProgress.ticketGate.open,false);
@@ -26,11 +26,7 @@ for(const shop of SHOPS){
   const {moveActor}=await import('../world-3d.mjs');moveActor(actor,0,-front*1.4,false);
   assert.ok((actor.z-z)*front<-.6,`${shop.name} has a real walkable doorway`);
 }
-// Visit both blocked branches all the way to their raised landings, then return.
-travel('KeyA',p=>p.x<=-18);travel('KeyW',p=>p.z<=-46.1);travel('KeyA',p=>p.x<=-27.7);
-assert.equal(s.player.y,7.3);s.interact();assert.match(s.drainEvents().at(-1).text,/2번 출구.*봉쇄/);step(2,keys('KeyA'));assert.ok(s.player.x> -28.7);
-travel('KeyD',p=>p.x>=-18);travel('KeyS',p=>p.z>=-42.1);travel('KeyD',p=>p.x>=40.4);travel('KeyW',p=>p.z<=-57.7);
-assert.equal(s.player.y,7.3);s.interact();assert.match(s.drainEvents().at(-1).text,/3번 출구.*봉쇄/);step(2,keys('KeyW'));assert.ok(s.player.z> -58.8);
+// Fatal fake branches and their checkpoints are covered by check-station-rules.
 travel('KeyS',p=>p.z>=-42.1);travel('KeyA',p=>p.x<=-15.5);travel('KeyS',p=>p.z>=-18.06);
 assert.equal(s.player.y,8.3);assert.equal(s.stationProgress.stationEscaped,false);assert.ok(s.ending,'summit starts cinematic automatically');
 assert.equal(s.interactionHint,'');assert.equal(s.interact(),false);step(31.6,keys('KeyW','KeyA','Space'));
@@ -42,4 +38,4 @@ for(const f of EXIT_BRANCHES){
 }
 assert.ok(!LEVEL.solids.some(w=>w.id==='upper-boundary'),'old upper barrier was removed');
 s.reset();assert.equal(s.stationProgress.ticketGate.open,false);assert.equal(s.stationProgress.stationEscaped,false);assert.deepEqual(s.inventory,{});
-console.log('PASS: full B2→B1→exit route, no-card and jump blocking, unique reusable card, animated gate, glass shop doors, both blocked stair branches, three stair axes, final door and escape, reset, no added zombies.');
+console.log('PASS: full B2→B1→exit route, no-card and jump blocking, unique reusable card, animated gate, glass shop doors, three stair axes, final door and escape, reset, no added zombies.');

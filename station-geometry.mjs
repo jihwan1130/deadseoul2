@@ -29,6 +29,7 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
   }
   // Raised tactile marks never become a physical barrier at the open exit.
   box(root,75,.025,.3,14,.326,-4.42,yellow);
+  for(const x of [-6,31])box(root,.12,.018,7.8,x,.322,-8,material('#235f79'));
   for(let x=-23.3;x<51.5;x+=.35)for(const z of [-4.48,-4.35])box(root,.065,.02,.05,x,.35,z,yellow);
   // A sliding screen gate is coupled to the existing third carriage door.
   const gate=group(true);gate.position.x=12;
@@ -60,7 +61,7 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
   box(machine,.6,.18,.035,VENDING.x,.73,VENDING.z+.48,edge);
   mountSign('음료',VENDING.x,2.4,VENDING.z+.49,.8,.24);
   mountSign('서울 · SEOUL  /  에스컬레이터 →',20,3.3,-11.9,6,.42);
-  mountSign('좌측 하행 / 우측 상행 · 운행 중지',40.4,3.25,-12.16,6.5,.4);
+  mountSign('좌측 하행 / 우측 상행 · 운행 중',40.4,3.25,-12.16,6.5,.4);
   mountSign('B1 개찰구 ↑',40.4,6.15,-26.05,5,.48,'#c7dcad');
   for(const lane of ESCALATORS.lanes){
     for(let i=0;i<32;i++){
@@ -70,7 +71,7 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
       box(root,lane.w,.018,.035,lane.centerX,top+.012,z+run*.43,yellow);
       for(let j=0;j<7;j++)box(root,.018,.012,run*.86,lane.x+.2+j*.43,top+.01,z,edge);
     }
-    mountSign(lane.sign+' · 정지',lane.centerX,1.15,-13.5,1.6,.27);
+    mountSign(lane.sign+' · 운행 중',lane.centerX,1.15,-13.5,1.6,.27);
   }
   const angle=Math.atan(.5),runLength=Math.hypot(8,4);
   for(const rail of ESCALATORS.rails){
@@ -89,5 +90,17 @@ export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,
   // A ceiling over the rising connector, also using local cutaway groups.
   for(const [y,z,d] of [[4.05,-13.6,3],[8.05,-24.6,3]]){const g=group();box(g,8,.12,d,40.4,y,z,upper);}
   const roof=group(),roofSlope=box(roof,8,.12,runLength,40.4,6.05,-19.1,upper);roofSlope.rotation.x=angle;
-  return{gatePanels,rubbleNodes};
+  // Moving step-edge strips communicate belt direction without adding colliders.
+  const movingEdges=ESCALATORS.lanes.map(lane=>{
+    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(lane.w,.025,.045),yellow,24);
+    mesh.userData.fade=true;root.add(mesh);return{mesh,lane};
+  });
+  const transform=new THREE.Matrix4();
+  function animateEscalators(time){
+    for(const {mesh,lane} of movingEdges)for(let i=0;i<24;i++){
+      const direction=lane.id==='escalator-down'?-1:1,t=((i/24+direction*time*.19)%1+1)%1;
+      transform.makeTranslation(lane.centerX,.34+t*4,-15.1-t*8);mesh.setMatrixAt(i,transform);mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
+  animateEscalators(0);return{gatePanels,rubbleNodes,animateEscalators};
 }

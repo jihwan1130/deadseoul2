@@ -47,7 +47,7 @@ async function main(){
     if(msg.method==='Network.loadingFailed')failed.push(msg.params);
     if(msg.method==='Network.responseReceived'&&msg.params.response.status>=400&&!msg.params.response.url.endsWith('/favicon.ico'))failed.push(msg.params.response);
   };
-  const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(new Error('CDP timeout: '+method));},15000);pending.set(id,{resolve:r=>{clearTimeout(timer);resolve(r);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({id,method,params}));});
+  const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(new Error('CDP timeout: '+method));},method==='Page.captureScreenshot'?60000:15000);pending.set(id,{resolve:r=>{clearTimeout(timer);resolve(r);},reject:e=>{clearTimeout(timer);reject(e);}});ws.send(JSON.stringify({id,method,params}));});
   const evaluate=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw new Error(JSON.stringify(r.exceptionDetails));return r.result.value;};
   const state=()=>evaluate('window.DEAD_SEOUL?.snapshot()');
   async function until(test,label,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){const s=await state();if(test(s))return s;await delay(100);}throw new Error('Timed out: '+label+' '+JSON.stringify(await state()));}
@@ -60,11 +60,12 @@ async function main(){
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
     await until(s=>s?.ready,'ready',60000);await screenshot('01-title-first-person-button');
-    const boxes=await evaluate("['start','start-first-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
+    const boxes=await evaluate("['start','start-third-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
     for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].y>boxes[i-1].bottom,'four menu buttons do not overlap');
-    await evaluate("document.getElementById('start-first-person').click()");
+    await evaluate("document.getElementById('start').click()");
     let s=await until(s=>s.mode==='game'&&s.time>1.8,'first-person wake-up');
     assert.equal(s.perspective,'first');assert.equal(s.camera.mode,'first-person');assert.equal(s.firstPerson.avatarVisible,false);
+    assert.equal(s.switchWaypoint.kind,'notice');assert.equal(s.itemMarkers,0);
     assert.ok(Math.hypot(s.camera.x-s.player.x,s.camera.z-s.player.z)<.001);await screenshot('02-first-person-wakeup');
     const initialX=s.player.x;await hold('KeyW',s=>s.player.x>initialX+.6,'look-relative WASD');
     const yaw=s.firstPerson.yaw;
@@ -83,8 +84,9 @@ async function main(){
     await press('KeyB');assert.equal((await state()).paused,true);await press('KeyB');assert.equal((await state()).paused,false);
     await aim(Math.PI/2);
     await evaluate("Object.assign(__fpsSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','first-person notice');await press('Space');
+    await until(s=>s.switchWaypoint?.kind==='flashlight','flashlight direction arrow');
     await evaluate("Object.assign(__fpsSim.player,{x:-6,z:-1.3})");await press('KeyE');await until(s=>s.player.hasFlashlight,'first-person flashlight');
-    await screenshot('03-first-person-flashlight');assert.equal((await state()).firstPerson.equipment.flashlight,true);
+    await screenshot('03-first-person-flashlight');s=await state();assert.equal(s.firstPerson.equipment.flashlight,false);assert.equal(s.firstPerson.equipment.hands,0);assert.ok(s.flashlight.intensity>0,'beam remains on without hands or torch');
     await press('KeyC');await until(s=>s.camera.y-s.player.y<1.13,'crouch eye height');await press('KeyC');
     // Advance authored encounter and blackout beats; keep the real tutorial.
     await evaluate(`(async()=>{const s=__fpsSim,p=s.player,k=new Set();const {TRAIN_SWITCH,PRY_DURATION}=await import('/world-3d.mjs');const {BLACKOUT_SEARCH}=await import('/train-tutorial.mjs');
@@ -95,6 +97,29 @@ async function main(){
     await aim(Math.PI);await press('KeyE');await until(s=>s.player.prying,'first-person door prying');
     await screenshot('04-first-person-door-tools');assert.equal((await state()).firstPerson.equipment.crowbar,true);
     assert.equal((await state()).crowbar.pryVisible,false,'only the first-person tool is drawn at the door');
+    if(process.argv.includes('--station-rules')){
+      await until(s=>s.progress.escaped,'door opens');
+      await evaluate("__fpsSim.zombies.forEach(z=>{z.hp=0;z.corpseRemoved=true});Object.assign(__fpsSim.player,{x:0,z:-10.35,y:.3,surface:'platform'})");
+      await until(s=>s.section==='before-gate','B2 section');await press('KeyE');await until(s=>!!s.player.hidden,'hide in box');
+      await screenshot('rules-01-hiding');await press('KeyE');await until(s=>!s.player.hidden,'leave box');
+      await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'unique card');
+      await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'tag card');
+      assert.equal((await state()).itemMarkers,0);assert.deepEqual((await state()).recipes,[]);
+      await evaluate("Object.assign(__fpsSim.player,{x:-27.7,z:-46.2,y:7.3,surface:'exit-two-landing'})");
+      await until(s=>s.mode==='over'&&s.death?.reason==='fake-exit','fatal fake exit');
+      assert.equal(await evaluate("document.getElementById('death-return').textContent.includes('개찰구 앞')"),true);
+      await screenshot('rules-02-fake-exit');await evaluate("document.getElementById('retry').click()");
+      s=await until(s=>s.mode==='game'&&s.checkpoint.respawns>0,'gate-front respawn');assert.equal(s.player.x,41.2);assert.ok(Math.abs(s.player.z+32.7)<.01);
+      await screenshot('rules-03-gate-respawn');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+      await press('KeyB');await evaluate("document.getElementById('back-title').click()");await until(s=>s.mode==='title','return to title');
+      assert.equal(await evaluate("document.getElementById('start-third-person').textContent"),'3인칭 모드');
+      await evaluate("document.getElementById('start-third-person').click()");await until(s=>s.mode==='intro','separate third-person intro');await press('KeyB');
+      s=await until(s=>s.mode==='game'&&s.time>1,'third-person mode');assert.equal(s.perspective,'third');assert.equal(s.camera.mode,'quarter');await screenshot('rules-04-third-person-mode');
+      await press('KeyB');await evaluate("document.getElementById('back-title').click()");await until(s=>s.mode==='title','return from third-person');
+      await evaluate("document.getElementById('start').click()");s=await until(s=>s.mode==='game'&&s.time>1,'default remains first-person');assert.equal(s.perspective,'first');
+      await fs.writeFile(path.join(out,'station-rules-results.json'),JSON.stringify({passed:true,checks:['notice arrow','flashlight arrow','zero item rings','no FPS hands or torch','working flashlight beam','hiding toggle','card gate','fake-exit UI death','gate-front respawn'],errors,failed},null,2));
+      console.log('PASS: actual WebGL arrows, no hands/torch or item rings, beam, hiding, card, fake-exit death UI and gate-front respawn.');return;
+    }
     if(process.argv.includes('--tools-only')){assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);console.log('PASS: first-person controls, panels, flashlight and single door tool.');return;}
     await until(s=>s.progress.escaped,'door opens',30000);
     await key('ShiftLeft');await hold('KeyW',s=>s.player.z<=-7.8,'leave train');
@@ -111,7 +136,7 @@ async function main(){
     await until(s=>s.ending?.elapsed>=24,'shared zombie gather',90000);await screenshot('08-shared-ending-gather');
     await until(s=>s.ending?.complete,'ending complete',60000);assert.match(await evaluate("document.getElementById('ending-finish').textContent"),/EARLY ACCESS 종료/);
     await evaluate("document.getElementById('ending-title').click()");await until(s=>s.mode==='title','title');
-    await evaluate("document.getElementById('start-first-person').click()");await until(s=>s.mode==='game'&&s.time>1,'FPS restart');
+    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='game'&&s.time>1,'FPS restart');
     await evaluate("Object.assign(__fpsSim.zombie,{x:__fpsSim.player.x+.3,z:__fpsSim.player.z,tutorialActive:true,hp:100,leap:null,stunLeft:0,wakeDelay:0})");
     await until(s=>s.mode==='over','FPS death');assert.equal((await state()).camera.mode,'first-person');
     await until(s=>s.mode==='game'&&s.player.hp===100,'FPS automatic respawn',30000);assert.equal((await state()).perspective,'first');
@@ -119,7 +144,7 @@ async function main(){
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await delay(200);await screenshot('09-mobile-title');
     assert.equal(await evaluate("document.getElementById('title-settings').getBoundingClientRect().bottom<innerHeight"),true);
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
-    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','ordinary start retains intro');await press('KeyB');
+    await evaluate("document.getElementById('start-third-person').click()");await until(s=>s.mode==='intro','ordinary start retains intro');await press('KeyB');
     await until(s=>s.mode==='game'&&s.time>1,'ordinary game');assert.equal((await state()).perspective,'third');assert.equal((await state()).camera.mode,'quarter');
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
     await fs.writeFile(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['title menu','mouse look','WASD','pointer lock and panels','flashlight','crouch','door tools','complete B2-B1-exit route','same ending','FPS respawn','ordinary mode'],errors,failed},null,2));

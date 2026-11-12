@@ -22,14 +22,16 @@ export function createFirstPersonView({THREE,flashlight,crowbar,spear}){
   }
   let visible=false;
   return{get visible(){return visible;},snapshot(){return{visible,hands:hands.filter(h=>h.visible).length,flashlight:torch.visible,crowbar:bar.visible,spear:point.visible};},render(renderer,player,frame,{light=1,opening=null}={}){
-    visible=player.hp>0;if(!visible)return {calls:0,triangles:0};
+    torch.visible=false;hands.forEach(h=>h.visible=false);
+    bar.visible=player.hp>0&&(player.weapon==='crowbar'||!!opening);point.visible=player.hp>0&&(player.weapon==='woodSpear'||player.weapon==='scrapSpear');
+    visible=bar.visible||point.visible;
+    if(!visible)return {calls:0,triangles:0};
     camera.fov=frame.fov;camera.updateProjectionMatrix();
     ambient.intensity=.08+1.35*light;key.intensity=.06+1.8*light;
     const swing=player.attack>0?Math.sin(Math.min(1,player.attack/.6)*Math.PI):0;
     const pry=opening?Math.sin(opening.progress*Math.PI*8)*.07:0;
     root.position.set(0,player.moving?Math.cos(player.gait*Math.PI*2)*.009:0,0);root.rotation.z=player.moving?Math.sin(player.gait*Math.PI*2)*.012:0;
-    torch.visible=player.hasFlashlight;bar.visible=player.weapon==='crowbar'||!!opening;point.visible=player.weapon==='woodSpear'||player.weapon==='scrapSpear';
-    hands[0].visible=!!player.hasFlashlight;hands[1].visible=bar.visible||point.visible||player.attack>0;
+    bar.visible=player.weapon==='crowbar'||!!opening;point.visible=player.weapon==='woodSpear'||player.weapon==='scrapSpear';
     torch.position.set(-.23,-.28,-.5);torch.rotation.set(-.08,Math.PI,-.12);
     lensMaterials.forEach(m=>m.emissiveIntensity=player.flashlightOn!==false?1.6:0);
     bar.position.set(.24-swing*.22,-.35+pry,-.54-swing*.2);bar.rotation.set(-.2-swing*.9,0,-.28+swing*.7);

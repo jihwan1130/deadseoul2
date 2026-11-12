@@ -2,6 +2,7 @@ export const FLASHLIGHT=Object.freeze({x:-6,z:-2.76,scale:.4});
 export const ESCAPE_TOOL=Object.freeze({x:14,z:-2.76});
 export const TRAIN_SWITCH=Object.freeze({x:17.15,z:-3.15,y:1.55,reach:2.15});
 export const BLACKOUT_SEARCH=Object.freeze({linger:1,duration:2.5});
+export const TUTORIAL_CHASE_SPEED=1.65;
 export const EMERGENCY_NOTICE='비상 정차 등으로 출입문이 열리지 않을 경우, 객실 의자 아래에 비치된 손전등과 비상 탈출 도구를 찾아 이용해 주시기 바랍니다. 주변의 안전을 확인한 후 침착하게 행동해 주십시오.';
 
 // The train opening is a one-way story. Later station systems remain independent.
@@ -37,10 +38,10 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
       }
     }else if(zombie.stunLeft>0){
       zombie.stunLeft=Math.max(0,zombie.stunLeft-dt);zombie.moving=false;zombie.speed=0;
-      if(!zombie.stunLeft)zombie.chaseSpeed=3.6;
+      if(!zombie.stunLeft)zombie.chaseSpeed=TUTORIAL_CHASE_SPEED;
     }
     if(phase==='explore'&&player.x>=6){
-      phase='encounter';zombie.tutorialActive=true;zombie.hasSeenPlayer=true;zombie.alerted=true;zombie.chaseSpeed=1.65;
+      phase='encounter';zombie.tutorialActive=true;zombie.hasSeenPlayer=true;zombie.alerted=true;zombie.chaseSpeed=TUTORIAL_CHASE_SPEED;
       say('대체 저건 뭐야… 일단 도망치자!',{blocking:true,duration:4,next:'flee'});freeze();return true;
     }
     if(phase==='flee'&&player.x<=-8.5){
@@ -64,9 +65,9 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
         dialogue=null;
         if(!trainPower&&player.flashlightOn)warnFlashlight();
       }else if((hideTime+=dt)>=BLACKOUT_SEARCH.duration){
-        phase='relight';escapedThreat=true;zombie.departed=true;zombie.corpseRemoved=false;
+        phase='search-tool';escapedThreat=true;zombie.departed=true;zombie.corpseRemoved=false;
         zombie.attack=0;zombie.alerted=false;
-        say('…발소리가 멀어졌다. 후레쉬를 다시 켜 보자.');
+        say('의자 아래를 잘 찾아보자.');
       }else{
         const leg=hideTime<BLACKOUT_SEARCH.linger?0:1;
         if(leg!==searchLeg){
@@ -78,7 +79,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
         }
       }
     }
-    if(phase==='relight'&&player.flashlightOn){phase='return-third';if(!crouchHintShown){crouchHintShown=true;say('C키를 눌러 조용히 움직여보자.',{duration:6});}}
+    if(escapedThreat&&player.flashlightOn&&!crouchHintShown){crouchHintShown=true;say('C키를 눌러 조용히 움직여보자.',{duration:6});}
     if(phase==='return-third'&&player.x>=6){
       phase='search-tool';
       if(dialogue?.text==='C키를 눌러 조용히 움직여보자.')toolHintPending=true;
@@ -112,6 +113,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     save(){return{phase,trainPower,dialogue,serial,guardCooldown,hideTime,searchOrigin,searchLeg,flashlightWarningShown,escapedThreat,crouchHintShown,blackout,toolHintPending};},
     restore(saved){({phase,trainPower,dialogue,serial,guardCooldown,hideTime,searchOrigin,searchLeg,flashlightWarningShown,escapedThreat,crouchHintShown,blackout,toolHintPending}=saved);},
     get canEscape(){return escapedThreat;},
+    get darkSafe(){return escapedThreat&&!trainPower&&!player.flashlightOn;},
     get canSearchTool(){return phase==='search-tool';},
     get phase(){return phase;},get trainPower(){return trainPower;},
     get blocking(){return !!dialogue?.blocking;},

@@ -1,6 +1,7 @@
 // Coordinates are world coordinates, shared by navigation, interaction and meshes.
 import {UPPER_LANDING,ESCALATORS,SCREEN_SEGMENTS,SCREEN_Z} from './station-layout.mjs';
 import {EXPANSION_POINTS,SHOPS} from './station-expansion.mjs';
+import {HIDING_SPOTS} from './station-rules.mjs';
 export const ARCHIVED_CONCOURSE=Object.freeze({x:-52,z:-45.25,w:104,d:28,y:2.8});
 export const CONCOURSE=UPPER_LANDING;
 export const STORE=Object.freeze({x:-33,z:-40,w:20,d:15,doorX:-23,doorZ:-25});
@@ -38,16 +39,9 @@ add('drinking-tap','비상 식수대','tap',10,-27,{water:1},{text:'비상 저�
 add('station-record','역무실 상황 기록','sign',0,-41.7,{}, {w:2.3,text:'승강장 통제 중. 대합실의 상점과 정비 자재를 활용해 생존 장비를 마련하라.'});
 // Original hall content stays available for the future upper-floor module.
 export const ARCHIVED_INTERACTABLES=Object.freeze(points.map(p=>Object.freeze(p)));
-const activeIds=['store-shelf-0-0','store-shelf-0-1','store-shelf-0-2','store-shelf-0-3',
-  'store-fridge-water','store-fridge-cola','store-counter','store-stock','locker-0','maintenance-1',
-  'medical-0','drinking-tap','hall-power','station-record'];
-const activeX=[-20,-15,-10,-5,0,5,10,15,20,25,30,34,47,50];
-export const INTERACTABLES=Object.freeze([...activeIds.map((id,i)=>Object.freeze({
-  ...points.find(p=>p.id===id),x:activeX[i],z:-11.55,y:.3,zone:'platform',
-  ...(id==='locker-0'?{loot:{wood:4,tape:2}}:{}),
-  ...(id==='hall-power'?{name:'승강장 배전반',text:'승강장 동쪽 구간의 비상 조명을 전환했다.'}:{}),
-  ...(id==='station-record'?{text:'오른쪽 끝의 멈춘 에스컬레이터로 이동하세요. V를 누르면 시야가 90도씩 회전합니다.'}:{}),
-})),...EXPANSION_POINTS]);
+// Only the unique card and explicit hiding furniture can be interacted with.
+export const INTERACTABLES=Object.freeze([EXPANSION_POINTS.find(p=>p.id==='b1-card-box'),...HIDING_SPOTS]);
+export const STATION_FURNITURE=Object.freeze([...INTERACTABLES,...EXPANSION_POINTS.filter(p=>p.id!=='b1-card-box').map(p=>Object.freeze({...p,loot:{},decorative:true}))]);
 // Room walls are cut away visually above waist height; collision remains full height.
 export const ARCHIVED_HALL_SOLIDS=Object.freeze([
   {id:'hall-wall',x:0,z:-45.25,w:104,d:.25,top:6.6,bottom:2.8},

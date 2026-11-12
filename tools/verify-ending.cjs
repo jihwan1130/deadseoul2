@@ -55,7 +55,7 @@ async function main(){
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
     await until(s=>s?.ready,'ready',60000);
-    await evaluate("document.getElementById('start').click()");
+    await evaluate("document.getElementById('start-third-person').click()");
     await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB'}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB'}))");
     await until(s=>s?.mode==='game'&&s.time>2,'game');
     await evaluate("Object.assign(__endingSim.player,{x:-10,y:.3,z:0});Object.assign(__endingSim.zombie,{x:10,y:.3,z:0})");

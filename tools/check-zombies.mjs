@@ -23,28 +23,28 @@ Object.assign(s.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});s.interact();s.zombie.hp=0
 step(s,PRY_DURATION+.1);
 assert.equal(s.isDoorLocked(12),false);
 assert.ok(s.zombies.filter(z=>z.region==='station').every(z=>!z.alerted),'station crowd does not flood the train during the opening');
-step(s,.8,keys('KeyW'));
+step(s,.8,keys('KeyW'));Object.assign(s.player,{x:32,z:-8});step(s,.1);
 assert.ok(s.player.z<TRAIN.rear-.5);
 assert.ok(s.zombies.some(z=>z.region==='station'&&z.alerted),'an explicitly enabled nearby test enemy notices arrival');
-Object.assign(s.player,{x:14,z:-4.5});const previous=s.zombies.map(z=>({x:z.x,z:z.z}));step(s,.5);
+Object.assign(s.player,{x:32,z:-7});const previous=s.zombies.map(z=>({x:z.x,z:z.z}));step(s,.5);
 assert.ok(s.zombies.filter((z,i)=>z.region==='station'&&Math.hypot(z.x-previous[i].x,z.z-previous[i].z)>.1).length>=2,'independent enemies pursue');
 assert.notEqual(s.zombies[3].path,s.zombies[4].path,'navigation state is not shared');
 
 const fight=createSimulation({stationZombies:true});Object.assign(fight.player,{x:CROWBAR.x,z:CROWBAR.z+1.2});fight.interact();Object.assign(fight.player,{x:0,z:0,angle:Math.PI/2});
 for(const z of fight.zombies)Object.assign(z,{x:21,z:-10,hurt:10});
-Object.assign(fight.zombies[1],{x:2.25,z:-.2});Object.assign(fight.zombies[2],{x:2.25,z:.2});
+Object.assign(fight.zombies[1],{x:2.25,z:-.2,section:'train'});Object.assign(fight.zombies[2],{x:2.25,z:.2,section:'train'});
 fight.attack();step(fight,.65);
 assert.equal(fight.zombies[1].hp,75);assert.equal(fight.zombies[2].hp,75,'a crowbar sweep can catch adjacent enemies');
 assert.equal(fight.hits,2,'a swing cannot hit the same target repeatedly');
 assert.deepEqual(new Set(fight.drainEvents().filter(e=>e.type==='crowbar-hit').map(e=>e.targetId)),new Set([1,2]),'hit effects identify their actual victims');
-step(fight,.25);Object.assign(fight.zombies[1],{x:2.25,z:-.2});Object.assign(fight.zombies[2],{x:2.25,z:.2});
-for(let i=0;i<3;i++){Object.assign(fight.zombies[1],{x:2.25,z:-.2,hurt:10});Object.assign(fight.zombies[2],{x:2.25,z:.2,hurt:10});fight.attack();step(fight,.85);}assert.equal(fight.zombies[1].hp,0);assert.equal(fight.zombies[2].hp,0);
+step(fight,.25);Object.assign(fight.zombies[1],{x:2.25,z:-.2,section:'train'});Object.assign(fight.zombies[2],{x:2.25,z:.2,section:'train'});
+for(let i=0;i<3;i++){Object.assign(fight.zombies[1],{x:2.25,z:-.2,hurt:10,section:'train'});Object.assign(fight.zombies[2],{x:2.25,z:.2,hurt:10,section:'train'});fight.attack();step(fight,.85);}assert.equal(fight.zombies[1].hp,0);assert.equal(fight.zombies[2].hp,0);
 const corpses=fight.zombies.slice(1,3).map(z=>({x:z.x,z:z.z}));step(fight,3);
 assert.deepEqual(fight.zombies.slice(1,3).map(z=>({x:z.x,z:z.z})),corpses,'each corpse persists at its own death position');
 
 const group=createSimulation({doorsLocked:false,stationZombies:true});group.zombie.hp=0;
 Object.assign(group.player,{x:0,z:-5});
-for(const z of group.zombies.slice(1))Object.assign(z,{x:0,z:-8,alerted:true});
+for(const z of group.zombies.slice(1))Object.assign(z,{x:0,z:-8,alerted:true,section:'before-gate'});
 step(group,1);
 assert.ok(new Set(group.zombies.slice(1).map(z=>`${z.x.toFixed(2)},${z.z.toFixed(2)}`)).size>=5,'crowd separates instead of becoming one overlapping zombie');
 s.reset();assert.equal(s.zombies.length,9);assert.ok(s.zombies.every(z=>z.hp===100&&!z.alerted&&!z.corpseRemoved));

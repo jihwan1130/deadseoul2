@@ -5,25 +5,8 @@ function step(s,seconds,input=keys()){for(let t=0;t<seconds-1e-8;t+=1/120)s.upda
 function isolated(){const s=createSimulation({stationZombies:false});s.zombie.hp=0;return s;}
 function machine(){const s=isolated();Object.assign(s.player,{x:VENDING.x,z:VENDING.z+1.15,thirst:50,surface:'platform'});return s;}
 
-const s=machine();assert.match(s.interactionHint,/E.*자판기/);
-assert.equal(s.interact(),true);assert.equal(s.drinks[0].type,'cola');assert.equal(s.drinks[0].settled,false);
-assert.equal(s.player.thirst,50,'dispensing does not drink automatically');
-s.interact();assert.equal(s.drinks.length,1,'cooldown prevents repeated dispensing');
-const startY=s.drinks[0].y;step(s,.15);assert.ok(s.drinks[0].y<startY,'drink falls under gravity');
-assert.equal(s.drinks[0].settled,false);step(s,.8);
-assert.equal(s.drinks[0].settled,true);assert.equal(s.drinks[0].bounces,2);
-assert.ok(s.drainEvents().some(e=>e.type==='drink-land'),'impact has an audio event');
-assert.match(s.interactionHint,/E.*콜라.*10/);
-let before=s.player.thirst;s.interact();assert.equal(s.player.thirst,before+10);assert.equal(s.drinks.length,0);
-s.interact();assert.equal(s.drinks[0].type,'water');step(s,1);
-before=s.player.thirst;s.interact();assert.equal(s.player.thirst,before+15);assert.equal(s.drinks.length,0);
-s.interact();step(s,1);s.player.thirst=100;s.interact();assert.equal(s.drinks.length,1,'full hydration keeps the drink');
-s.player.thirst=98;s.interact();assert.equal(s.player.thirst,100,'recovery clamps to maximum');
-s.interact();step(s,1);s.player.x+=4;assert.equal(s.interact(),false,'remote drinks cannot be consumed');
-const rear=machine();rear.player.z=VENDING.z-.7;assert.equal(rear.interact(),false,'cannot use machine through its back');
-const airborne=machine();airborne.jump();assert.equal(airborne.interact(),false);
-const drain=isolated();step(drain,10);assert.ok(Math.abs(drain.player.thirst-(100-SURVIVAL.drain*10))<1e-7);
-drain.player.thirst=.001;step(drain,1);assert.equal(drain.player.thirst,0,'hydration never becomes negative');
+const s=machine();assert.equal(s.interactionHint,'');assert.equal(s.interact(),false);assert.equal(s.drinks.length,0);
+const drain=isolated();step(drain,10);assert.equal(drain.player.thirst,100);assert.equal(drain.player.hunger,100,'no supply farming loop remains');
 
 const sneak=isolated(),walk=isolated();Object.assign(sneak.player,{x:-6,z:.35});Object.assign(walk.player,{x:-6,z:.35});sneak.toggleCrouch();step(sneak,1,keys('KeyD','ShiftLeft'));step(walk,1,keys('KeyD'));
 assert.equal(sneak.player.crouching,true);assert.equal(sneak.player.running,false,'crouch takes priority over sprint');
@@ -51,4 +34,4 @@ for(const z of station.zombies)Object.assign(z,{angle:0,x:5,z:stationZ(-7)});
 station.toggleCrouch();step(station,.1);assert.ok(station.zombies.every(z=>!z.alerted),'station arrival does not bypass crouch rules');
 s.reset();assert.equal(s.player.thirst,100);assert.equal(s.player.crouching,false);assert.equal(s.drinks.length,0);assert.equal(s.vendingCooldown,0);
 assert.equal(DRINKS.cola.restore,10);assert.equal(DRINKS.water.restore,15);
-console.log('PASS: E vending, falling/bouncing drinks, cola +10 / water +15, hydration bounds and drain, toggled crouch, quiet steps, directional stealth, noise, walls, last-known search and reset.');
+console.log('PASS: no vending loot or hunger drain, toggled crouch, quiet steps, directional stealth, noise, walls, last-known search and reset.');
