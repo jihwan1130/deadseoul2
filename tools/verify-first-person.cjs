@@ -67,7 +67,7 @@ async function main(){
       await until(s=>s.mode==='game'&&s.time>.3,'FPS after opening');
       await evaluate(`(async()=>{const s=__fpsSim,k=new Set();const {NOTICE,FLASHLIGHT}=await import('/world-3d.mjs');Object.assign(s.player,NOTICE);s.interact();Object.assign(s.player,{x:FLASHLIGHT.x,z:-1.3});s.interact();Object.assign(s.player,{x:6.1,z:0});s.update(.02,k);s.advanceDialogue();s.player.x=-8.6;s.update(.02,k);s.drainEvents();})()`);
       let v=await state();assert.equal(v.switchWaypoint.kind,'switch');assert.ok(v.zombie.leaping);assert.ok(v.switchWaypoint.meters>0);await screenshot('update-light-arrow-after-leap');
-      await evaluate(`(async()=>{const s=__fpsSim,k=new Set();const {TRAIN_SWITCH,PRY_DURATION}=await import('/world-3d.mjs');const {BLACKOUT_SEARCH}=await import('/train-tutorial.mjs');for(let t=0;t<6;t+=.05)s.update(.05,k);Object.assign(s.player,{x:TRAIN_SWITCH.x,z:-1.3});s.interact();s.toggleFlashlight();for(let t=0;t<BLACKOUT_SEARCH.duration+.2;t+=.05)s.update(.05,k);Object.assign(s.player,{x:s.crowbarLocation.x,z:-1.3});s.interact();Object.assign(s.player,{x:12,z:-2.63});s.interact();for(let t=0;t<PRY_DURATION+.1;t+=.05)s.update(.05,k);Object.assign(s.player,{x:43.6,z:-26.95,y:4.3,surface:'b1-paid'});})()`);
+      await evaluate(`(async()=>{const s=__fpsSim,k=new Set();const {TRAIN_SWITCH,PRY_DURATION}=await import('/world-3d.mjs');const {BLACKOUT_SEARCH}=await import('/train-tutorial.mjs');for(let t=0;t<6;t+=.05)s.update(.05,k);Object.assign(s.player,{x:TRAIN_SWITCH.x,z:-1.3});s.interact();s.toggleFlashlight();for(let t=0;t<BLACKOUT_SEARCH.duration+.2;t+=.05)s.update(.05,k);Object.assign(s.player,{x:s.crowbarLocation.x,z:-1.3});s.interact();Object.assign(s.player,{x:12,z:-2.63});s.interact();for(let t=0;t<PRY_DURATION+.1;t+=.05)s.update(.05,k);Object.assign(s.player,{x:43.6,z:-30.25,y:4.3,surface:'b1-paid'});})()`);
       await press('KeyE');await until(s=>s.inventory.transitCard===1,'separate card pickup');assert.equal((await state()).player.hidden,null);await aim(Math.PI,-.3);await screenshot('update-card-opposite-locker');
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'gate');
       await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3});const z=__fpsSim.zombies.find(z=>z.type==='teen'&&z.section==='before-gate');Object.assign(z,{x:33,z:-26.95,hurt:0,hasSeenPlayer:true,alerted:true})");
@@ -132,7 +132,7 @@ async function main(){
       s=await state();assert.equal(s.player.z,-11.45);assert.equal(s.player.hiding.wasChased,true);assert.ok(s.camera.y-s.player.y>1.45&&s.camera.y-s.player.y<1.52);await screenshot('update-02-hiding-slit');
       await until(s=>s.player.hiding?.safe,'3.5 seconds hidden');s=await state();assert.ok(s.zombies.some(z=>z.hideSearch==='return'||z.withdrawn));
       await press('KeyE');s=await until(s=>!s.player.hidden,'safe exit');assert.equal(s.player.hp,100);
-      await evaluate("Object.assign(__fpsSim.player,{x:43.6,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'card pickup');
+      await evaluate("Object.assign(__fpsSim.player,{x:43.6,z:-30.25,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'card pickup');
       await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:34,y:4.3,z:-29,hurt:100,withdrawn:false,hasSeenPlayer:true,alerted:true})");
       await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3})");await press('KeyE');await until(s=>s.player.hiding?.progress===1,'card locker entry');assert.equal((await state()).player.hiding.wasChased,true);
       await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:32.4,y:4.3,z:-26.95,hurt:100})");await screenshot('update-03-card-locker-slit');
@@ -152,7 +152,7 @@ async function main(){
       await evaluate("__fpsSim.zombies.forEach(z=>{z.hp=0;z.corpseRemoved=true});Object.assign(__fpsSim.player,{x:0,z:-10.35,y:.3,surface:'platform'})");
       await until(s=>s.section==='before-gate','B2 section');await press('KeyE');await until(s=>!!s.player.hidden,'hide in box');
       await screenshot('rules-01-hiding');await press('KeyE');await until(s=>!s.player.hidden,'leave box');
-      await evaluate("Object.assign(__fpsSim.player,{x:43.6,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'unique card');
+      await evaluate("Object.assign(__fpsSim.player,{x:43.6,z:-30.25,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'unique card');
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'tag card');
       assert.equal((await state()).itemMarkers,0);assert.deepEqual((await state()).recipes,[]);
       await evaluate("Object.assign(__fpsSim.player,{x:-27.7,z:-46.2,y:7.3,surface:'exit-two-landing'})");
@@ -177,7 +177,7 @@ async function main(){
     await hold('KeyD',s=>s.player.x>=42.5,'B2 corridor');await screenshot('05-first-person-station');
     await hold('KeyW',s=>s.player.z<=-27,'escalator ascent');
     s=await state();assert.ok(s.player.y>4.2);assert.ok(s.camera.y>s.player.y+1.5);await screenshot('06-first-person-B1');
-    await hold('KeyD',s=>s.player.x>=43.5,'card on opposite side');await press('KeyE');await until(s=>s.stationProgress.hasCard,'card');
+    await hold('KeyD',s=>s.player.x>=43.5,'card on opposite side');await hold('KeyW',s=>s.player.z<=-30.25,'approach card');await press('KeyE');await until(s=>s.stationProgress.hasCard,'card');
     await hold('KeyA',s=>s.player.x<=41.2,'card reader');await hold('KeyW',s=>s.player.z<=-33.3,'approach gate');await press('KeyE');
     await until(s=>s.stationProgress.ticketGate.open,'card gate');await hold('KeyW',s=>s.player.z<=-42.1,'B1 public aisle');
     await hold('KeyA',s=>s.player.x<=-15.5,'find exit one');await aim(0);await hold('KeyW',s=>!!s.ending,'walk up final stairs');await key('ShiftLeft','keyUp');

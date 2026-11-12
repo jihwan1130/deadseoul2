@@ -52,7 +52,8 @@ export const EXPANSION_SOLIDS=Object.freeze([
   wall('exit-one-frame',-18.45,-15.1,3.1,.22,8.3),wall('exit-one-frame',-12.55,-15.1,3.1,.22,8.3),
   wall('exit-one',EXIT_ONE.x,EXIT_ONE.z,EXIT_ONE.w,EXIT_ONE.d,8.3),
 ].filter(w=>w.w>.001&&w.d>.001).map(Object.freeze));
-export const CARD_PICKUP=Object.freeze({id:'b1-transit-card',name:'교통카드',kind:'card',x:43.6,z:-28.1,y:4.3,w:.8,d:.5,loot:{transitCard:1},zone:'b1-paid',front:1});
+// Opposite corner of the paid lobby from the west-side hiding locker.
+export const CARD_PICKUP=Object.freeze({id:'b1-transit-card',name:'교통카드',kind:'card',x:43.6,z:-31.4,y:4.3,w:.8,d:.5,loot:{transitCard:1},zone:'b1-paid',front:1});
 export const EXPANSION_POINTS=Object.freeze([
   CARD_PICKUP,
   ...SHOPS.flatMap((s,i)=>{

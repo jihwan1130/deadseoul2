@@ -49,7 +49,7 @@ assert.equal(s.zombie.hasSeenPlayer,false,'running after departure cannot restar
 s.toggleFlashlight();Object.assign(s.zombie,{x:s.player.x-4,z:.7,retreating:true});step(s,.1);assert.equal(s.zombie.hasSeenPlayer,true,'relighting restores detection');
 s.toggleFlashlight();Object.assign(s.player,{x:ESCAPE_TOOL.x,z:-1.3});s.interact();assert.equal(s.inventory.crowbar,1,'tool can be found without forced relight');
 Object.assign(s.player,{x:12,z:-2.63});s.interact();step(s,PRY_DURATION+.1);Object.assign(s.player,{x:12,z:-5});step(s,.02);assert.match(s.tutorial.dialogue.text,/분위기.*주위를 둘러보자/);
-Object.assign(s.player,{x:CARD_PICKUP.x,z:-26.95,y:4.3,surface:'b1-paid'});s.interact();assert.equal(s.inventory.transitCard,1);
+Object.assign(s.player,{x:CARD_PICKUP.x,z:CARD_PICKUP.z+1.15,y:4.3,surface:'b1-paid'});s.interact();assert.equal(s.inventory.transitCard,1);
 Object.assign(s.player,{x:TICKET_GATE.x,z:-33,y:4.3});s.interact();step(s,.5);assert.equal(s.stationProgress.ticketGate.open,true);Object.assign(s.player,{x:41.2,z:-34.6,y:4.3});step(s,.02);assert.equal(s.tutorial.dialogue.text,'이제 역사 밖으로 나가보자.');
 for(const [n,x,z] of [[2,-27.7,-46.2],[3,40.4,-57.8]]){
   Object.assign(s.player,{x,z,y:7.3,surface:n===2?'exit-two-landing':'exit-three-landing'});step(s,.02);

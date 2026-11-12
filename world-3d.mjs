@@ -336,8 +336,13 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     player.y=h.spot.y;player.angle=(h.spot.front??1)>0?0:Math.PI;
     if(!h.safe&&h.elapsed+1e-7>=HIDE_SECONDS){
       h.safe=true;
-      for(const z of zombies)if(h.pursuers.includes(z.id)&&z.hp>0){z.hideSearch={phase:'return'};z.retreating=true;z.alerted=true;z.lastKnown={...z.home};z.path=[];z.pathTimer=0;}
-      emit('message','발소리가 멀어졌다. 이제 나가도 될 것 같다.');
+      returnPursuers(h);
+    }
+  }
+  function returnPursuers(h){
+    for(const z of zombies)if(h.pursuers.includes(z.id)&&z.hp>0&&!z.withdrawn){
+      if(z.hideSearch?.phase!=='return'){z.path=[];z.pathTimer=0;}
+      z.hideSearch={phase:'return'};z.retreating=z.alerted=true;z.hasSeenPlayer=false;z.lastKnown={...z.home};
     }
   }
   function leaveHiding(){
@@ -348,7 +353,12 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       player.hp=0;player.deadAge=0;player.moving=player.running=false;
       death={killerId:threat.id,reason:'early-hide-exit',age:0,x:player.x,y:player.y,z:player.z};
       emit('message','너무 일찍 나왔다. 아직 좀비가 밖에 있었다.');emit('death',undefined,{checkpoint:!!checkpoint,reason:'early-hide-exit'});
-    }else emit('message','조심스럽게 밖으로 나왔다.');
+    }else{
+      returnPursuers(h);
+      // Restoring the doorway position is not a fresh boundary crossing.
+      lastDeadline=deadlineAt(player);lastShop=shopAt(player);
+      emit('message','조심스럽게 밖으로 나왔다.');
+    }
     return true;
   }
   function applyBelt(a,dt){
@@ -505,11 +515,11 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     applyBelt(player,dt);
     const deadline=deadlineAt(player);
     if(!player.hidden&&deadline&&deadline!==lastDeadline){
-      for(const z of zombies)if(!z.shopId&&z.section===sectionAt(player)&&z.hp>0){z.withdrawn=false;z.hideSearch=null;z.retreating=false;z.hasSeenPlayer=true;z.alerted=true;z.lastKnown={x:player.x,z:player.z};}
+      for(const z of zombies)if(!z.shopId&&z.hideSearch?.phase!=='return'&&z.section===sectionAt(player)&&z.hp>0){z.withdrawn=false;z.hideSearch=null;z.retreating=false;z.hasSeenPlayer=true;z.alerted=true;z.lastKnown={x:player.x,z:player.z};}
     }
     lastDeadline=deadline;
     const shop=shopAt(player);
-    if(shop&&shop!==lastShop&&!player.hidden)for(const z of zombies)if(z.shopId===shop&&z.hp>0){z.shopTriggered=true;z.withdrawn=false;z.hideSearch=null;z.retreating=false;z.hasSeenPlayer=z.alerted=true;z.lastKnown={x:player.x,z:player.z};}
+    if(shop&&shop!==lastShop&&!player.hidden)for(const z of zombies)if(z.shopId===shop&&z.hideSearch?.phase!=='return'&&z.hp>0){z.shopTriggered=true;z.withdrawn=false;z.hideSearch=null;z.retreating=false;z.hasSeenPlayer=z.alerted=true;z.lastKnown={x:player.x,z:player.z};}
     lastShop=shop;
     const fake=nearBlockedExit();if(fake&&!alarm){startExitAlarm(fake);return;}
     // No food/drink farming: survival meters do not force replenishment.
@@ -604,7 +614,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     get chasing(){return !ending&&player.hp>0&&!tutorialFlow?.blocking&&zombies.some(z=>activeZombie(z)&&z.hp>0&&!z.corpseRemoved&&z.tutorialActive!==false&&z.hasSeenPlayer&&!z.retreating&&!z.leap&&!(z.stunLeft>0));},get tutorial(){return tutorialFlow?.snapshot??null;},get trainPower(){return tutorialFlow?.trainPower??true;},get crowbarLocation(){return crowbarLocation;},advanceDialogue:()=>tutorialFlow?.advance(),
     get interactionHint(){
       if(ending||alarm)return '';
-      if(player.hidden)return player.hiding.safe?player.hiding.wasChased?'E  밖으로 나오기 · 인기척이 사라졌다':'E  밖으로 나오기':'E  나가기 · 아직 밖에 인기척이 있다';
+      if(player.hidden)return 'E  밖으로 나오기';
       if(tutorialFlow){
         if(tutorialFlow.blocking)return '';
         if(opening)return '';

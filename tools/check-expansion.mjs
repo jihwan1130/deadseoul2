@@ -12,7 +12,7 @@ s.jump();step(1.1,keys('KeyW'));assert.ok(s.player.z> -33.77,'jump cannot bypass
 const closedLocks=new Set([-12,0,'ticket-gate','exit-one']);
 assert.equal(canOccupy({y:4.3,grounded:true},35,-34.1,closedLocks),false,'closed test lanes are not bypasses');
 assert.equal(canOccupy({y:4.3,grounded:true},0,-30,closedLocks),false,'central yellow core is solid');
-travel('KeyS',p=>p.z>=-26.85);travel('KeyD',p=>p.x>=43.6);assert.match(s.interactionHint,/교통카드/);
+travel('KeyS',p=>p.z>=-26.85);travel('KeyD',p=>p.x>=43.6);travel('KeyW',p=>p.z<=-30.25);assert.match(s.interactionHint,/교통카드/);
 s.interact();assert.equal(s.inventory.transitCard,1);s.interact();assert.equal(s.inventory.transitCard,1,'card is unique');assert.equal(s.player.hidden,null,'card pedestal is not a hiding place');
 assert.equal(s.discardItem('transitCard'),false);assert.equal(s.useItem('transitCard'),false);assert.equal(s.inventory.transitCard,1);
 travel('KeyA',p=>p.x<=41.2);travel('KeyW',p=>p.z<=-33.5);s.interact();assert.equal(s.stationProgress.ticketGate.open,false);
