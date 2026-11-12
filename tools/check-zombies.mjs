@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createSimulation,canOccupy,CROWBAR,TRAIN,PRY_DURATION} from '../world-3d.mjs';
 import {ZOMBIE_TYPES,STATION_ZOMBIES} from '../zombie-types.mjs';
+import {SECTION_ZOMBIES} from '../station-rules.mjs';
 const keys=(...codes)=>new Set(codes);
 function step(s,seconds,input=keys()){for(let t=0;t<seconds;t+=1/120)s.update(1/120,input);}
 const defaultGame=createSimulation();assert.equal(defaultGame.zombies.length,1,'only the authored carriage enemy is active by default');
@@ -9,8 +10,8 @@ assert.equal(defaultGame.zombies.length,1,'leaving the carriage never spawns add
 // Explicit opt-in retains the existing appearance/AI regression fixture only.
 const s=createSimulation({stationZombies:true});
 assert.equal(Object.keys(ZOMBIE_TYPES).length,6,'original plus five new looks');
-assert.equal(s.zombies.length,9,'one train enemy and eight platform enemies');
-assert.equal(new Set(s.zombies.map(z=>z.id)).size,9);
+assert.equal(s.zombies.length,1+SECTION_ZOMBIES.length,'one train enemy and the fixed station cast');
+assert.equal(new Set(s.zombies.map(z=>z.id)).size,1+SECTION_ZOMBIES.length);
 assert.equal(new Set(s.zombies.filter(z=>z.region==='station').map(z=>z.type)).size,5,'all new looks are present in the playable station');
 assert.ok(Math.max(...STATION_ZOMBIES.map(z=>z.x))-Math.min(...STATION_ZOMBIES.map(z=>z.x))>30,'enemies occupy the width of the larger map');
 for(const z of s.zombies){assert.equal(z.hp,100);assert.ok(canOccupy(z,z.x,z.z),'all spawns stand on clear supported ground');}
@@ -47,6 +48,6 @@ Object.assign(group.player,{x:0,z:-5});
 for(const z of group.zombies.slice(1))Object.assign(z,{x:0,z:-8,alerted:true,section:'before-gate'});
 step(group,1);
 assert.ok(new Set(group.zombies.slice(1).map(z=>`${z.x.toFixed(2)},${z.z.toFixed(2)}`)).size>=5,'crowd separates instead of becoming one overlapping zombie');
-s.reset();assert.equal(s.zombies.length,9);assert.ok(s.zombies.every(z=>z.hp===100&&!z.alerted&&!z.corpseRemoved));
+s.reset();assert.equal(s.zombies.length,1+SECTION_ZOMBIES.length);assert.ok(s.zombies.every(z=>z.hp===100&&!z.alerted&&!z.corpseRemoved));
 assert.equal(s.player.weapon,null);assert.ok(s.doorStates.every(d=>d.locked));
 console.log('PASS: five new variants, safe distributed spawns, station arrival detection, independent pursuit, end-grip medium range, multi-target sweeps, corpse persistence, crowd separation and reset.');

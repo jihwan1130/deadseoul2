@@ -62,7 +62,25 @@ async function main(){
     await until(s=>s?.ready,'ready',60000);await screenshot('01-title-first-person-button');
     const boxes=await evaluate("['start','start-third-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
     for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].y>boxes[i-1].bottom,'four menu buttons do not overlap');
-    await evaluate("document.getElementById('start').click()");
+    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');
+    if(process.argv.includes('--encounter-update')){
+      await until(s=>s.mode==='game'&&s.time>.3,'FPS after opening');
+      await evaluate(`(async()=>{const s=__fpsSim,k=new Set();const {NOTICE,FLASHLIGHT}=await import('/world-3d.mjs');Object.assign(s.player,NOTICE);s.interact();Object.assign(s.player,{x:FLASHLIGHT.x,z:-1.3});s.interact();Object.assign(s.player,{x:6.1,z:0});s.update(.02,k);s.advanceDialogue();s.player.x=-8.6;s.update(.02,k);s.drainEvents();})()`);
+      let v=await state();assert.equal(v.switchWaypoint.kind,'switch');assert.ok(v.zombie.leaping);assert.ok(v.switchWaypoint.meters>0);await screenshot('update-light-arrow-after-leap');
+      await evaluate(`(async()=>{const s=__fpsSim,k=new Set();const {TRAIN_SWITCH,PRY_DURATION}=await import('/world-3d.mjs');const {BLACKOUT_SEARCH}=await import('/train-tutorial.mjs');for(let t=0;t<6;t+=.05)s.update(.05,k);Object.assign(s.player,{x:TRAIN_SWITCH.x,z:-1.3});s.interact();s.toggleFlashlight();for(let t=0;t<BLACKOUT_SEARCH.duration+.2;t+=.05)s.update(.05,k);Object.assign(s.player,{x:s.crowbarLocation.x,z:-1.3});s.interact();Object.assign(s.player,{x:12,z:-2.63});s.interact();for(let t=0;t<PRY_DURATION+.1;t+=.05)s.update(.05,k);Object.assign(s.player,{x:43.6,z:-26.95,y:4.3,surface:'b1-paid'});})()`);
+      await press('KeyE');await until(s=>s.inventory.transitCard===1,'separate card pickup');assert.equal((await state()).player.hidden,null);await aim(Math.PI,-.3);await screenshot('update-card-opposite-locker');
+      await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'gate');
+      await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3});const z=__fpsSim.zombies.find(z=>z.type==='teen'&&z.section==='before-gate');Object.assign(z,{x:33,z:-26.95,hurt:0,hasSeenPlayer:true,alerted:true})");
+      await press('KeyE');await until(s=>s.player.hiding?.progress===1,'wardrobe interior');assert.ok(!/\d/.test((await state()).interactionHint));await screenshot('update-wardrobe-patrol');
+      await until(s=>s.player.hiding?.safe,'3.5 second concealment');await press('KeyE');await until(s=>!s.player.hidden,'safe exit');assert.equal((await state()).player.hp,100);
+      await evaluate("Object.assign(__fpsSim.player,{x:9.5,z:-44.6,y:4.3})");await aim(Math.PI);await screenshot('update-shop-guards');
+      v=await state();assert.ok(v.zombies.filter(z=>z.shopId).every(z=>!z.shopTriggered));
+      await evaluate("Object.assign(__fpsSim.player,{x:9.5,z:-46.2,y:4.3})");await until(s=>s.zombies.some(z=>z.shopId==='bakery'&&z.shopTriggered),'shop entry wakes guard');
+      await evaluate("Object.assign(__fpsSim.player,{x:40.4,z:-57.8,y:7.3,surface:'exit-three-landing'})");await until(s=>s.alarm?.elapsed>.5,'audible alarm before attack');assert.equal((await state()).player.hp,100);await screenshot('update-exit-alarm');
+      await until(s=>s.alarm?.elapsed>3.5&&s.player.hp>0,'horde climbs stairs');await screenshot('update-alarm-horde');
+      await until(s=>s.death?.reason==='fake-exit','horde attack',30000);assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+      console.log('PASS: FPS opening, immediate light arrow, separate card, wardrobe patrol with no timer, shop guards and alarm horde attack.');return;
+    }
     let s=await until(s=>s.mode==='game'&&s.time>1.8,'first-person wake-up');
     assert.equal(s.perspective,'first');assert.equal(s.camera.mode,'first-person');assert.equal(s.firstPerson.avatarVisible,false);
     assert.equal(s.switchWaypoint,null,'no initial location arrow');assert.equal(s.itemMarkers,0);
@@ -112,13 +130,13 @@ async function main(){
       await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:0,z:-8,hurt:100,hasSeenPlayer:true,alerted:true})");
       await press('KeyE');await until(s=>s.player.hiding?.progress===1&&s.camera.shot==='wardrobe-interior','wardrobe interior view');
       s=await state();assert.equal(s.player.z,-11.45);assert.equal(s.player.hiding.wasChased,true);assert.ok(s.camera.y-s.player.y>1.45&&s.camera.y-s.player.y<1.52);await screenshot('update-02-hiding-slit');
-      await until(s=>s.player.hiding?.safe,'five seconds hidden');s=await state();assert.ok(s.zombies.filter(z=>z.section==='before-gate').every(z=>z.withdrawn));
+      await until(s=>s.player.hiding?.safe,'3.5 seconds hidden');s=await state();assert.ok(s.zombies.some(z=>z.hideSearch==='return'||z.withdrawn));
       await press('KeyE');s=await until(s=>!s.player.hidden,'safe exit');assert.equal(s.player.hp,100);
-      await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'card pickup');
+      await evaluate("Object.assign(__fpsSim.player,{x:43.6,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'card pickup');
       await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:34,y:4.3,z:-29,hurt:100,withdrawn:false,hasSeenPlayer:true,alerted:true})");
-      await press('KeyE');await until(s=>s.player.hiding?.progress===1,'card locker entry');assert.equal((await state()).player.hiding.wasChased,true);
+      await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3})");await press('KeyE');await until(s=>s.player.hiding?.progress===1,'card locker entry');assert.equal((await state()).player.hiding.wasChased,true);
       await evaluate("Object.assign(__fpsSim.zombies.find(z=>z.section==='before-gate'),{x:32.4,y:4.3,z:-26.95,hurt:100})");await screenshot('update-03-card-locker-slit');
-      await until(s=>s.player.hiding?.safe,'card locker five seconds');await press('KeyE');await until(s=>!s.player.hidden,'card locker safe exit');
+      await until(s=>s.player.hiding?.safe,'card locker 3.5 seconds');await press('KeyE');await until(s=>!s.player.hidden,'card locker safe exit');
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'gate opens');await aim(Math.PI);await hold('KeyW',s=>s.player.z< -34.5,'pass gate');await until(s=>s.tutorial.dialogue?.text==='이제 역사 밖으로 나가보자.','exit station thought');
       assert.equal(await evaluate("document.getElementById('hud').textContent.includes('경계선')"),false);
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-32,y:4.3})");await until(s=>s.player.x===41.2,'leave lobby trigger');
@@ -126,15 +144,15 @@ async function main(){
       await press('KeyE');await until(s=>!!s.player.hidden,'hide again');await press('KeyE');
       await until(s=>s.mode==='over'&&s.death?.reason==='early-hide-exit','leaving early is fatal');await screenshot('update-04-too-early');
       assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
-      await fs.writeFile(path.join(out,'hiding-update-results.json'),JSON.stringify({passed:true,checks:['no initial arrows','boundary-triggered hints','real under-seat crowbar','Space without jump','wardrobe interior','unnoticed exit safe','arrival and gate thoughts','5s enemy withdrawal','card locker','deadline reactivation','early exit death'],errors,failed},null,2));
-      console.log('PASS: real under-seat crowbar, conditional arrows, no jump, physical cabinet entry/slit, 5s withdrawal, card locker and fatal early exit.');return;
+      await fs.writeFile(path.join(out,'hiding-update-results.json'),JSON.stringify({passed:true,checks:['no initial arrows','boundary-triggered hints','real under-seat crowbar','Space without jump','wardrobe interior','unnoticed exit safe','arrival and gate thoughts','3.5s enemy retreat','card locker','deadline reactivation','early exit death'],errors,failed},null,2));
+      console.log('PASS: real under-seat crowbar, conditional arrows, no jump, physical cabinet entry/slit, 3.5s retreat, card locker and fatal early exit.');return;
     }
     if(process.argv.includes('--station-rules')){
       await until(s=>s.progress.escaped,'door opens');
       await evaluate("__fpsSim.zombies.forEach(z=>{z.hp=0;z.corpseRemoved=true});Object.assign(__fpsSim.player,{x:0,z:-10.35,y:.3,surface:'platform'})");
       await until(s=>s.section==='before-gate','B2 section');await press('KeyE');await until(s=>!!s.player.hidden,'hide in box');
       await screenshot('rules-01-hiding');await press('KeyE');await until(s=>!s.player.hidden,'leave box');
-      await evaluate("Object.assign(__fpsSim.player,{x:32.4,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'unique card');
+      await evaluate("Object.assign(__fpsSim.player,{x:43.6,z:-26.95,y:4.3,surface:'b1-paid'})");await press('KeyE');await until(s=>s.inventory.transitCard===1,'unique card');
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'tag card');
       assert.equal((await state()).itemMarkers,0);assert.deepEqual((await state()).recipes,[]);
       await evaluate("Object.assign(__fpsSim.player,{x:-27.7,z:-46.2,y:7.3,surface:'exit-two-landing'})");
@@ -148,7 +166,7 @@ async function main(){
       await evaluate("document.getElementById('start-third-person').click()");await until(s=>s.mode==='intro','separate third-person intro');await press('KeyB');
       s=await until(s=>s.mode==='game'&&s.time>1,'third-person mode');assert.equal(s.perspective,'third');assert.equal(s.camera.mode,'quarter');await screenshot('rules-04-third-person-mode');
       await press('KeyB');await evaluate("document.getElementById('back-title').click()");await until(s=>s.mode==='title','return from third-person');
-      await evaluate("document.getElementById('start').click()");s=await until(s=>s.mode==='game'&&s.time>1,'default remains first-person');assert.equal(s.perspective,'first');
+      await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');s=await until(s=>s.mode==='game'&&s.time>1,'default remains first-person');assert.equal(s.perspective,'first');
       await fs.writeFile(path.join(out,'station-rules-results.json'),JSON.stringify({passed:true,checks:['notice arrow','flashlight arrow','zero item rings','no FPS hands or torch','working flashlight beam','hiding toggle','card gate','fake-exit UI death','gate-front respawn'],errors,failed},null,2));
       console.log('PASS: actual WebGL arrows, no hands/torch or item rings, beam, hiding, card, fake-exit death UI and gate-front respawn.');return;
     }
@@ -159,8 +177,8 @@ async function main(){
     await hold('KeyD',s=>s.player.x>=42.5,'B2 corridor');await screenshot('05-first-person-station');
     await hold('KeyW',s=>s.player.z<=-27,'escalator ascent');
     s=await state();assert.ok(s.player.y>4.2);assert.ok(s.camera.y>s.player.y+1.5);await screenshot('06-first-person-B1');
-    await hold('KeyA',s=>s.player.x<=32.4,'lost property box');await press('KeyE');await until(s=>s.stationProgress.hasCard,'card');
-    await hold('KeyD',s=>s.player.x>=41.2,'card reader');await hold('KeyW',s=>s.player.z<=-33.3,'approach gate');await press('KeyE');
+    await hold('KeyD',s=>s.player.x>=43.5,'card on opposite side');await press('KeyE');await until(s=>s.stationProgress.hasCard,'card');
+    await hold('KeyA',s=>s.player.x<=41.2,'card reader');await hold('KeyW',s=>s.player.z<=-33.3,'approach gate');await press('KeyE');
     await until(s=>s.stationProgress.ticketGate.open,'card gate');await hold('KeyW',s=>s.player.z<=-42.1,'B1 public aisle');
     await hold('KeyA',s=>s.player.x<=-15.5,'find exit one');await aim(0);await hold('KeyW',s=>!!s.ending,'walk up final stairs');await key('ShiftLeft','keyUp');
     s=await until(s=>s.ending?.elapsed>=1.4,'same ending camera',60000);assert.equal(s.camera.mode,'cinematic');assert.equal(s.firstPerson.viewModel,false);assert.equal(s.firstPerson.avatarVisible,true);
@@ -168,7 +186,7 @@ async function main(){
     await until(s=>s.ending?.elapsed>=24,'shared zombie gather',90000);await screenshot('08-shared-ending-gather');
     await until(s=>s.ending?.complete,'ending complete',60000);assert.match(await evaluate("document.getElementById('ending-finish').textContent"),/EARLY ACCESS 종료/);
     await evaluate("document.getElementById('ending-title').click()");await until(s=>s.mode==='title','title');
-    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='game'&&s.time>1,'FPS restart');
+    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');await until(s=>s.mode==='game'&&s.time>1,'FPS restart');
     await evaluate("Object.assign(__fpsSim.zombie,{x:__fpsSim.player.x+.3,z:__fpsSim.player.z,tutorialActive:true,hp:100,leap:null,stunLeft:0,wakeDelay:0})");
     await until(s=>s.mode==='over','FPS death');assert.equal((await state()).camera.mode,'first-person');
     await until(s=>s.mode==='game'&&s.player.hp===100,'FPS automatic respawn',30000);assert.equal((await state()).perspective,'first');

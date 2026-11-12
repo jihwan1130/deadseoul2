@@ -48,6 +48,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     }
     if(phase==='flee'&&player.x<=-8.5){
       phase='lights';
+      hintTarget='switch';
       zombie.leap={age:0,x:zombie.x,z:zombie.z,lane:player.z>0?-1.2:1.2};
       emit('zombie-leap');
     }

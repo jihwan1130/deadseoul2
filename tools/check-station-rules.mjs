@@ -3,7 +3,7 @@ import {createSimulation,canOccupy,floorAt,NOTICE,FLASHLIGHT,TRAIN_SWITCH,ESCAPE
 import {sectionAt,SECTIONS,SECTION_ZOMBIES,HIDING_SPOTS} from '../station-rules.mjs';
 import {INTERACTABLES} from '../station-content.mjs';
 import {BLACKOUT_SEARCH,TUTORIAL_CHASE_SPEED} from '../train-tutorial.mjs';
-import {TICKET_GATE} from '../station-expansion.mjs';
+import {TICKET_GATE,CARD_PICKUP} from '../station-expansion.mjs';
 const keys=(...codes)=>new Set(codes),step=(s,seconds,input=keys())=>{for(let t=0;t<seconds-1e-8;t+=1/120)s.update(1/120,input);};
 assert.equal(sectionAt({x:0,z:0,y:.3}),SECTIONS.train);
 assert.equal(sectionAt({x:41.2,z:-33,y:4.3}),SECTIONS.before);
@@ -49,10 +49,11 @@ assert.equal(s.zombie.hasSeenPlayer,false,'running after departure cannot restar
 s.toggleFlashlight();Object.assign(s.zombie,{x:s.player.x-4,z:.7,retreating:true});step(s,.1);assert.equal(s.zombie.hasSeenPlayer,true,'relighting restores detection');
 s.toggleFlashlight();Object.assign(s.player,{x:ESCAPE_TOOL.x,z:-1.3});s.interact();assert.equal(s.inventory.crowbar,1,'tool can be found without forced relight');
 Object.assign(s.player,{x:12,z:-2.63});s.interact();step(s,PRY_DURATION+.1);Object.assign(s.player,{x:12,z:-5});step(s,.02);assert.match(s.tutorial.dialogue.text,/분위기.*주위를 둘러보자/);
-Object.assign(s.player,{x:32.4,z:-26.95,y:4.3,surface:'b1-paid'});s.interact();assert.equal(s.inventory.transitCard,1);
+Object.assign(s.player,{x:CARD_PICKUP.x,z:-26.95,y:4.3,surface:'b1-paid'});s.interact();assert.equal(s.inventory.transitCard,1);
 Object.assign(s.player,{x:TICKET_GATE.x,z:-33,y:4.3});s.interact();step(s,.5);assert.equal(s.stationProgress.ticketGate.open,true);Object.assign(s.player,{x:41.2,z:-34.6,y:4.3});step(s,.02);assert.equal(s.tutorial.dialogue.text,'이제 역사 밖으로 나가보자.');
 for(const [n,x,z] of [[2,-27.7,-46.2],[3,40.4,-57.8]]){
   Object.assign(s.player,{x,z,y:7.3,surface:n===2?'exit-two-landing':'exit-three-landing'});step(s,.02);
+  assert.equal(s.player.hp,100,'alarm rings before death');assert.equal(s.alarm.number,n);step(s,8.1);
   assert.equal(s.player.hp,0);assert.equal(s.death.reason,'fake-exit');assert.equal(s.death.exitNumber,n);assert.equal(s.respawn(),true);
   assert.equal(s.player.x,TICKET_GATE.x);assert.equal(s.player.z,TICKET_GATE.z+1.4);assert.equal(s.inventory.transitCard,1);assert.ok(s.drainEvents().some(e=>e.text?.includes('개찰구 앞에서 부활')));
 }

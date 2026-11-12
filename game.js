@@ -393,7 +393,6 @@
     survivorUI?.close();
     if (!ready) return;
     releaseFirstPerson();
-    if(isFirstPerson()){resetCinemaUI();sound.unlock();startGame();requestFirstPerson();return;}
     keys.clear(); mode = 'intro'; elapsed = 0; paused = false; bagOpen = false;
     introEvents = new Set(); sound.nextAlarm = 0; sound.nextClack = 0;
     resetCinemaUI(); layers(['cinema']); sound.unlock();
@@ -422,6 +421,7 @@
     $('toast').textContent='';toastUntil=0;$('toast').style.opacity=0;
 
     syncTutorialUI();
+    if(isFirstPerson())requestFirstPerson();
   }
   function once(name, fn) { if (!introEvents.has(name)) { introEvents.add(name); fn(); } }
   function dialog(speaker, text, t, emergency = false) {
@@ -573,6 +573,7 @@
         else if(e.text&&(!game3D.tutorial||game3D.player.z< -3.5))toast(e.text,e.type==='station-escape'?12:4);
         if(e.type==='step'||e.type==='quiet-step')sound.footstep(e.running,e.type==='quiet-step');
         if(e.type==='zombie-step'||e.type==='zombie-groan'||e.type==='zombie-roar')sound.zombieSound(e,game3D.player);
+        if(e.type==='exit-alarm-pulse'){sound.tone(960,.28,.09,'square',710);sound.tone(720,.35,.06,'triangle',960);}
         if(e.type==='switch'||e.type==='flashlight-toggle')sound.noise(.055,.04,1600);
         if(e.type==='zombie-leap')sound.noise(.3,.12,1300);
         if(e.type==='zombie-wall-impact'){sound.noise(.45,.25,550);sound.tone(75,.3,.1,'sine',32);}

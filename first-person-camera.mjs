@@ -22,6 +22,11 @@ export function createFirstPersonRig(){
       if(hideYaw===null){hideYaw=center;if((player.hiding?.progress??1)>=1){yaw=center;pitch=0;}}
       if((player.hiding?.progress??1)<1){const blend=1-Math.exp(-12*clamp(dt,0,.05));yaw+=Math.atan2(Math.sin(center-yaw),Math.cos(center-yaw))*blend;pitch+=(0-pitch)*blend;}
     }else hideYaw=null;
+    if(player.alarmFocus){
+      const blend=1-Math.exp(-5*clamp(dt,0,.05));
+      yaw+=Math.atan2(Math.sin(player.alarmFocus.yaw-yaw),Math.cos(player.alarmFocus.yaw-yaw))*blend;
+      pitch+=(player.alarmFocus.pitch-pitch)*blend;
+    }
     eye+=(targetEye-eye)*(1-Math.exp(-16*clamp(dt,0,.05)));
     const bob=player.hp>0&&player.moving&&player.grounded?Math.sin(player.gait*Math.PI*2)*(player.running?.012:.006):0;
     const position={x:player.x,y:player.y+eye+bob,z:player.z};

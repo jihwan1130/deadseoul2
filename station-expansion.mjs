@@ -52,8 +52,9 @@ export const EXPANSION_SOLIDS=Object.freeze([
   wall('exit-one-frame',-18.45,-15.1,3.1,.22,8.3),wall('exit-one-frame',-12.55,-15.1,3.1,.22,8.3),
   wall('exit-one',EXIT_ONE.x,EXIT_ONE.z,EXIT_ONE.w,EXIT_ONE.d,8.3),
 ].filter(w=>w.w>.001&&w.d>.001).map(Object.freeze));
+export const CARD_PICKUP=Object.freeze({id:'b1-transit-card',name:'교통카드',kind:'card',x:43.6,z:-28.1,y:4.3,w:.8,d:.5,loot:{transitCard:1},zone:'b1-paid',front:1});
 export const EXPANSION_POINTS=Object.freeze([
-  {id:'b1-card-box',name:'교통카드가 꽂힌 유실물함',kind:'locker',x:32.4,z:-28.1,y:4.3,w:1.3,d:.65,loot:{transitCard:1},zone:'b1-paid'},
+  CARD_PICKUP,
   ...SHOPS.flatMap((s,i)=>{
     const back=s.front===1?s.z+.7:s.z+s.d-.7;
     const goods=[['식량 진열대','shelf',{chocolate:2,water:2}],['빵집 포장식품','shelf',{crackers:3,ramen:1}],
