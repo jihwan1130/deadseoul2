@@ -17,7 +17,7 @@ const jumping=createSimulation({tutorial:true,stationZombies:false});assert.equa
 Object.assign(jumping.player,{x:0,z:-8,y:.3,surface:'platform'});assert.equal(jumping.jump(),true,'outside the train Space can jump');
 const chase=createSimulation({stationZombies:false});Object.assign(chase.player,{x:0,z:0});Object.assign(chase.zombie,{x:5,z:0});step(chase,.1);
 assert.equal(chase.zombie.hasSeenPlayer,true);Object.assign(chase.player,{x:-15,z:0});const start=chase.zombie.x;
-step(chase,6,keys('KeyC'));assert.equal(chase.zombie.alerted,true);assert.ok(chase.zombie.x<start-6);assert.ok(chase.zombie.speed<=1.890001);
+chase.toggleCrouch();step(chase,6);assert.equal(chase.zombie.alerted,true);assert.ok(chase.zombie.x<start-6);assert.ok(chase.zombie.speed<=1.890001);
 for(const defense of [0,20,100]){
   const s=createSimulation({stationZombies:false});Object.assign(s.player,{x:0,z:0,defense,hurt:99});Object.assign(s.zombie,{x:.48,z:0,attack:0});step(s,.01);
   assert.equal(s.player.hp,0,'touch kills immediately without windup, armor or invulnerability exceptions');assert.equal(s.checkpoint.active,false);
@@ -26,7 +26,7 @@ for(const defense of [0,20,100]){
 }
 const wall=createSimulation({stationZombies:false});Object.assign(wall.player,{x:0,z:TRAIN.rear+.2});Object.assign(wall.zombie,{x:0,z:TRAIN.rear-.2});step(wall,.05);assert.equal(wall.player.hp,100,'closed door blocks contact');
 let seed=11;const sound=createSimulation({stationZombies:false,random:()=>{seed=seed*16807%2147483647;return seed/2147483647;}});
-Object.assign(sound.player,{x:0,z:0});Object.assign(sound.zombie,{x:5,z:0,hurt:200,angle:0});step(sound,90,keys('KeyC'));
+Object.assign(sound.player,{x:0,z:0});Object.assign(sound.zombie,{x:5,z:0,hurt:200,angle:0});sound.toggleCrouch();step(sound,90);
 const groans=sound.drainEvents().filter(e=>e.type==='zombie-groan').map(e=>e.time),intervals=groans.map((t,i)=>t-(groans[i-1]??0));
 assert.ok(intervals.length>=8);assert.ok(intervals.every(t=>t>=5&&t<=10.02));assert.ok(new Set(intervals.map(t=>t.toFixed(1))).size>=5,'intervals vary');
 const roaring=createSimulation({stationZombies:false});Object.assign(roaring.player,{x:0,z:0});Object.assign(roaring.zombie,{x:5,z:0,hurt:100});step(roaring,20);
@@ -52,13 +52,13 @@ warning.toggleFlashlight();step(warning,.1);warning.toggleFlashlight();step(warn
 assert.equal(warning.tutorial.phase,'lights');assert.equal(warning.tutorial.dialogue,null);assert.equal(warning.zombie.retreating,false);assert.equal(warning.zombie.alerted,true);
 // Switching back on restores every healthy fixture and never the broken one.
 Object.assign(dark.player,{x:TRAIN_SWITCH.x,z:-1.3});dark.interact();assert.equal(dark.trainPower,true);
-step(dark,.1,keys('KeyC'));assert.equal(dark.zombie.alerted,true,'train lights reveal the player from the first carriage');
+dark.toggleCrouch();step(dark,.1);assert.equal(dark.zombie.alerted,true,'train lights reveal the player from the first carriage');
 assert.ok(LIGHT_SOURCES.filter(l=>l.room==='train'&&l.kind==='live').every(l=>lampPower(l,3)===1));
 assert.ok(LIGHT_SOURCES.filter(l=>l.room==='train'&&l.kind!=='live').every(l=>lampPower(l,3)===0));
 assert.equal(illuminationAt(2,0,3,true,false),0);assert.ok(illuminationAt(2,0,3,true,true)>0);dark.interact();assert.equal(dark.trainPower,false);
-step(dark,.1,keys('KeyC'));assert.equal(dark.zombie.alerted,false);
-step(dark,.1,keys('KeyD','ShiftLeft'));assert.equal(dark.zombie.alerted,true,'running is heard from far away even in darkness');
-step(dark,.1,keys('KeyC'));assert.equal(dark.zombie.alerted,false);dark.toggleFlashlight();step(dark,.1,keys('KeyC'));
+step(dark,.1);assert.equal(dark.zombie.alerted,false);
+dark.toggleCrouch();step(dark,.1,keys('KeyD','ShiftLeft'));assert.equal(dark.zombie.alerted,true,'running is heard from far away even in darkness');
+dark.toggleCrouch();step(dark,.1);assert.equal(dark.zombie.alerted,false);dark.toggleFlashlight();step(dark,.1);
 assert.match(dark.tutorial.dialogue.text,/C키를 눌러 조용히/);assert.equal(dark.zombie.alerted,false);
 const inside=createSimulation({tutorial:true});ready(inside);inside.interact();step(inside,PRY_DURATION+.1);
 assert.equal(inside.checkpoint.pending,true);assert.equal(inside.checkpoint.active,false,'opening a door alone is not a checkpoint');

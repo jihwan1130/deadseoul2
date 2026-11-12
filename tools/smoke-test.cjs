@@ -248,9 +248,9 @@ function click(id){nodes.get(id).listeners.click();}
   const frameLayers=drawTrace.filter(d=>d.time===now).map(d=>d.layer),poleIndex=frameLayers.indexOf('pole-north-0');
   assert.ok(poleIndex>frameLayers.indexOf('actor'),'real canvas draw order places rod AFTER character');
   click('back-title');assert.equal(state().mode,'title');click('start');step(.2);
-  key('Enter');assert.equal(state().introTime,1.7,'Enter reaches the first dialogue');
-  key('Enter');assert.equal(node('line').textContent,'아… 오늘도 똑같은 등교길. 너무 힘들다…','Enter completes the current dialogue');
-  key('Enter');assert.equal(state().introTime,6.8,'Enter advances to the next dialogue');
+  key('Space');assert.equal(state().introTime,1.7,'Space reaches the first dialogue');
+  key('Space');assert.equal(node('line').textContent,'아… 오늘도 똑같은 등교길. 너무 힘들다…','Space completes the current dialogue');
+  key('Space');assert.equal(state().introTime,6.8,'Space advances to the next dialogue');
   key('KeyB');assert.equal(state().mode,'game','B skips the entire cinematic');assert.equal(state().player.hp,100,'restarting resets health');
   click('back-title');key('KeyA');assert.equal(state().mode,'intro','any key starts');
   assert.ok(peakLight>.05,`walking past the platform practicals lights the character (peak ${peakLight})`);
@@ -265,5 +265,5 @@ function click(id){nodes.get(id).listeners.click();}
   const canonicalPatches=bakedPatches.map(p=>p.data);
   assert.equal(canonicalPatches.length,219,'all source poses, including corpse, baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Enter dialogue, B skip, jump, disabled Q, inventory and reset.`);
+  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, B skip, jump, disabled Q, inventory and reset.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

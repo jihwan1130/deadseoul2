@@ -1,0 +1,20 @@
+[
+  {
+    "id": "protagonist",
+    "name": "주인공 · 교복 생존자",
+    "meshes": 47,
+    "triangles": 3688,
+    "heightMeters": 1.775,
+    "joints": "Object3D / Group",
+    "skinnedMesh": false
+  },
+  {
+    "id": "train-zombie",
+    "name": "객실 좀비 · 교복 감염자",
+    "meshes": 65,
+    "triangles": 4552,
+    "heightMeters": 1.806,
+    "joints": "Object3D / Group",
+    "skinnedMesh": false
+  }
+]

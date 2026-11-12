@@ -52,7 +52,7 @@ async function main(){
   const state=()=>evaluate('window.DEAD_SEOUL?.snapshot()');
   async function until(test,label,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){const s=await state();if(test(s))return s;await delay(100);}throw new Error('Timed out: '+label+' '+JSON.stringify(await state()));}
   const screenshot=async name=>{const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
-  const key=(code,type='keyDown')=>send('Input.dispatchKeyEvent',{type,code,key:({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',KeyB:'b',KeyV:'v',KeyC:'c',Tab:'Tab',Enter:'Enter',ShiftLeft:'Shift'})[code]||code,windowsVirtualKeyCode:({KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyE:69,KeyB:66,KeyV:86,KeyC:67,Tab:9,Enter:13,ShiftLeft:16})[code]||0});
+  const key=(code,type='keyDown')=>send('Input.dispatchKeyEvent',{type,code,key:({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',KeyB:'b',KeyV:'v',KeyC:'c',KeyF:'f',Space:' ',Tab:'Tab',Enter:'Enter',ShiftLeft:'Shift'})[code]||code,windowsVirtualKeyCode:({KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyE:69,KeyB:66,KeyV:86,KeyC:67,KeyF:70,Space:32,Tab:9,Enter:13,ShiftLeft:16})[code]||0});
   const press=async code=>{await key(code);await key(code,'keyUp');};
   async function hold(code,test,label,timeout=90000){await key(code);try{return await until(test,label,timeout);}finally{await key(code,'keyUp');}}
   const aim=(yaw,pitch=0)=>evaluate(`(()=>{const f=DEAD_SEOUL.snapshot().firstPerson;__fpsGame.look((f.yaw-${yaw})/.0024,(f.pitch-${pitch})/.0024)})()`);
@@ -82,10 +82,10 @@ async function main(){
     await press('KeyB');await until(s=>s.uiPanel===null,'close inventory');
     await press('KeyB');assert.equal((await state()).paused,true);await press('KeyB');assert.equal((await state()).paused,false);
     await aim(Math.PI/2);
-    await evaluate("Object.assign(__fpsSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','first-person notice');await press('Enter');
+    await evaluate("Object.assign(__fpsSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','first-person notice');await press('Space');
     await evaluate("Object.assign(__fpsSim.player,{x:-6,z:-1.3})");await press('KeyE');await until(s=>s.player.hasFlashlight,'first-person flashlight');
     await screenshot('03-first-person-flashlight');assert.equal((await state()).firstPerson.equipment.flashlight,true);
-    await key('KeyC');await until(s=>s.camera.y-s.player.y<1.13,'crouch eye height');await key('KeyC','keyUp');
+    await press('KeyC');await until(s=>s.camera.y-s.player.y<1.13,'crouch eye height');await press('KeyC');
     // Advance authored encounter and blackout beats; keep the real tutorial.
     await evaluate(`(async()=>{const s=__fpsSim,p=s.player,k=new Set();const {TRAIN_SWITCH,PRY_DURATION}=await import('/world-3d.mjs');const {BLACKOUT_SEARCH}=await import('/train-tutorial.mjs');
       Object.assign(p,{x:6.1,z:0});s.update(.02,k);s.advanceDialogue();p.x=-8.6;s.update(.02,k);

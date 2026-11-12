@@ -113,8 +113,8 @@
     for(const id of ['inventory','profile','notice-view'])$(id).addEventListener('pointerdown',e=>e.stopPropagation());
     addEventListener('keydown',e=>{
       if(!panel||e.code==='Escape')return;e.stopImmediatePropagation();
-      if(e.code==='KeyB'||e.code==='Tab'||panel==='notice'&&e.code==='Enter'){e.preventDefault();if(!e.repeat)close();return;}
-      if(panel==='notice'&&e.code==='Space'){e.preventDefault();return;}
+      if(e.code==='KeyB'||e.code==='Tab'||panel==='notice'&&e.code==='Space'){e.preventDefault();if(!e.repeat)close();return;}
+      if(panel==='notice'&&e.code==='Enter'){e.preventDefault();return;}
       if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyC','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     },true);
     return{open,close,update,get panel(){return panel;},get selected(){return selected;}};

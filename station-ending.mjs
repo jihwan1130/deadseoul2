@@ -1,6 +1,5 @@
 // The city is a cinematic set, never a second playable floor over the B2 map.
 export const ENDING_DURATION=31.5;
-export const ENDING_SHOUT_AT=6.7;
 export const ENDING_REVEAL_AT=10.2;
 export const ENDING_FADE_AT=29.5;
 export const OUTDOOR_Y=8.3;
@@ -40,9 +39,8 @@ export function endingFrame(elapsed,start={x:-15.5,z:-18.05}){
   if(t>=17.4){shot='gather';camera={position:{x:19,y:OUTDOOR_Y+8,z:3.5},target:{x:10.2,y:OUTDOOR_Y+1,z:-11},fov:58};}
   else if(t>=14.2){shot='alley-east';camera={position:{x:25.5,y:OUTDOOR_Y+2.2,z:-8.8},target:{x:22.3,y:OUTDOOR_Y+1.05,z:-23},fov:43};}
   else if(t>=ENDING_REVEAL_AT){shot='alley-near';camera={position:{x:8.6,y:OUTDOOR_Y+2,z:-8.4},target:{x:6.6,y:OUTDOOR_Y+1.1,z:-24},fov:43};}
-  const shouting=t>=ENDING_SHOUT_AT&&t<8.2;
-  return {elapsed:t,x,y:OUTDOOR_Y,z,angle,running,shouting,shot,complete:t>=ENDING_DURATION,
-    subtitle:t<3.7?'드디어 탈출했다…':shouting?'야—! 나 살았다!':'',
+  return {elapsed:t,x,y:OUTDOOR_Y,z,angle,running,shot,complete:t>=ENDING_DURATION,
+    subtitle:t<3.7?'드디어 탈출했다…':'',
     fade:smooth((t-ENDING_FADE_AT)/(ENDING_DURATION-ENDING_FADE_AT)),showTitle:t>=ENDING_FADE_AT,
     cutOpacity:Math.max(...[ENDING_REVEAL_AT,14.2,17.4].map(c=>1-smooth(Math.abs(t-c)/.18))),
     cast:ENDING_ZOMBIES.map(c=>endingZombieFrame(c,t)),camera};

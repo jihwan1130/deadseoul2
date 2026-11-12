@@ -52,7 +52,7 @@ async function main(){
   const state=()=>evaluate('window.DEAD_SEOUL?.snapshot()');
   async function until(test,label,timeout=30000){const start=Date.now();while(Date.now()-start<timeout){const s=await state();if(test(s))return s;await delay(100);}throw new Error('Timed out: '+label+' '+JSON.stringify(await state()));}
   const screenshot=async name=>{const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
-  const key=(code,type='keyDown')=>send('Input.dispatchKeyEvent',{type,code,key:({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',Space:' ',KeyQ:'q',Tab:'Tab',Escape:'Escape',ShiftLeft:'Shift'})[code]||code,windowsVirtualKeyCode:({KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyE:69,Space:32,KeyQ:81,Tab:9,Escape:27,ShiftLeft:16})[code]||0});
+  const key=(code,type='keyDown')=>send('Input.dispatchKeyEvent',{type,code,key:({KeyW:'w',KeyA:'a',KeyS:'s',KeyD:'d',KeyE:'e',KeyF:'f',KeyC:'c',Space:' ',KeyQ:'q',Tab:'Tab',Escape:'Escape',ShiftLeft:'Shift'})[code]||code,windowsVirtualKeyCode:({KeyW:87,KeyA:65,KeyS:83,KeyD:68,KeyE:69,KeyF:70,KeyC:67,Space:32,KeyQ:81,Tab:9,Escape:27,ShiftLeft:16})[code]||0});
   const hold=async(code,test,label)=>{await key(code);try{return await until(test,label,120000);}finally{await key(code,'keyUp');}};
   try{
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
@@ -74,15 +74,15 @@ async function main(){
       if(process.argv.includes('--impact-fix')){
         const before=(await state()).introTime;await press('Space');assert.ok((await state()).introTime<before+1,'Space does not skip dialogue');
         await press('Escape');assert.equal((await state()).mode,'intro','native Escape does not skip the cinematic');
-        await press('Enter');assert.ok((await state()).introTime>=1.7);await press('Enter');assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');await press('Enter');assert.ok((await state()).introTime>=6.8);
+        await press('Space');assert.ok((await state()).introTime>=1.7);await press('Space');assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');await press('Space');assert.ok((await state()).introTime>=6.8);
         await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2&&s.audio.bite.status==='ready','new bindings and bite preload');
         await press('KeyB');assert.equal((await state()).paused,true);await press('Escape');assert.equal((await state()).paused,true);await press('KeyB');assert.equal((await state()).paused,false);
         assert.equal(await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',cancelable:true}))"),true,'Escape is not prevented');
-        await evaluate("Object.assign(window.__tutorialSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','notice');await press('Escape');assert.equal((await state()).uiPanel,'notice');await press('Enter');assert.equal((await state()).uiPanel,null);
+        await evaluate("Object.assign(window.__tutorialSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','notice');await press('Escape');assert.equal((await state()).uiPanel,'notice');await press('Space');assert.equal((await state()).uiPanel,null);
         await press('Tab');assert.equal((await state()).uiPanel,'bag');await press('KeyB');assert.equal((await state()).uiPanel,null);
         await press('Space');assert.match((await state()).tutorial.dialogue.text,/여기서는 뛸 수/);
         await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.drainEvents();})()`);
-        await press('Space');assert.equal((await state()).tutorial.dialogue.blocking,true);await press('Enter');assert.equal((await state()).tutorial.phase,'flee');
+        await press('Space');assert.equal((await state()).tutorial.dialogue.blocking,true);await press('Space');assert.equal((await state()).tutorial.phase,'flee');
         await evaluate(`(()=>{const s=window.__tutorialSim;Object.assign(s.player,{x:-8.6,z:0,angle:-Math.PI/2,moving:false});Object.assign(s.zombie,{x:2,z:0,hurt:0});s.update(.05,new Set());s.drainEvents();})()`);
         await until(s=>s.zombie.stunLeft>4.5,'wall impact');
         const watched=await until(s=>s.zombie.stunLeft>0&&s.zombie.stunLeft<2.3,'keep watching after old cutoff',60000);
@@ -109,7 +109,7 @@ async function main(){
         await evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");assert.equal(await evaluate("document.getElementById('switch-waypoint').classList.contains('hidden')"),false);await screenshot('horror-03-switch-direction');
         const farMeters=s.switchWaypoint.meters;await travel('KeyD',s=>s.player.x>=17.05,'run to far-end switch');await travel('KeyW',s=>s.player.z<=-1.3,'reach switch');
         s=await state();assert.ok(s.switchWaypoint.meters<2&&s.switchWaypoint.meters<farMeters);assert.equal(s.player.hp,100);await screenshot('horror-04-near-switch');
-        await until(s=>s.chasing,'recognition after stun');await press('KeyE');await until(s=>!s.trainPower,'far-end switch');await press('KeyO');
+        await until(s=>s.chasing,'recognition after stun');await press('KeyE');await until(s=>!s.trainPower,'far-end switch');await press('KeyF');
         await until(s=>!s.chasing&&!s.audio.horror.chasing&&s.audio.horror.chaseGain<.2,'recognition lost and chase music fades out');assert.equal((await state()).switchWaypoint,null);await screenshot('horror-05-switch-off');
         await evaluate("document.getElementById('audio-toggle').click()");await until(s=>s.audio.muted&&s.audio.master<.01,'mute all layers');
         await evaluate("document.getElementById('audio-toggle').click()");await until(s=>!s.audio.muted&&s.audio.master>1.95,'restore louder master');
@@ -143,13 +143,13 @@ async function main(){
         let s=await state();assert.equal(s.trainPower,false);assert.equal(s.tutorial.dialogue.text,'후레쉬도 꺼서 시야를 완전히 차단하자.');const hintId=s.tutorial.dialogue.id;
         assert.ok(s.lighting.sources.filter(l=>l.room==='train').every(l=>l.power===0));await press('KeyE');
         s=await state();assert.equal(s.trainPower,true);assert.ok(s.lighting.sources.filter(l=>l.room==='train').every(l=>l.power===(l.kind==='live'?1:0)));
-        await press('KeyE');assert.equal((await state()).tutorial.dialogue.id,hintId);await press('KeyO');
+        await press('KeyE');assert.equal((await state()).tutorial.dialogue.id,hintId);await press('KeyF');
         await until(s=>s.tutorial.escapedThreat,'blackout loses the player',60000);s=await state();assert.equal(s.zombie.corpseRemoved,false);assert.equal(s.player.hp,100);assert.ok(s.zombie.x< -14);
         await screenshot('rules-03-blackout-search');
         await press('KeyE');await until(s=>s.zombie.hasSeenPlayer&&!s.zombie.retreating,'lights restart pursuit');await press('KeyE');
         await key('ShiftLeft');await key('KeyD');await delay(250);await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
         s=await state();assert.equal(s.zombie.hasSeenPlayer,true,'sprinting is audible across the train');
-        await key('KeyC');await delay(200);await press('KeyO');s=await until(s=>s.tutorial.crouchHintShown,'quiet movement guidance');assert.match(s.tutorial.dialogue.text,/C키를 눌러 조용히/);assert.equal(s.zombie.hasSeenPlayer,false);await key('KeyC','keyUp');
+        await press('KeyC');await delay(200);await press('KeyF');s=await until(s=>s.tutorial.crouchHintShown,'quiet movement guidance');assert.match(s.tutorial.dialogue.text,/C키를 눌러 조용히/);assert.equal(s.zombie.hasSeenPlayer,false);await press('KeyC');
         await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();Object.assign(s.zombie,{x:6.5,z:0});s.drainEvents();})()`);
         await until(s=>s.mode==='over'&&s.death?.age>.25,'fatal bite');await screenshot('rules-04-bite-blood');s=await state();assert.equal(s.player.hp,0);assert.equal(s.death.bloodVisible,true);assert.ok(s.death.drops>0);
         await until(s=>s.death?.age>1.25,'victim collapse');await screenshot('rules-05-collapse');assert.ok((await state()).death.fallAngle<-.8);
@@ -190,14 +190,14 @@ async function main(){
         await until(s=>s.tutorial.phase==='complete'&&!s.crowbar.pryVisible,'tool put away');await screenshot('tutorial-14-open-door-illuminated');
         assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);console.log('PASS: torch illuminates prying from the floor, two hands use crowbar, tool disappears after opening; no overlapping prompt.');return;
       }
-      for(let i=0;i<14;i++)await press('Enter');
+      for(let i=0;i<14;i++)await press('Space');
       assert.equal(await evaluate('window.__speechCalls'),0,'announcement voice removed');
       await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2,'train entry');
       let s=await state();assert.equal(s.player.hasFlashlight,false);assert.equal(s.flashlight.visible,false);assert.equal(s.flashlight.intensity,0);
       assert.equal(await evaluate("getComputedStyle(document.getElementById('flashlight-control')).display"),'none');
       assert.match(await evaluate("document.getElementById('play-line').textContent"),/사고인가/);
       assert.equal(await evaluate("document.getElementById('toast').textContent"),'');await screenshot('tutorial-01-wake');
-      await press('KeyO');assert.equal((await state()).player.flashlightOn,false);
+      await press('KeyF');assert.equal((await state()).player.flashlightOn,false);
       await travel('KeyS',s=>s.player.z>=-.15,'enter initial aisle');
       await travel('KeyD',s=>s.player.x>=-9.31,'notice boundary');await key('KeyD');await delay(250);await key('KeyD','keyUp');
       s=await state();assert.ok(s.player.x<=-9.29);assert.match(s.tutorial.dialogue.text,/안내문/);await screenshot('tutorial-02-notice-gate');
@@ -213,14 +213,14 @@ async function main(){
       await aisle(5.6);await travel('KeyD',s=>s.tutorial.phase==='encounter','zombie encounter');
       const frozen=await state();await key('KeyD');await delay(600);await key('KeyD','keyUp');s=await state();
       assert.equal(s.player.x,frozen.player.x);assert.equal(s.zombie.x,frozen.zombie.x);assert.match(s.tutorial.dialogue.text,/일단 도망/);await screenshot('tutorial-06-frozen-encounter');
-      await press('Enter');await travel('KeyA',s=>s.player.x<=-8.65,'retreat to first carriage');
+      await press('Space');await travel('KeyA',s=>s.player.x<=-8.65,'retreat to first carriage');
       await until(s=>s.tutorial.phase==='lights'&&s.zombie.stunLeft>0,'wall impact');assert.match((await state()).tutorial.dialogue.text,/스위치를 찾아/);await screenshot('tutorial-07-retreat');
       await aisle(17.15);await travel('KeyW',s=>s.player.z<=-1.3,'second carriage light switch');await press('KeyE');
       await until(s=>!s.trainPower,'train lights off');s=await state();assert.equal(s.zombie.departed,false);await screenshot('tutorial-08-train-lights-off');
       assert.ok(s.lighting.sources.filter(l=>l.room==='train').every(l=>l.power===0));
-      await press('KeyO');await until(s=>s.tutorial.phase==='hide','both lights off');await screenshot('tutorial-09-hide');
+      await press('KeyF');await until(s=>s.tutorial.phase==='hide','both lights off');await screenshot('tutorial-09-hide');
       await until(s=>s.zombie.departed,'zombie loses the player',120000);s=await state();assert.equal(s.zombie.hp,100);await screenshot('tutorial-10-zombie-gone');
-      await press('KeyO');await until(s=>s.tutorial.crouchHintShown,'relight');await key('KeyC');
+      await press('KeyF');await until(s=>s.tutorial.crouchHintShown,'relight');await press('KeyC');
       await until(s=>s.tutorial.phase==='search-tool','third carriage search');await screenshot('tutorial-11-tool-instruction');
       await aisle(14);await travel('KeyW',s=>s.player.z<=-1.3,'escape tool seat');await press('KeyE');
       await until(s=>s.inventory.crowbar===1,'crowbar acquired');s=await state();assert.equal(s.crowbar.heldVisible,false);assert.equal(s.player.weapon,null);assert.match(s.tutorial.dialogue.text,/문을 열/);await screenshot('tutorial-12-tool-stowed');
@@ -254,12 +254,12 @@ async function main(){
     if(process.argv.includes('--minimal-ui')){
       assert.equal(await evaluate("document.querySelector('#loading,.cinema-top,.cinema-bottom,#chapter,#location,#timecode,#transition-text')===null"),true);
       assert.equal(await evaluate("getComputedStyle(document.getElementById('screen')).objectFit"),'cover');
-      // Enter advances dialogue when the start button retains focus.
-      await key('Enter');await key('Enter','keyUp');
+      // Space advances dialogue when the start button retains focus.
+      await key('Space');await key('Space','keyUp');
       await until(s=>s.introTime>=1.7,'first dialogue');
-      await key('Enter');await key('Enter','keyUp');
+      await key('Space');await key('Space','keyUp');
       assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');
-      await key('Enter');await key('Enter','keyUp');
+      await key('Space');await key('Space','keyUp');
       assert.ok((await state()).introTime>=6.8);
       await screenshot('minimal-01-dialogue');
       await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});
@@ -288,13 +288,13 @@ async function main(){
       assert.equal(await evaluate("(()=>{const r=document.querySelector('.hud-controls').getBoundingClientRect();return r.top<35&&r.left<35&&r.bottom<innerHeight/3;})()"),true);
       checkTorch(await state());await screenshot('minimal-03-held-red-flashlight');
       await press('KeyQ');await delay(100);assert.equal((await state()).player.attack,0);assert.equal((await state()).player.swingId,0);
-      await press('KeyO');await delay(100);assert.equal((await state()).flashlight.intensity,0);assert.equal((await state()).flashlight.on,false);
-      await screenshot('minimal-04-flashlight-off');await press('KeyO');await delay(100);checkTorch(await state());
+      await press('KeyF');await delay(100);assert.equal((await state()).flashlight.intensity,0);assert.equal((await state()).flashlight.on,false);
+      await screenshot('minimal-04-flashlight-off');await press('KeyF');await delay(100);checkTorch(await state());
       for(const code of ['ArrowDown','KeyW','ArrowRight','KeyA']){
         const before=(await state()).player;await key(code);await delay(220);await key(code,'keyUp');
         const after=await state();assert.ok(Math.hypot(after.player.x-before.x,after.player.z-before.z)>.1,code+' moves');checkTorch(after);
       }
-      await key('KeyC');await delay(350);checkTorch(await state());await screenshot('minimal-05-crouched-flashlight');await key('KeyC','keyUp');
+      await press('KeyC');await delay(350);checkTorch(await state());await screenshot('minimal-05-crouched-flashlight');await press('KeyC');
       await press('Tab');assert.equal((await state()).bagOpen,true);await screenshot('minimal-06-tab-inventory');await press('KeyB');
       await press('Space');await delay(200);const jumping=await state();assert.ok(jumping.player.jumpPrep>0||!jumping.player.grounded);checkTorch(jumping);await screenshot('minimal-07-jump');await delay(900);
       for(const [width,height] of [[390,844],[844,390]]){

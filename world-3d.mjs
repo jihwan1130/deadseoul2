@@ -1,7 +1,7 @@
 /* Three-dimensional gameplay coordinates: x along train, y up, z towards camera.
  * Shared by collision, navigation and the actual meshes in game-3d.mjs. */
 import {MOTION} from './character-motion.mjs';
-import {atExitSummit,endingFrame,ENDING_SHOUT_AT,ENDING_REVEAL_AT,ENDING_ZOMBIES} from './station-ending.mjs';
+import {atExitSummit,endingFrame,ENDING_REVEAL_AT,ENDING_ZOMBIES} from './station-ending.mjs';
 import {insideTrain,updateTrainOccupancy,TRAIN_CHASE_MULTIPLIER} from './train-zombie.mjs';
 import {ZOMBIE_TYPES,STATION_ZOMBIES} from './zombie-types.mjs';
 import {ITEMS,RECIPES,recipeReady} from './survival-items.mjs';
@@ -171,7 +171,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
   function reset(){
     checkpoint=pendingCheckpoint=null;respawns=0;death=null;
     player=body(-15.475,-1.65,Math.PI/2);player.cameraQuarterTurn=0;player.weapon=null;player.armor=null;player.defense=0;player.hasFlashlight=!tutorial;player.flashlightOn=!tutorial;player.prying=false;player.swingId=0;
-    player.thirst=SURVIVAL.maxThirst;player.crouching=false;player.noiseTime=0;
+    player.thirst=SURVIVAL.maxThirst;player.crouching=false;player.crouchHeld=false;player.noiseTime=0;
     player.hunger=100;inventory={};searched=new Set();tapUses=0;hallPower=true;
     zombie=spawnZombie('student',12,-1.35,0,'train');zombie.angle=-Math.PI/2;
     zombies=[zombie,...(stationZombies?STATION_ZOMBIES.map((s,i)=>spawnZombie(s.type,s.x,s.z,i+1,'station')):[])];
@@ -315,6 +315,13 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(player.hp<=0||!player.hasFlashlight||tutorialFlow?.blocking)return false;
     player.flashlightOn=!player.flashlightOn;emit('flashlight-toggle');return true;
   }
+  function toggleCrouch(){
+    if(ending)return false;
+    if(player.hp<=0||tutorialFlow?.blocking)return false;
+    if(player.crouchHeld){player.crouchHeld=false;return true;}
+    if(!player.grounded||player.jumpPrep>0||player.prying||player.attack>0)return false;
+    player.crouchHeld=true;return true;
+  }
   function jump(){
     if(ending)return false;
     if(tutorialFlow?.blocking||player.prying||player.hp<=0)return false;
@@ -354,10 +361,9 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       const previous=ending.elapsed;
       ending.elapsed+=dt;
       const frame=endingFrame(ending.elapsed,ending.start),distance=Math.hypot(player.x-frame.x,player.z-frame.z);
-      Object.assign(player,{x:frame.x,y:frame.y,z:frame.z,angle:frame.angle,shouting:frame.shouting,grounded:true,surface:'outdoor-cinematic',running:frame.running,moving:frame.running,speed:frame.running?distance/dt:0});
+      Object.assign(player,{x:frame.x,y:frame.y,z:frame.z,angle:frame.angle,grounded:true,surface:'outdoor-cinematic',running:frame.running,moving:frame.running,speed:frame.running?distance/dt:0});
       player.distance+=distance;player.gait+=distance/MOTION.runCycle;
       const beat=Math.floor(player.gait*2);if(frame.running&&beat!==player.beat){player.beat=beat;emit('step',undefined,{running:true});}
-      if(previous<ENDING_SHOUT_AT&&ending.elapsed>=ENDING_SHOUT_AT)emit('ending-shout');
       if(previous<ENDING_REVEAL_AT&&ending.elapsed>=ENDING_REVEAL_AT)emit('ending-reveal');
       for(const c of ENDING_ZOMBIES)if(previous<c.reactAt&&ending.elapsed>=c.reactAt)emit('ending-heard',undefined,{id:c.id,x:c.x,z:c.z});
       ending.complete=frame.complete;
@@ -407,7 +413,8 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     }
     let dx=movement?.x??(Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')));
     let dz=movement?.z??(Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp')));
-    player.crouching=keys.has('KeyC')&&player.grounded&&player.jumpPrep===0&&!player.prying&&player.attack===0;
+    if(player.crouchHeld&&(!player.grounded||player.jumpPrep>0||player.prying||player.attack>0))player.crouchHeld=false;
+    player.crouching=player.crouchHeld===true;
     player.bodyHeight=player.crouching?1.3:1.8;
     player.running=!player.crouching&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));
     if(bagOpen||player.attack>0||player.prying){dx=0;dz=0;}
@@ -427,7 +434,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       // Save a replayable summit, never an unsupported background position.
       saveB1Checkpoint();ending={elapsed:0,start:{x:player.x,z:player.z},complete:false};
       doorsLocked.delete('exit-one');exitMotion=null;
-      Object.assign(player,{moving:false,running:false,crouching:false,bodyHeight:1.8,attack:0,jumpPrep:0,landing:0,vy:0,knockX:0,knockZ:0,flashlightOn:false,weapon:null});
+      Object.assign(player,{moving:false,running:false,crouching:false,crouchHeld:false,bodyHeight:1.8,attack:0,jumpPrep:0,landing:0,vy:0,knockX:0,knockZ:0,flashlightOn:false,weapon:null});
       emit('ending-start','드디어 탈출했다…');return;
     }
     // Reconcile the doorway crossing before any detection, contact or path work.
@@ -496,7 +503,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(contactDeath(zombie))break;
     }
   }
-  return{reset,respawn,advanceDeath,get death(){return death&&{...death};},get checkpoint(){return{active:!!checkpoint,pending:!!pendingCheckpoint,respawns,position:checkpoint?{x:checkpoint.player.x,y:checkpoint.player.y,z:checkpoint.player.z}:null};},jump,attack,interact,craft,useItem,discardItem,searchCorpse,toggleFlashlight,update,drainEvents:()=>events.splice(0),get noticeRead(){return noticeRead;},get corpseSearchable(){return nearCorpse()&&nearDoor()===undefined&&!opening&&player.grounded&&player.attack===0&&player.jumpPrep===0;},get corpseSearched(){return corpseSearched;},get escaped(){return escaped;},get inventory(){return {...inventory};},get searched(){return [...searched];},get hallPower(){return hallPower;},get tapUses(){return tapUses;},get area(){return stationAreaAt(player.x,player.z);},get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},get drinks(){return drinks;},get vendingCooldown(){return vendingCooldown;},
+  return{reset,respawn,advanceDeath,get death(){return death&&{...death};},get checkpoint(){return{active:!!checkpoint,pending:!!pendingCheckpoint,respawns,position:checkpoint?{x:checkpoint.player.x,y:checkpoint.player.y,z:checkpoint.player.z}:null};},jump,attack,interact,craft,useItem,discardItem,searchCorpse,toggleFlashlight,toggleCrouch,update,drainEvents:()=>events.splice(0),get noticeRead(){return noticeRead;},get corpseSearchable(){return nearCorpse()&&nearDoor()===undefined&&!opening&&player.grounded&&player.attack===0&&player.jumpPrep===0;},get corpseSearched(){return corpseSearched;},get escaped(){return escaped;},get inventory(){return {...inventory};},get searched(){return [...searched];},get hallPower(){return hallPower;},get tapUses(){return tapUses;},get area(){return stationAreaAt(player.x,player.z);},get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},get drinks(){return drinks;},get vendingCooldown(){return vendingCooldown;},
     get doorsLocked(){return doorsLocked.size>0;},isDoorLocked:x=>doorsLocked.has(x),
     get doorStates(){return LEVEL.doors.map(x=>({x,locked:doorsLocked.has(x),progress:opening?.x===x?Math.min(1,opening.elapsed/PRY_DURATION):doorsLocked.has(x)?0:1}));},
     get opening(){return opening&&{x:opening.x,progress:Math.min(1,opening.elapsed/PRY_DURATION)};},

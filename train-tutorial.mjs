@@ -97,7 +97,7 @@ export function createTrainTutorial(player,zombie,emit=()=>{}){
     takeFlashlight(){
       if(phase!=='flashlight')return false;
       player.hasFlashlight=true;player.flashlightOn=true;phase='explore';
-      say('O키를 눌러서 후레쉬를 ON/OFF 할 수 있다.',{duration:6});return true;
+      say('F키를 눌러서 후레쉬를 ON/OFF 할 수 있다.',{duration:6});return true;
     },
     takeTool(){if(phase!=='search-tool')return false;phase='open-door';toolHintPending=false;say('열차 문을 열어보자.');return true;},
     switchLights(){

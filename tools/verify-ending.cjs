@@ -76,7 +76,7 @@ async function main(){
     await until(s=>s.ending.elapsed>=6.5,'running exterior',90000);await screenshot('03-running-city-background');
     const outdoors=await state();assert.equal(outdoors.outdoor.visible,true);assert.equal(outdoors.zombies.filter(z=>z.visible).length,0);assert.equal(outdoors.player.y,8.3);assert.equal(outdoors.player.running,true);
     await until(s=>s.ending.elapsed>=11.6&&s.ending.elapsed<14,'near alley reveal',90000);await screenshot('04-alley-near');
-    const reveal=await state();assert.equal(reveal.ending.shot,'alley-near');assert.ok(reveal.endingCast.filter(z=>z.visible).length===5);assert.equal(reveal.audio.endingShouts,1);
+    const reveal=await state();assert.equal(reveal.ending.shot,'alley-near');assert.ok(reveal.endingCast.filter(z=>z.visible).length===5);
     await until(s=>s.ending.elapsed>=15.5&&s.ending.elapsed<17.4,'east alley reaction',90000);await screenshot('05-alley-east');
     await until(s=>s.ending.elapsed>=24,'gathering zombies',90000);await screenshot('06-gather');
     const gather=await state();assert.equal(gather.ending.shot,'gather');assert.ok(gather.endingCast.every(z=>z.visible&&z.moving));assert.equal(gather.zombies.length,1,'cinematic cast stays separate from gameplay actors');

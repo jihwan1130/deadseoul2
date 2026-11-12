@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="1400" viewBox="0 0 2160 1400"><defs>
+    <pattern id="floor" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#3e4a4b"/><path d="M20 0H0V20" fill="none" stroke="#536061" stroke-width=".7"/></pattern>
+    <pattern id="trainfloor" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#53605d"/><path d="M16 0H0V16" fill="none" stroke="#66736f" stroke-width=".5"/></pattern>
+    <pattern id="steps" width="160" height="9" patternUnits="userSpaceOnUse"><rect width="160" height="9" fill="#444c50"/><path d="M0 1H160" stroke="#a6b3b4" stroke-width="2"/></pattern>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10Z" fill="#75d7d1"/></marker>
+    <marker id="whitearrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L9 5L0 10Z" fill="#dce4e0"/></marker>
+    <style>text{font-family:'Malgun Gothic','Noto Sans KR',sans-serif} .bold{font-weight:700}</style>
+  </defs><rect width="2160" height="1400" fill="#11191e"/>
+<text x="74" y="69" font-size="27" fill="#8caaa9" font-weight="700" letter-spacing="3">DEAD:SEOUL</text>
+<text x="74" y="119" font-size="38" fill="#edf0e7" class="bold">새 맵 배치도 — 긴 승강장 + 직각 에스컬레이터</text>
+<text x="74" y="158" font-size="20" fill="#a5b6b6" >설계안 v2 · 실제 게임 적용 전 · 치수는 기존 월드 단위 · 2026.11.09</text>
+<rect x="160" y="490.00000000000006" width="1520" height="166" fill="url(#floor)" stroke="#8f9d9f" stroke-width="2" />
+<rect x="1368" y="430" width="160" height="60" fill="url(#floor)" stroke="#8f9d9f" stroke-width="2" />
+<rect x="1368" y="210" width="160" height="60" fill="url(#floor)" stroke="#8f9d9f" stroke-width="2" />
+<rect x="280" y="666" width="720" height="132" fill="url(#trainfloor)" stroke="#b7c1bc" stroke-width="2" />
+<rect x="1376" y="270" width="60" height="160" fill="url(#steps)" stroke="#a3afb0" stroke-width="2" />
+<rect x="1460" y="270" width="60" height="160" fill="url(#steps)" stroke="#a3afb0" stroke-width="2" />
+<rect x="1368" y="270" width="8" height="160" fill="#1a282f" stroke="#c4cfcb" stroke-width="2" />
+<rect x="1436" y="270" width="24" height="160" fill="#1a282f" stroke="#c4cfcb" stroke-width="2" />
+<rect x="1520" y="270" width="8" height="160" fill="#1a282f" stroke="#c4cfcb" stroke-width="2" />
+<path d="M160,490.00000000000006 L1368,490.00000000000006" stroke="#d6dcd3" fill="none" stroke-width="7"/>
+<path d="M1528,490.00000000000006 L1680,490.00000000000006" stroke="#d6dcd3" fill="none" stroke-width="7"/>
+<path d="M160,490.00000000000006 L160,656" stroke="#d6dcd3" fill="none" stroke-width="7"/>
+<path d="M1680,490.00000000000006 L1680,656" stroke="#d6dcd3" fill="none" stroke-width="7"/>
+<path d="M160,656 L381,656" stroke="#9bb4b8" fill="none" stroke-width="6"/>
+<path d="M174,651 L174,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M210,651 L210,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M246,651 L246,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M282,651 L282,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M318.00000000000006,651 L318.00000000000006,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M354.00000000000006,651 L354.00000000000006,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M419,656 L621,656" stroke="#9bb4b8" fill="none" stroke-width="6"/>
+<path d="M433,651 L433,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M469,651 L469,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M505,651 L505,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M541,651 L541,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M577,651 L577,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M613,651 L613,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M659,656 L861,656" stroke="#9bb4b8" fill="none" stroke-width="6"/>
+<path d="M673,651 L673,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M709,651 L709,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M745,651 L745,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M781,651 L781,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M817,651 L817,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M853,651 L853,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M899,656 L1680,656" stroke="#9bb4b8" fill="none" stroke-width="6"/>
+<path d="M913,651 L913,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M949,651 L949,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M985,651 L985,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1021,651 L1021,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1057,651 L1057,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1093,651 L1093,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1129,651 L1129,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1165,651 L1165,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1201,651 L1201,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1237.0000000000002,651 L1237.0000000000002,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1273,651 L1273,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1309,651 L1309,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1345,651 L1345,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1381,651 L1381,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1417,651 L1417,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1452.9999999999998,651 L1452.9999999999998,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1488.9999999999998,651 L1488.9999999999998,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1524.9999999999998,651 L1524.9999999999998,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1560.9999999999995,651 L1560.9999999999995,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1596.9999999999995,651 L1596.9999999999995,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1632.9999999999995,651 L1632.9999999999995,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M1668.9999999999995,651 L1668.9999999999995,661" stroke="#202c32" fill="none" stroke-width="3"/>
+<path d="M170,640 L1670,640" stroke="#a89e55" fill="none" stroke-width="4"/>
+<rect x="381" y="656" width="38" height="10" fill="#f2cd4d" stroke="#f2cd4d" stroke-width="2" />
+<path d="M387,647l26,25m0,-25l-26,25" stroke="#151f25" stroke-width="4"/>
+<rect x="316" y="604" width="168" height="29" rx="3" fill="#243339"/>
+<text x="400" y="626" font-size="18" fill="#f2cd4d" text-anchor="middle">1번 · 잔해 봉쇄</text>
+<rect x="621" y="656" width="38" height="10" fill="#f2cd4d" stroke="#f2cd4d" stroke-width="2" />
+<path d="M627,647l26,25m0,-25l-26,25" stroke="#151f25" stroke-width="4"/>
+<rect x="556" y="604" width="168" height="29" rx="3" fill="#243339"/>
+<text x="640" y="626" font-size="18" fill="#f2cd4d" text-anchor="middle">2번 · 잔해 봉쇄</text>
+<rect x="861" y="656" width="38" height="10" fill="#267d88" stroke="#75d7d1" stroke-width="2" />
+<rect x="796" y="604" width="168" height="29" rx="3" fill="#243339"/>
+<text x="880" y="626" font-size="18" fill="#9ce4df" text-anchor="middle">3번 · 탈출구</text>
+<rect x="240" y="501" width="52" height="13" fill="#4a788c" stroke="#7693a0" stroke-width="2" />
+<rect x="500" y="501" width="52" height="13" fill="#4a788c" stroke="#7693a0" stroke-width="2" />
+<rect x="760" y="501" width="52" height="13" fill="#4a788c" stroke="#7693a0" stroke-width="2" />
+<rect x="1040" y="501" width="52" height="13" fill="#4a788c" stroke="#7693a0" stroke-width="2" />
+<rect x="1240" y="501" width="52" height="13" fill="#4a788c" stroke="#7693a0" stroke-width="2" />
+<rect x="340" y="500.00000000000006" width="18" height="14" fill="#697473" stroke="#b1bbb1" stroke-width="2" />
+<rect x="660" y="500.00000000000006" width="18" height="14" fill="#697473" stroke="#b1bbb1" stroke-width="2" />
+<rect x="960" y="500.00000000000006" width="18" height="14" fill="#697473" stroke="#b1bbb1" stroke-width="2" />
+<rect x="1180" y="500.00000000000006" width="18" height="14" fill="#697473" stroke="#b1bbb1" stroke-width="2" />
+<rect x="1600" y="500.00000000000006" width="18" height="14" fill="#697473" stroke="#b1bbb1" stroke-width="2" />
+<rect x="300" y="674" width="73.99999999999999" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M310,674 L310,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M323,674 L323,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M336,674 L336,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M349,674 L349,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M362,674 L362,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="300" y="779" width="73.99999999999999" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M310,779 L310,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M323,779 L323,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M336,779 L336,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M349,779 L349,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M362,779 L362,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="426" y="674" width="187.99999999999997" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M436,674 L436,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M449,674 L449,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M462,674 L462,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M475.00000000000006,674 L475.00000000000006,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M488.00000000000006,674 L488.00000000000006,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M501.0000000000001,674 L501.0000000000001,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M514,674 L514,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M527,674 L527,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M540,674 L540,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M553.0000000000001,674 L553.0000000000001,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M566.0000000000001,674 L566.0000000000001,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M579,674 L579,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M592.0000000000001,674 L592.0000000000001,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M605,674 L605,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="426" y="779" width="187.99999999999997" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M436,779 L436,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M449,779 L449,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M462,779 L462,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M475.00000000000006,779 L475.00000000000006,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M488.00000000000006,779 L488.00000000000006,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M501.0000000000001,779 L501.0000000000001,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M514,779 L514,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M527,779 L527,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M540,779 L540,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M553.0000000000001,779 L553.0000000000001,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M566.0000000000001,779 L566.0000000000001,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M579,779 L579,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M592.0000000000001,779 L592.0000000000001,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M605,779 L605,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="666" y="674" width="187.99999999999997" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M676,674 L676,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M689,674 L689,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M702,674 L702,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M715,674 L715,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M728,674 L728,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M741,674 L741,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M754,674 L754,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M767,674 L767,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M780,674 L780,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M793,674 L793,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M806.0000000000001,674 L806.0000000000001,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M819,674 L819,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M832,674 L832,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M845,674 L845,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="666" y="779" width="187.99999999999997" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M676,779 L676,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M689,779 L689,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M702,779 L702,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M715,779 L715,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M728,779 L728,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M741,779 L741,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M754,779 L754,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M767,779 L767,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M780,779 L780,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M793,779 L793,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M806.0000000000001,779 L806.0000000000001,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M819,779 L819,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M832,779 L832,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M845,779 L845,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="906" y="674" width="73.99999999999999" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M916,674 L916,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M929,674 L929,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M942,674 L942,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M955,674 L955,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M968.0000000000001,674 L968.0000000000001,684" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<rect x="906" y="779" width="73.99999999999999" height="10" fill="#36688a" stroke="#7594a8" stroke-width="2" />
+<path d="M916,779 L916,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M929,779 L929,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M942,779 L942,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M955,779 L955,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<path d="M968.0000000000001,779 L968.0000000000001,789" stroke="#a2b4bc" fill="none" stroke-width="1"/>
+<polyline points="330.5,699 880,699 880,576 1490,576 1490,460 1490,240" fill="none" stroke="#75d7d1" stroke-width="5" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<path d="M643.7149999999999,699 L682.1800000000001,699" stroke="#75d7d1" fill="none" stroke-width="5" marker-end="url(#arrow)"/>
+<path d="M880,628.89 L880,620.28" stroke="#75d7d1" fill="none" stroke-width="5" marker-end="url(#arrow)"/>
+<path d="M1227.7,576 L1270.4,576" stroke="#75d7d1" fill="none" stroke-width="5" marker-end="url(#arrow)"/>
+<path d="M1490,509.88 L1490,501.76" stroke="#75d7d1" fill="none" stroke-width="5" marker-end="url(#arrow)"/>
+<circle cx="330.5" cy="699" r="8" fill="#bdeee5"/>
+<text x="312" y="745" font-size="24" fill="#d8e2d7" class="bold">기존 객차 36 × 6.6</text>
+<text x="260" y="536" font-size="25" fill="#e8ebe2" class="bold">긴 승강장 통로 76 × 8.3</text>
+<text x="260" y="566" font-size="19" fill="#b4c3be" >뒤쪽: 역사 내부 벽 / 앞쪽: 유리 스크린도어</text>
+<text x="1160" y="604" font-size="19" fill="#b5e6df" >우측으로 진행</text>
+<text x="320" y="834" font-size="19" fill="#97a8aa" >객차 좌표·크기·튜토리얼 유지</text>
+<path d="M160,448.00000000000006 L1680,448.00000000000006" stroke="#7c9293" fill="none" />
+<path d="M160,441.00000000000006 L160,455.00000000000006" stroke="#7c9293" fill="none" stroke-width="2"/>
+<path d="M1680,441.00000000000006 L1680,455.00000000000006" stroke="#7c9293" fill="none" stroke-width="2"/>
+<text x="710" y="436.00000000000006" font-size="17" fill="#9aafb0" text-anchor="middle">76 world units</text>
+<path d="M109,332 L109,255" stroke="#9aafb0" fill="none" stroke-width="2" marker-end="url(#whitearrow)"/>
+<text x="109" y="239" font-size="18" fill="#b5c5c3" text-anchor="middle">-Z</text>
+<text x="86" y="363" font-size="18" fill="#b5c5c3" >+X →</text>
+<path d="M1406,300 L1406,408.00000000000006" stroke="#dce4e0" fill="none" stroke-width="3" marker-end="url(#whitearrow)"/>
+<path d="M1490,408.00000000000006 L1490,300" stroke="#dce4e0" fill="none" stroke-width="3" marker-end="url(#whitearrow)"/>
+<text x="1406" y="243.00000000000006" font-size="18" fill="#e8ece7" text-anchor="middle">하행</text>
+<text x="1490" y="243.00000000000006" font-size="18" fill="#e8ece7" text-anchor="middle">상행</text>
+<rect x="1328" y="166" width="240" height="42" fill="#172229" stroke="#6c8085" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="1448" y="192.00000000000003" font-size="16" fill="#a8b8b8" text-anchor="middle">다음 상층 연결 · 미구현</text>
+<path d="M1368,210 L1528,210" stroke="#c9c9a8" fill="none" stroke-width="4" stroke-dasharray="7 5"/>
+<path d="M1528,238.00000000000006 L1660,238.00000000000006" stroke="#647e84" fill="none" />
+<text x="1680" y="231" font-size="23" fill="#e4eae3" class="bold">상부 랜딩</text>
+<text x="1680" y="257" font-size="18" fill="#a7b9b7" >Y 4.3 / 다음 구간 전 경계 처리</text>
+<path d="M1528,340 L1660,340" stroke="#647e84" fill="none" />
+<text x="1680" y="332" font-size="23" fill="#e4eae3" class="bold">정지한 에스컬레이터 2줄</text>
+<text x="1680" y="359.00000000000006" font-size="18" fill="#a7b9b7" >왼쪽 하행 · 오른쪽 상행 표지</text>
+<text x="1680" y="385" font-size="18" fill="#a7b9b7" >양쪽 모두 직접 걸어 양방향 이동</text>
+<text x="1680" y="411" font-size="18" fill="#a7b9b7" >수평 8 / 상승 4 / 자동 이동 없음</text>
+<circle cx="1490" cy="466" r="24" fill="#111f26" stroke="#75d7d1" stroke-width="2"/>
+<text x="1490" y="473" font-size="23" fill="#b2eae2" text-anchor="middle" class="bold">V</text>
+<path d="M1516,466 L1722,466" stroke="#647e84" fill="none" />
+<text x="1742" y="459" font-size="23" fill="#e3eae2" class="bold">직각 전환부</text>
+<text x="1742" y="490" font-size="19" fill="#b2eae2" >V → 90° 시점</text>
+<text x="1742" y="519" font-size="17" fill="#9aaead" >강제 회전 없음</text>
+<rect x="1260" y="789" width="22" height="13" fill="#f2cd4d"/>
+<text x="1296" y="802" font-size="19" fill="#c3cfc6" >노랑: 1·2번문 통과 불가</text>
+<path d="M1260,832 L1285,832" stroke="#75d7d1" fill="none" stroke-width="4"/>
+<text x="1296" y="839" font-size="19" fill="#c3cfc6" >청록: 3번문부터 이어지는 주 경로</text>
+<text x="1260" y="875" font-size="17" fill="#8ea3a5" >점선 상층은 접속 계획이며 플레이 바닥이 아닙니다.</text>
+<path d="M74,927 L2086,927" stroke="#40545b" fill="none" />
+<text x="74" y="978" font-size="29" fill="#e7eee5" class="bold">V 한 번 = 90° 회전</text>
+<text x="74" y="1013" font-size="20" fill="#abbfbc" >저각도 횡스크롤 구도를 유지하고 카메라만 인물 주위를 공전합니다.</text>
+<text x="85" y="1074" font-size="32" fill="#d9e4da" class="bold">0°</text>
+<text x="187" y="1074" font-size="20" fill="#9fb7b5" >카메라 +Z</text>
+<text x="85" y="1120" font-size="23" fill="#e0e9df" class="bold">D → +X</text>
+<text x="85" y="1160" font-size="20" fill="#a9bfba" >승강장 진행</text>
+<text x="85" y="1200" font-size="18" fill="#7e9d9e" >다음 V → 90°</text>
+<path d="M571,1044 L571,1210" stroke="#334a52" fill="none" />
+<text x="599" y="1074" font-size="32" fill="#75d7d1" class="bold">90°</text>
+<text x="701" y="1074" font-size="20" fill="#9fb7b5" >카메라 +X</text>
+<text x="599" y="1120" font-size="23" fill="#e0e9df" class="bold">D → -Z</text>
+<text x="599" y="1160" font-size="20" fill="#a9bfba" >에스컬레이터 상승</text>
+<text x="599" y="1200" font-size="18" fill="#7e9d9e" >다음 V → 180°</text>
+<path d="M1085,1044 L1085,1210" stroke="#334a52" fill="none" />
+<text x="1113" y="1074" font-size="32" fill="#d9e4da" class="bold">180°</text>
+<text x="1215" y="1074" font-size="20" fill="#9fb7b5" >카메라 -Z</text>
+<text x="1113" y="1120" font-size="23" fill="#e0e9df" class="bold">D → -X</text>
+<text x="1113" y="1160" font-size="20" fill="#a9bfba" >반대 측면</text>
+<text x="1113" y="1200" font-size="18" fill="#7e9d9e" >다음 V → 270°</text>
+<path d="M1599,1044 L1599,1210" stroke="#334a52" fill="none" />
+<text x="1627" y="1074" font-size="32" fill="#d9e4da" class="bold">270°</text>
+<text x="1729" y="1074" font-size="20" fill="#9fb7b5" >카메라 -X</text>
+<text x="1627" y="1120" font-size="23" fill="#e0e9df" class="bold">D → +Z</text>
+<text x="1627" y="1160" font-size="20" fill="#a9bfba" >에스컬레이터 하강</text>
+<text x="1627" y="1200" font-size="18" fill="#7e9d9e" >다음 V → 0°</text>
+<text x="74" y="1270" font-size="20" fill="#aabfba" >제안: 약 0.32초 회전 · 반복/보간 중 입력 무시 · 회전 완료 후 이동키를 놓으면 새 방향으로 조작</text>
+<text x="74" y="1310" font-size="18" fill="#819a9d" >도면은 설계 자료입니다. 3번문은 실제 게임에서 튜토리얼 조건을 완료한 뒤 열립니다.</text>
+<text x="74" y="1351" font-size="18" fill="#819a9d" >출처: 사용자 스케치 2번 + 승강장·에스컬레이터 사진 3번 / 기존 객차 좌표 보존</text>
+</svg>

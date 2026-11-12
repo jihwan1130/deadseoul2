@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createSimulation,LEVEL,canOccupy} from '../world-3d.mjs';
-import {atExitSummit,endingFrame,ENDING_DURATION,ENDING_SHOUT_AT,ENDING_REVEAL_AT,ENDING_ZOMBIES} from '../station-ending.mjs';
+import {atExitSummit,endingFrame,ENDING_DURATION,ENDING_REVEAL_AT,ENDING_ZOMBIES} from '../station-ending.mjs';
 const sim=createSimulation({doorsLocked:false}),keys=new Set(['KeyW','KeyA','Space','KeyC','ShiftLeft']);
 sim.zombie.hp=0;
 Object.assign(sim.player,{x:-15.5,z:-18.04,y:8.3,grounded:true});
@@ -14,12 +14,12 @@ assert.ok(sim.ending.complete);assert.equal(sim.player.x,10.5);assert.equal(sim.
 assert.equal(sim.player.hp,hp);assert.equal(sim.player.thirst,thirst);assert.equal(sim.player.moving,false);
 assert.equal(sim.zombies.length,1);
 const events=sim.drainEvents();assert.equal(events.filter(e=>e.type==='station-escape').length,1);
-assert.equal(events.filter(e=>e.type==='ending-shout').length,1);assert.equal(events.filter(e=>e.type==='ending-reveal').length,1);assert.equal(events.filter(e=>e.type==='ending-heard').length,ENDING_ZOMBIES.length);
-assert.ok(endingFrame(ENDING_SHOUT_AT).shouting);assert.ok(endingFrame(ENDING_REVEAL_AT-.01).cast.every(z=>!z.visible));
+assert.equal(events.filter(e=>e.type==='ending-reveal').length,1);assert.equal(events.filter(e=>e.type==='ending-heard').length,ENDING_ZOMBIES.length);
+assert.ok(endingFrame(ENDING_REVEAL_AT-.01).cast.every(z=>!z.visible));
 assert.equal(endingFrame(11).shot,'alley-near');assert.equal(endingFrame(15).shot,'alley-east');assert.equal(endingFrame(24).shot,'gather');
 for(const c of ENDING_ZOMBIES){
   const hidden=endingFrame(c.reactAt-.01).cast.find(z=>z.id===c.id),near=endingFrame(29).cast.find(z=>z.id===c.id);
-  assert.equal(hidden.moving,false,'wait for shout recognition before moving');
+  assert.equal(hidden.moving,false,'wait for recognition before moving');
   assert.ok(Math.hypot(near.x-10.5,near.z+4.5)<Math.hypot(c.x-10.5,c.z+4.5)-8,'gather toward the protagonist');
   assert.ok(Math.hypot(near.x-10.5,near.z+4.5)>2,'cut before a contact attack');
 }

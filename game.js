@@ -124,24 +124,6 @@
       const volume=quiet?.015:running?.13:.085;
       this.noise(.11,volume,quiet?440:1100);this.tone(running?145:120,.09,volume*.5,'sine',55);
     }
-    endingShout(){
-      if(!this.context)return;
-      this.counts.endingShouts=(this.counts.endingShouts??0)+1;
-      const c=this.context,t=c.currentTime,duration=1.45,buffer=c.createBuffer(1,Math.ceil(c.sampleRate*duration),c.sampleRate),data=buffer.getChannelData(0);
-      // A voiced open-vowel call, with breath, vocal formants and street echo.
-      let phase=0,seed=731;
-      for(let i=0;i<data.length;i++){
-        const age=i/c.sampleRate,u=age/duration,f0=205+36*Math.sin(u*Math.PI)-48*u;
-        phase+=2*Math.PI*f0/c.sampleRate;let voice=0;for(let k=1;k<=16;k++)voice+=Math.sin(phase*k)/k;
-        seed=(seed*16807)%2147483647;
-        const envelope=Math.min(1,age/.065)*Math.min(1,(duration-age)/.36);
-        data[i]=(voice*.28+(seed/2147483647-.5)*.1)*envelope;
-      }
-      const source=c.createBufferSource(),bus=c.createGain(),echo=c.createDelay(.8),wet=c.createGain();source.buffer=buffer;bus.gain.value=.48;
-      const filters=[750,1200,2600].map((frequency,i)=>{const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=frequency;f.Q.value=[5,7,10][i];source.connect(f).connect(bus);return f;});
-      echo.delayTime.value=.27;wet.gain.value=.2;bus.connect(this.master);bus.connect(echo).connect(wet).connect(this.master);
-      source.onended=()=>{setTimeout(()=>{source.disconnect();filters.forEach(f=>f.disconnect());bus.disconnect();echo.disconnect();wet.disconnect();},700);};source.start(t);
-    }
     zombieSound(event,listener){
       if(!this.context)return;
       const distance=Math.hypot(event.x-listener.x,event.z-listener.z),volume=Math.max(0,1-distance/28)**2,pan=(event.x-listener.x)/9;
@@ -588,7 +570,6 @@
       show('station-ending',!!ending);$('hud').classList.toggle('hidden',!!ending);
       if(ending){keys.clear();releaseFirstPerson();$('ending-subtitle').textContent=ending.subtitle;$('ending-cut').style.opacity=ending.cutOpacity;show('ending-finish',ending.showTitle);$('ending-finish').style.opacity=ending.fade;$('ending-title').disabled=!ending.complete;}
       for(const e of game3D.events()){
-        if(e.type==='ending-shout')sound.endingShout();
         if(e.type==='ending-reveal')sound.tone(48,.85,.035,'sine',32);
         if(e.type==='ending-heard')sound.zombieSound({...e,type:'zombie-groan'},game3D.player);
         if(e.type==='notice')survivorUI?.open('notice');
@@ -908,9 +889,9 @@
     if(mode==='title'&&presentation&&presentation.handleTitleKey(e))return;
     if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(mode==='game'&&game3D?.ending){keys.clear();return;}
-    if(mode==='intro'&&e.code==='Enter'){e.preventDefault();if(!e.repeat)advanceIntroDialogue();return;}
-    if(mode==='intro'&&e.code==='Space')return;
-    if(mode==='game'&&game3D?.tutorial?.dialogue?.blocking&&e.code==='Enter'){
+    if(mode==='intro'&&e.code==='Space'){e.preventDefault();if(!e.repeat)advanceIntroDialogue();return;}
+    if(mode==='intro'&&e.code==='Enter')return;
+    if(mode==='game'&&game3D?.tutorial?.dialogue?.blocking&&e.code==='Space'){
       e.preventDefault();
       if(!paused&&!e.repeat){game3D.advanceDialogue();keys.clear();syncTutorialUI();}return;
     }
@@ -920,7 +901,8 @@
     if(mode!=='game')return;
     if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
     if(e.code==='Space'&&!e.repeat){jump();return;}
-    if(e.code==='KeyO'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
+    if(e.code==='KeyC'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleCrouch();return;}
+    if(e.code==='KeyF'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
     if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();if(view!==null)toast(`시야 ${view}° · 이동키를 놓으면 새 방향으로 이동합니다`,2);}return;}
     if(e.code==='KeyE'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.interact();return;}
     if(!paused)keys.add(e.code);
