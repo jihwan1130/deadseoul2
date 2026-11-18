@@ -37,10 +37,11 @@ async function main(){
     for(let i=0;i<100;i++){try{await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});break;}catch{await delay(100);}}
   }
   const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?http://127.0.0.1:'+gamePort+'/',{method:'PUT',signal:AbortSignal.timeout(10000)})).json();
-  const ws=new WebSocket(target.webSocketDebuggerUrl),pending=new Map(),errors=[],failed=[];let seq=0;
+  const ws=new WebSocket(target.webSocketDebuggerUrl),pending=new Map(),errors=[],failed=[],audioRequests=[];let seq=0;
   await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
   ws.onmessage=({data})=>{
     const msg=JSON.parse(data);
+    if(msg.method==='Network.requestWillBeSent'&&/\.(mp3|wav|ogg)(\?|$)/i.test(msg.params.request.url))audioRequests.push(msg.params.request.url);
     if(msg.id){const p=pending.get(msg.id);pending.delete(msg.id);if(p){if(msg.error)p.reject(new Error(JSON.stringify(msg.error)));else p.resolve(msg.result);}}
     if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails);
     if(msg.method==='Runtime.consoleAPICalled'&&msg.params.type==='error')errors.push(msg.params.args.map(a=>a.value||a.description));
@@ -63,6 +64,39 @@ async function main(){
     const boxes=await evaluate("['start','start-third-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
     for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].y>boxes[i-1].bottom,'four menu buttons do not overlap');
     await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');
+    if(process.argv.includes('--aggro-only')){
+      await until(s=>s.mode==='game'&&s.time>.3,'game ready');assert.equal((await state()).aggroEffect,false);
+      // Recognition is real simulation state; hurt holds the actor still for visual checks.
+      await evaluate(`(()=>{const s=__fpsSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();Object.assign(s.zombie,{x:9.5,z:0,hurt:100});s.drainEvents();})()`);
+      await until(s=>s.chasing&&s.aggroEffect,'recognition cue');
+      const settled=async target=>{for(let i=0;i<60;i++){const opacity=await evaluate("+getComputedStyle(document.getElementById('aggro-effect')).opacity");if(Math.abs(opacity-target)<.001)return;await delay(100);}throw new Error('Aggro transition did not settle at '+target);};
+      await settled(1);
+      const appearance=await evaluate(`(()=>{const e=document.getElementById('aggro-effect'),s=getComputedStyle(e),p=getComputedStyle(e,'::before');return {opacity:+s.opacity,pointerEvents:s.pointerEvents,background:p.backgroundImage,animation:p.animationName}})()`);
+      assert.equal(appearance.opacity,1);assert.equal(appearance.pointerEvents,'none');assert.match(appearance.background,/radial-gradient/);assert.equal(appearance.animation,'aggro-pulse');
+      await screenshot('aggro-01-first-person');
+      await evaluate("__fpsGame.setPerspective('third')");await until(s=>s.perspective==='third'&&s.aggroEffect,'third-person cue');await screenshot('aggro-02-third-person');
+      await press('KeyB');await until(s=>s.paused&&!s.aggroEffect,'pause clears cue');await press('KeyB');await until(s=>!s.paused&&s.aggroEffect,'resume cue');
+      await press('Tab');await until(s=>s.uiPanel==='bag'&&!s.aggroEffect,'bag clears cue');await press('KeyB');await until(s=>!s.uiPanel&&s.aggroEffect,'close bag restores cue');
+      await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+      assert.deepEqual(await evaluate("['::before','::after'].map(p=>getComputedStyle(document.getElementById('aggro-effect'),p).animationName)"),['none','none']);
+      assert.equal((await state()).aggroEffect,true);await screenshot('aggro-03-reduced-motion');
+      await send('Emulation.setEmulatedMedia',{features:[]});
+      // Blacking out the carriage loses recognition without moving the zombie away.
+      await evaluate("(()=>{const s=__fpsSim,k=new Set();Object.assign(s.player,{x:-8.6,z:0});s.zombie.hurt=0;for(let t=0;t<6;t+=.05)s.update(.05,k);Object.assign(s.player,{x:17.15,z:-1.3});s.zombie.hurt=100;s.interact();s.toggleFlashlight()})()");
+      await until(s=>!s.chasing&&!s.aggroEffect,'lost recognition clears cue');
+      await settled(0);
+      // The last living pursuer dying clears the cue, and a new encounter retriggers it.
+      await evaluate("__fpsSim.interact();__fpsSim.advanceDialogue()");await until(s=>s.chasing&&s.aggroEffect,'reacquired recognition');
+      await evaluate("__fpsSim.zombie.hp=0");await until(s=>!s.chasing&&!s.aggroEffect,'dead zombie clears cue');
+      await evaluate("Object.assign(__fpsSim.zombie,{hp:100,x:17.45,z:-1.3,stunLeft:0,leap:null,hurt:0,tutorialActive:true})");
+      await until(s=>s.mode==='over'&&!s.aggroEffect,'silent fatal contact');
+      assert.equal((await state()).audio.voice,undefined);assert.equal((await state()).audio.bite,undefined);
+      await until(s=>s.mode==='game'&&s.tutorial.phase==='notice'&&!s.aggroEffect,'respawn clears cue');
+      await press('KeyB');await evaluate("document.getElementById('back-title').click()");await until(s=>s.mode==='title'&&!s.aggroEffect,'title clears cue');
+      assert.deepEqual(audioRequests,[],'no zombie or bite audio is requested');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
+      await fs.writeFile(path.join(out,'aggro-results.json'),JSON.stringify({passed:true,appearance,audioRequests,errors,failed},null,2));
+      console.log('PASS: silent zombies and contact, recognition cue in both perspectives, pause/bag/blackout/death/respawn/title cleanup, reacquisition and reduced motion.');return;
+    }
     if(process.argv.includes('--encounter-update')){
       await until(s=>s.mode==='game'&&s.time>.3,'FPS after opening');
       await evaluate(`(async()=>{const s=__fpsSim,k=new Set();const {NOTICE,FLASHLIGHT}=await import('/world-3d.mjs');Object.assign(s.player,NOTICE);s.interact();Object.assign(s.player,{x:FLASHLIGHT.x,z:-1.3});s.interact();Object.assign(s.player,{x:6.1,z:0});s.update(.02,k);s.advanceDialogue();s.player.x=-8.6;s.update(.02,k);s.drainEvents();})()`);

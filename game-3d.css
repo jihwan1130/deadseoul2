@@ -1,5 +1,15 @@
 /* The original cinematic continues on #screen. Only gameplay uses WebGL. */
 #screen3d{position:absolute;image-rendering:pixelated}
+/* Keep danger at the edges so aiming and reading the scene stay clear. */
+#aggro-effect{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .35s ease}
+#aggro-effect::before,#aggro-effect::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(151,38,29,.2) 100%)}
+#aggro-effect::after{opacity:0}
+#aggro-effect[data-active="true"]{opacity:1}
+#aggro-effect[data-active="true"]::before{animation:aggro-pulse 2.2s ease-in-out infinite}
+#aggro-effect[data-active="true"]::after{animation:aggro-notice .65s ease-out both}
+@keyframes aggro-pulse{0%,100%{opacity:.65}50%{opacity:1}}
+@keyframes aggro-notice{from{opacity:.8}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){#aggro-effect{transition:none}#aggro-effect[data-active="true"]::before{animation:none;opacity:.8}#aggro-effect[data-active="true"]::after{animation:none}}
 #fps-sight{position:absolute;left:50%;top:50%;width:4px;height:4px;transform:translate(-50%,-50%);background:#e9e1c8;box-shadow:0 0 0 1px #1b2427;pointer-events:none;opacity:.8}
 #fps-lock-hint{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:90%;padding:9px 15px;color:#e9e1c8;background:#182426d9;border:1px solid #758478;font-size:13px;text-align:center;pointer-events:none}
 #station-ending{position:absolute;inset:0;z-index:18;pointer-events:none;color:#f7f4e9}

@@ -1,4 +1,4 @@
-/* Local horror score and player breathing; zombie voices use supplied clips. */
+/* Local horror score and player breathing. */
 (() => {
   'use strict';
   const MASTER=2;

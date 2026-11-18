@@ -75,7 +75,7 @@ async function main(){
         const before=(await state()).introTime;await press('Space');assert.ok((await state()).introTime<before+1,'Space does not skip dialogue');
         await press('Escape');assert.equal((await state()).mode,'intro','native Escape does not skip the cinematic');
         await press('Space');assert.ok((await state()).introTime>=1.7);await press('Space');assert.equal(await evaluate("document.getElementById('line').textContent"),'아… 오늘도 똑같은 등교길. 너무 힘들다…');await press('Space');assert.ok((await state()).introTime>=6.8);
-        await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2&&s.audio.bite.status==='ready','new bindings and bite preload');
+        await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2,'new bindings');
         await press('KeyB');assert.equal((await state()).paused,true);await press('Escape');assert.equal((await state()).paused,true);await press('KeyB');assert.equal((await state()).paused,false);
         assert.equal(await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',cancelable:true}))"),true,'Escape is not prevented');
         await evaluate("Object.assign(window.__tutorialSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','notice');await press('Escape');assert.equal((await state()).uiPanel,'notice');await press('Space');assert.equal((await state()).uiPanel,null);
@@ -90,11 +90,11 @@ async function main(){
         assert.ok(watched.zombies[0].screen.x>10&&watched.zombies[0].screen.x<630,'watched zombie remains inside the rendered frame');await screenshot('impact-fix-01-still-visible');
         await key('ShiftLeft');await key('KeyD');await until(s=>s.player.x> -7.4&&!s.camera.impactFocus.watching&&s.camera.impactFocus.blend<.2,'leave impact shot');await key('KeyD','keyUp');await key('ShiftLeft','keyUp');
         await evaluate("(()=>{const s=window.__tutorialSim;Object.assign(s.player,{x:0,z:0,angle:Math.PI/2});Object.assign(s.zombie,{x:.4,y:.3,z:0,stunLeft:0,leap:null,hurt:0,tutorialActive:true});s.drainEvents();})()");
-        await until(s=>s.mode==='over'&&s.death?.age>.25&&s.audio.bites===1,'bite audio matches fatal contact');let s=await state();assert.equal(s.audio.bite.playing,true);assert.equal(s.audio.bite.source,'assets/audio/bite.mp3');assert.ok(s.audio.bite.duration>.1);await screenshot('impact-fix-02-bite-audio');
-        await until(s=>s.mode==='game'&&s.tutorial.phase==='notice','restart after bite');s=await state();assert.equal(s.audio.bites,1);assert.equal(s.audio.bite.playing,false);
+        await until(s=>s.mode==='over'&&s.death?.age>.25,'silent fatal contact');let s=await state();assert.equal(s.audio.bite,undefined);assert.equal(s.aggroEffect,false);await screenshot('impact-fix-02-silent-contact');
+        await until(s=>s.mode==='game'&&s.tutorial.phase==='notice','restart after contact');s=await state();assert.equal(s.aggroEffect,false);
         assert.equal(await evaluate("[...document.querySelectorAll('kbd')].some(n=>n.textContent==='ESC')"),false);
         assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'impact-fix-results.json'),JSON.stringify({passed:true,watched,state:s,errors,failed},null,2));
-        console.log('PASS: Enter dialogue, B skip/pause/close, native Escape untouched, stationary watched zombie stays framed, moving away restores camera, supplied bite plays once and stops on respawn.');return;
+        console.log('PASS: Enter dialogue, B skip/pause/close, native Escape untouched, stationary watched zombie stays framed, moving away restores camera, silent contact and clean respawn.');return;
       }
       if(process.argv.includes('--horror')){
         await press('KeyB');await until(s=>s.mode==='game'&&s.audio.horror?.active&&s.time>2.2,'horror ambience');
@@ -103,7 +103,7 @@ async function main(){
         s=await state();assert.ok(s.audio.horror.breaths>=1);await screenshot('horror-01-ambience-running');
         await evaluate(`(()=>{const s=window.__tutorialSim;s.reset();const p=s.player;Object.assign(p,{x:-17,z:.2});s.interact();Object.assign(p,{x:-6,z:-1.3});s.interact();Object.assign(p,{x:6.1,z:0});s.update(.05,new Set());s.advanceDialogue();Object.assign(s.zombie,{x:9.5,z:0});s.drainEvents();})()`);
         await until(s=>s.chasing&&s.audio.horror.chasing&&s.audio.horror.chaseGain>.5,'chase music fades in');await screenshot('horror-02-pursuing-zombie');
-        await evaluate('window.__tutorialSim.zombie.hurt=100');await until(s=>s.audio.voice.status==='ready'&&s.audio.zombieGroans>0,'supplied zombie clip playback');
+        await evaluate('window.__tutorialSim.zombie.hurt=100');assert.equal((await state()).audio.voice,undefined);assert.equal((await state()).aggroEffect,true);
         await evaluate(`(()=>{const s=window.__tutorialSim,p=s.player,k=new Set();p.x=-8.6;s.zombie.hurt=0;s.update(.05,k);for(let i=0;i<20;i++)s.update(.05,k);s.drainEvents();})()`);
         s=await until(s=>s.switchWaypoint&&s.zombie.stunLeft>0,'switch direction appears after impact');assert.equal(s.train.lengthMeters,25);assert.ok(s.switchWaypoint.meters>17&&s.switchWaypoint.meters<20);
         await evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");assert.equal(await evaluate("document.getElementById('switch-waypoint').classList.contains('hidden')"),false);await screenshot('horror-03-switch-direction');
@@ -125,7 +125,7 @@ async function main(){
         })()`);
         assert.ok(mix.ambient.rms>.02);assert.ok(mix.chase.rms>mix.ambient.rms*1.05);assert.ok(Object.values(mix).every(x=>Number.isFinite(x.rms)&&x.peak<1.05));
         assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);await fs.writeFile(path.join(out,'horror-results.json'),JSON.stringify({passed:true,mix,state:await state(),errors,failed},null,2));
-        console.log('PASS: louder master, audible horror score, recognition-driven chase score, supplied zombie clip, running breath, complete mute/unmute, far-end switch and measured offline audio levels. '+JSON.stringify(mix));return;
+        console.log('PASS: louder master, audible horror score, recognition-driven chase score and visual cue, silent zombies, running breath, complete mute/unmute, far-end switch and measured offline audio levels. '+JSON.stringify(mix));return;
       }
       if(process.argv.includes('--survival-rules')){
         await press('KeyB');await until(s=>s.mode==='game'&&s.time>2.2,'game ready');await press('Space');
@@ -227,7 +227,7 @@ async function main(){
       await aisle(12);await travel('KeyW',s=>s.player.z<=-2.6,'third door');await press('KeyE');
       await until(s=>s.player.prying&&s.crowbar.pryVisible,'pry door');await screenshot('tutorial-13-prying');
       await until(s=>s.tutorial.phase==='complete','door open');s=await state();assert.equal(s.doors.find(d=>d.x===12).locked,false);assert.equal(s.crowbar.heldVisible,false);assert.equal(s.player.weapon,null);await screenshot('tutorial-14-open-door');
-      assert.ok(s.audio.steps>10);assert.ok(s.audio.zombieSteps>0);assert.equal(s.audio.state,'running');
+      assert.ok(s.audio.steps>10);assert.equal(s.audio.zombieSteps,undefined);assert.equal(s.audio.state,'running');
       assert.equal(await evaluate("document.getElementById('toast').textContent"),'');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
       await fs.writeFile(path.join(out,'tutorial-results.json'),JSON.stringify({passed:true,state:s,errors,failed},null,2));
       console.log('PASS: full browser tutorial with actual keyboard movement, both progression gates, note, small torch, frozen encounter, retreat, E lights, blackout departure, relight, stowed crowbar, E door, footsteps/groans and no spoken announcements.');return;
