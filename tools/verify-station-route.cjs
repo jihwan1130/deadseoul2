@@ -93,10 +93,14 @@ ${marker}`);
     assert.equal(initial.perspective,'third');
     assert.equal(initial.camera.mode,'third-person');
     assert.equal(initial.camera.fov,38);
-    assert.ok(Math.abs(initial.camera.x-initial.camera.target.x)>2,'the default view sees depth along the carriage');
+    assert.equal(initial.camera.x,initial.camera.target.x,'carriage viewed directly from the side');
+    assert.equal(initial.camera.y,initial.camera.target.y,'the camera is level with its target');
+    assert.ok(initial.camera.target.y-initial.player.y>2,'player framed below the middle of the viewport');
     await evaluate(dispatch('KeyD')+';'+press('KeyV')+'__stationRouteSteps(48,true)');
     const turned=await snapshot();
     assert.equal(turned.camera.degrees,90);
+    assert.ok(Math.abs(turned.camera.z-turned.camera.target.z)<1e-8,'the next view is on its cardinal axis');
+    assert.equal(turned.camera.y,turned.camera.target.y);
     assert.equal(turned.camera.inputQuarter,0);
     assert.ok(turned.player.x>initial.player.x+.6);
     assert.equal(turned.player.z,initial.player.z);
@@ -126,6 +130,10 @@ ${marker}`);
       assert.equal(s.checkpoint.id,item.checkpoint,item.name);
       assert.equal(s.death?.reason??null,item.death,item.name);
       assert.equal(s.route.umbrella,item.umbrella,item.name);
+      if(item.umbrella){
+        assert.equal(s.umbrellaPose.visible,true,item.name+' umbrella is raised');
+        assert.ok(s.umbrellaPose.gripError<1e-6,item.name+' the shaft follows the hand');
+      }
       assert.equal(s.route.concealed,item.concealed,item.name);
       assert.equal(!!s.ending?.complete,item.ending,item.name);
       assert.ok(s.rendering.drawCalls>10,item.name);

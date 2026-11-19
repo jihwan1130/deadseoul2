@@ -9,13 +9,14 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
   const route=createStationRoute(),scene=new THREE.Scene();
   const geometry=buildStationRouteGeometry(THREE,scene);
   const camera=new THREE.PerspectiveCamera(38,width/height,.1,95);
-  const cameraRig=createCameraRig({yawOffset:Math.PI/10,rise:2.2,focusHeight:1.14});
+  const cameraRig=createCameraRig({rise:0,focusHeight:2.1});
   const target=new THREE.Vector3(),position=new THREE.Vector3(),wantTarget=new THREE.Vector3(),wantPosition=new THREE.Vector3();
   const project=new THREE.Vector3(),shadowPoint=new THREE.Vector3();
   const types=['student','commuter','office','worker','teen'];
   const student=makeCharacter(false,'student',scene);
   const enemies=Object.fromEntries(types.map(type=>[type,Array.from({length:3},()=>makeCharacter(true,type,scene))]));
   let previousTime=0,frame,ready=false;
+  let umbrellaBlend=0,poseTime=0;
   const cool='#aebebd',warm='#ef9b57',night='#7394a9';
   const ambient=new THREE.HemisphereLight(cool,'#384748',.72);
   const wash=new THREE.DirectionalLight('#9caeaa',.54);wash.position.set(2,10,3);
@@ -36,7 +37,9 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
   const wristTorch=new THREE.Group();wristTorch.add(heldTorch);student.rig.add(wristTorch);
   const heldCrowbar=geometry.crowbar.clone(true);student.rig.add(heldCrowbar);
   heldCrowbar.rotation.set(0,-Math.PI*.34,.21);
-  const umbrella=new THREE.Group();student.rig.add(umbrella);
+  const umbrella=new THREE.Group();umbrella.visible=false;student.rig.add(umbrella);
+  const canopy=new THREE.Group();canopy.position.y=.88;umbrella.add(canopy);
+  const umbrellaHand=student.elbows[0],gripPoint=new THREE.Vector3(),gripPosition=new THREE.Vector3();
   const nylon=new THREE.MeshStandardMaterial({color:'#293c48',roughness:.33,metalness:.32,side:THREE.DoubleSide});
   const seam=new THREE.LineBasicMaterial({color:'#5b737b',transparent:true,opacity:.75});
   const metal=new THREE.MeshStandardMaterial({color:'#646c65',roughness:.44,metalness:.52});
@@ -47,13 +50,16 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
     const [[nearA,farA],[nearB,farB]]=rings;
     canopyVertices.push(0,.245,0,...nearB,...nearA,...nearA,...nearB,...farA,...nearB,...farB,...farA);
     const points=[new THREE.Vector3(0,.25,0),new THREE.Vector3(...nearA),new THREE.Vector3(...farA)];
-    umbrella.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),seam));
+    canopy.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),seam));
   }
   const canopyGeometry=new THREE.BufferGeometry();
   canopyGeometry.setAttribute('position',new THREE.Float32BufferAttribute(canopyVertices,3));canopyGeometry.computeVertexNormals();
-  umbrella.add(new THREE.Mesh(canopyGeometry,nylon));
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,1.13,7),metal);stem.position.y=-.36;umbrella.add(stem);
-  const cap=new THREE.Mesh(new THREE.SphereGeometry(.035,7,5),metal);cap.position.y=.26;umbrella.add(cap);
+  canopy.add(new THREE.Mesh(canopyGeometry,nylon));
+  const shaftLength=canopy.position.y+.25;
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,shaftLength,7),metal);stem.position.y=shaftLength/2;umbrella.add(stem);
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.035,7,5),metal);cap.position.y=.26;canopy.add(cap);
+  const gripMaterial=new THREE.MeshStandardMaterial({color:'#282d30',roughness:.9});
+  const grip=new THREE.Mesh(new THREE.CylinderGeometry(.027,.032,.19,8),gripMaterial);grip.position.y=-.044;umbrella.add(grip);
 
   const electricGeometry=new THREE.BufferGeometry();
   const boltCount=15,boltSegments=7,arcs=new Float32Array(boltCount*boltSegments*6);
@@ -191,17 +197,32 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
     sparkLight.position.set(clamp(a.x,x0,x0+w),y0+.8,z0);
     sparkLight.intensity=active?17+Math.sin(time*85)*7:3.2;
   }
+  function updateUmbrella(player,dt){
+    const freeHand=player.hp>0&&!player.prying;
+    const carrying=freeHand&&route.state.umbrella;
+    umbrellaBlend=freeHand?THREE.MathUtils.damp(umbrellaBlend,carrying?1:0,20,dt):0;
+    umbrella.visible=umbrellaBlend>.58;
+    if(umbrellaBlend<.01)return;
+
+    const upperArm=student.arms[0];
+    const sway=Math.sin(player.gait*Math.PI*2)*student.walkBlend;
+    upperArm.rotation.x=mix(upperArm.rotation.x,.12+sway*.045,umbrellaBlend);
+    upperArm.rotation.z=mix(upperArm.rotation.z,.1,umbrellaBlend);
+    umbrellaHand.rotation.x=mix(umbrellaHand.rotation.x,-1.67-sway*.025,umbrellaBlend);
+
+    gripPoint.set(0,-.29,.015);
+    umbrellaHand.localToWorld(gripPoint);
+    student.rig.worldToLocal(gripPoint);
+    umbrella.position.copy(gripPoint);
+    // The hand holds the shaft in front of the torso. Lean the canopy back over the head.
+    umbrella.rotation.set(-.28+sway*.025,0,-.15);
+  }
   function render(fade=0){
     updateCamera();
     geometry.update(route,camera.position);weather();
     const a=route.player;
     animate(student,a,false,route);
-    umbrella.visible=route.state.umbrella&&a.hp>0;
-    if(umbrella.visible){
-      umbrella.position.set(-.14,2.16-student.crouchBlend*.21,.09);
-      umbrella.rotation.set(.105,0,-.13);
-      student.arms[1].rotation.set(-.66,0,-.18);student.elbows[1].rotation.x=-1.34;
-    }
+    updateUmbrella(a,Math.max(0,route.time-poseTime));poseTime=route.time;
     wristTorch.visible=a.flashlightOn&&a.hp>0;
     if(wristTorch.visible){
       shadowPoint.set(0,-.29,.1);student.elbows[0].localToWorld(shadowPoint);student.rig.worldToLocal(shadowPoint);
@@ -238,10 +259,17 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
     const edge=behind||ratio<1;
     return {label:p.label,meters:Math.hypot(route.player.x-p.x,route.player.z-p.z),x:cx+dx*ratio,y:cy+dy*ratio-(edge?0:35),angle:edge?Math.atan2(dy,dx)*180/Math.PI:90,edge};
   }
-  function resetView(){previousTime=route.time;ready=false;cameraRig.reset(route.player);sampleCamera(0);}
+  function resetView(){
+    previousTime=poseTime=route.time;ready=false;umbrellaBlend=route.state.umbrella?1:0;
+    umbrella.visible=false;
+    cameraRig.reset(route.player);sampleCamera(0);
+  }
   function snapshot(){
+    const gripError=umbrella.visible?
+      umbrellaHand.localToWorld(gripPoint.set(0,-.29,.015)).distanceTo(umbrella.getWorldPosition(gripPosition)):null;
     return {renderer:'3d',perspective:'third',time:route.time,player:{...route.player},zombies:route.zombies.map(z=>({...z})),
       route:{...route.state,blackout:route.blackout,timer:route.timer,concealed:route.hidden(),missing:[...route.missing]},
+      umbrellaPose:{visible:umbrella.visible,gripError},
       firstPerson:{avatarVisible:student.root.visible,viewModel:false},camera:frame,objective:route.objective,interactionHint:route.interactionHint,
       checkpoint:route.checkpoint,ending:route.ending,death:route.death,chasing:route.threat>.65,
       rendering:{width,height,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,passes:1}};

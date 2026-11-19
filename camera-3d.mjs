@@ -6,11 +6,11 @@ export const CAMERA_MODES=Object.freeze([0,90,180,270]);
 export const TURN_DURATION=.32;
 const movementCodes=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
 export function movementBasis(quarter){const angle=quarter*Math.PI/2,c=Math.round(Math.cos(angle))||0,s=Math.round(Math.sin(angle))||0;return{right:{x:c,z:-s||0},forward:{x:-s||0,z:-c||0}};}
-export function createCameraRig({yawOffset=0,rise=1.05,focusHeight=1.55}={}){
+export function createCameraRig({rise=1.05,focusHeight=1.55}={}){
   let quarter=0,from=0,yaw=0,targetYaw=0,elapsed=0,rotating=false,ground=.3,lead=0,ready=false;
   let inputQuarter=0,pendingRelease=false,held=false;
   function reset(player,savedQuarter=player.cameraQuarterTurn??0){
-    quarter=((Math.trunc(savedQuarter)%4)+4)%4;from=yaw=targetYaw=quarter*Math.PI/2+yawOffset;
+    quarter=((Math.trunc(savedQuarter)%4)+4)%4;from=yaw=targetYaw=quarter*Math.PI/2;
     elapsed=0;rotating=false;ground=player.y;lead=0;ready=false;inputQuarter=quarter;pendingRelease=held=false;
   }
   function release(){if(!rotating&&!held){inputQuarter=quarter;pendingRelease=false;}}
