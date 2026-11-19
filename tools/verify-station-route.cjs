@@ -89,7 +89,25 @@ ${marker}`);
     assert.ok((await snapshot())?.ready,'game is ready');
     await shot('00-title');
     await evaluate(click('start')+press('KeyB')+'__stationRouteSteps(250,true)');
-    assert.equal((await snapshot()).perspective,'third');
+    const initial=await snapshot();
+    assert.equal(initial.perspective,'third');
+    assert.equal(initial.camera.mode,'third-person');
+    assert.equal(initial.camera.fov,38);
+    assert.ok(Math.abs(initial.camera.x-initial.camera.target.x)>2,'the default view sees depth along the carriage');
+    await evaluate(dispatch('KeyD')+';'+press('KeyV')+'__stationRouteSteps(48,true)');
+    const turned=await snapshot();
+    assert.equal(turned.camera.degrees,90);
+    assert.equal(turned.camera.inputQuarter,0);
+    assert.ok(turned.player.x>initial.player.x+.6);
+    assert.equal(turned.player.z,initial.player.z);
+    await shot('00b-camera-turn');
+    await evaluate(dispatch('KeyD',false)+';__stationRouteSteps(1,false);'+dispatch('KeyD')+';__stationRouteSteps(20,true);'+dispatch('KeyD',false));
+    const moved=await snapshot();
+    assert.equal(moved.camera.inputQuarter,1);
+    assert.equal(moved.player.x,turned.player.x);
+    assert.ok(moved.player.z<turned.player.z-.24);
+    await evaluate(press('KeyB')+click('back-title')+click('start')+press('KeyB')+'__stationRouteSteps(250,true)');
+    assert.equal((await snapshot()).camera.degrees,0);
     await evaluate(press('Tab')+press('Digit1')+press('KeyQ')+press('KeyG'));
     assert.equal((await snapshot()).uiPanel,null);
     assert.equal(await evaluate(click('audio-toggle')+"document.getElementById('inventory').classList.contains('hidden')"),true);
@@ -111,10 +129,15 @@ ${marker}`);
       assert.equal(s.route.concealed,item.concealed,item.name);
       assert.equal(!!s.ending?.complete,item.ending,item.name);
       assert.ok(s.rendering.drawCalls>10,item.name);
-      if(item.stage==='rain'||item.stage==='chase')assert.equal(s.camera.mode,'top-down',item.name);
+      if(item.stage==='rain'||item.stage==='chase'){
+        assert.equal(s.camera.mode,'top-down',item.name);
+        assert.equal(await evaluate("document.getElementById('camera-control').classList.contains('hidden')"),true,item.name);
+      }
       if(item.stage==='cover'||item.stage==='flood'){
-        assert.equal(s.camera.mode,'side-scroll',item.name);
-        assert.ok(Math.abs(s.camera.target.x-s.player.x)<2.1,item.name+' camera follows the player');
+        assert.equal(s.camera.mode,'third-person',item.name);
+        assert.equal(s.camera.shot,'quarter',item.name);
+        assert.equal(s.camera.fov,38,item.name);
+        assert.ok(Math.abs(s.camera.target.x-s.player.x)<1,item.name+' camera follows the player');
       }
       if(item.stage==='street')assert.equal(s.camera.mode,'cinematic',item.name);
       await shot(item.name);

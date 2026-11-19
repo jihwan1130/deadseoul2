@@ -6,11 +6,11 @@ export const CAMERA_MODES=Object.freeze([0,90,180,270]);
 export const TURN_DURATION=.32;
 const movementCodes=['KeyA','KeyD','KeyW','KeyS','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
 export function movementBasis(quarter){const angle=quarter*Math.PI/2,c=Math.round(Math.cos(angle))||0,s=Math.round(Math.sin(angle))||0;return{right:{x:c,z:-s||0},forward:{x:-s||0,z:-c||0}};}
-export function createCameraRig(){
+export function createCameraRig({yawOffset=0,rise=1.05,focusHeight=1.55}={}){
   let quarter=0,from=0,yaw=0,targetYaw=0,elapsed=0,rotating=false,ground=.3,lead=0,ready=false;
   let inputQuarter=0,pendingRelease=false,held=false;
   function reset(player,savedQuarter=player.cameraQuarterTurn??0){
-    quarter=((Math.trunc(savedQuarter)%4)+4)%4;from=yaw=targetYaw=quarter*Math.PI/2;
+    quarter=((Math.trunc(savedQuarter)%4)+4)%4;from=yaw=targetYaw=quarter*Math.PI/2+yawOffset;
     elapsed=0;rotating=false;ground=player.y;lead=0;ready=false;inputQuarter=quarter;pendingRelease=held=false;
   }
   function release(){if(!rotating&&!held){inputQuarter=quarter;pendingRelease=false;}}
@@ -35,10 +35,10 @@ export function createCameraRig(){
     const right={x:Math.cos(yaw),z:-Math.sin(yaw)},forward={x:-Math.sin(yaw),z:-Math.cos(yaw)};
     const desiredLead=player.moving?(Math.sin(player.angle)*right.x+Math.cos(player.angle)*right.z)*.7:0;
     lead=mix(lead,desiredLead,follow);
-    const target={x:player.x+right.x*lead+forward.x*.2,y:ground+1.55,z:player.z+right.z*lead+forward.z*.2};
+    const target={x:player.x+right.x*lead+forward.x*.2,y:ground+focusHeight,z:player.z+right.z*lead+forward.z*.2};
     return{mode:'quarter',depth:0,shot:'side',quarterTurn:quarter,degrees:quarter*90,yaw,targetYaw,rotating,
       inputQuarter,pendingRelease,right,forward,fov:38,target,
-      position:{x:target.x+Math.sin(yaw)*9.4,y:target.y+1.05,z:target.z+Math.cos(yaw)*9.4}};
+      position:{x:target.x+Math.sin(yaw)*9.4,y:target.y+rise,z:target.z+Math.cos(yaw)*9.4}};
   }
   return{reset,cycle,sample,input,get rotating(){return rotating;},get quarterTurn(){return quarter;},get pendingRelease(){return pendingRelease;}};
 }

@@ -361,7 +361,7 @@
       lastControlsPerspective=controls;$('movement-control').innerHTML=first||route?'<kbd>W A S D</kbd> 이동':'<kbd>↑ ← ↓ →</kbd> 이동';
       $('camera-control').innerHTML=first?'<kbd>마우스</kbd> 시점':'<kbd>V</kbd> 90° 회전';
     }
-    show('camera-control',!route);
+    show('camera-control',!route||game3D.manualCamera);
     show('sprint-control',!route||!game3D.umbrella);
   }
   function selectPerspective(view){
@@ -922,7 +922,7 @@
     if(e.code==='KeyC'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleCrouch();return;}
     if(e.code==='KeyF'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
     if(e.code==='KeyR'&&game3D?.stationRoute){if(!paused&&!bagOpen&&!e.repeat)game3D.toggleUmbrella();return;}
-    if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera();if(view!==null)toast(`시야 ${view}° · 이동키를 놓으면 새 방향으로 이동합니다`,2);}return;}
+    if(e.code==='KeyV'&&!e.repeat&&game3D){if(!paused&&!bagOpen){const view=game3D.cycleCamera(keys);if(view!==null)toast(`시야 ${view}° · 이동키를 놓으면 새 방향으로 이동합니다`,2);}return;}
     if(e.code==='KeyE'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.interact();return;}
     if(!paused)keys.add(e.code);
   });
@@ -961,7 +961,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=station-route').then(({createGame3D})=>{
+    use3D?import('./game-3d.mjs?v=station-camera').then(({createGame3D})=>{
       legacy3D=createGame3D({canvas:$('screen3d')});
       selectPerspective('third');
     }):Promise.resolve(),

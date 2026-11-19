@@ -5,10 +5,15 @@ import {
 
 export function buildStationRouteGeometry(THREE,scene){
   const cube=new THREE.BoxGeometry(1,1,1);
-  const palette=new Map(),surfaceMaps=new Map(),batches=new Map(),lamps=[];
+  const palette=new Map(),surfaceMaps=new Map(),batches=new Map(),lamps=[],cameraWalls=[];
   let seed=18923;
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function group(parent=scene){const g=new THREE.Group();parent.add(g);return g;}
+  function cameraWall(parent,axis,boundary,outward=-1){
+    const wall=group(parent);
+    cameraWalls.push({wall,axis,boundary,outward});
+    return wall;
+  }
   function matte(color,roughness=.88,metalness=0){
     const key=[color,roughness,metalness].join('/');
     if(!palette.has(key))palette.set(key,new THREE.MeshStandardMaterial({color,roughness,metalness}));
@@ -157,20 +162,22 @@ export function buildStationRouteGeometry(THREE,scene){
   }
   const train=group(),platform=group(),lowerStairs=group(),lobby=group(),cover=group(),flood=group(),tower=group(),street=group();
   const groups={train,platform,lowerStairs,lobby,cover,flood,tower,street};
+  const trainBack=cameraWall(train,'z',-3.28);
+  const trainWest=cameraWall(train,'x',-18),trainEast=cameraWall(train,'x',18,1);
   slab(train,TRAIN_CAR,vinyl,.24);slab(train,BRIDGE,steel,.2);
   fixed(train,36.7,.49,6.9,0,-.04,0,darkSteel);
   fixed(train,36,.035,.7,0,LOWER+.007,-.1,matte('#454d50'));
   fixed(train,36,.018,.026,0,LOWER+.012,-.46,steel);
   fixed(train,36,.018,.026,0,LOWER+.012,.26,steel);
-  for(const [start,end] of [[-18,11.07],[12.93,18]])fixed(train,end-start,2.98,.24,(start+end)/2,1.78,-3.29,steel);
-  fixed(train,36,.26,.62,0,3.5,-3.05,darkSteel);
+  for(const [start,end] of [[-18,11.07],[12.93,18]])fixed(trainBack,end-start,2.98,.24,(start+end)/2,1.78,-3.29,steel);
+  fixed(trainBack,36,.26,.62,0,3.5,-3.05,darkSteel);
   fixed(train,36,.23,.3,0,LOWER+.1,3.24,darkSteel);
-  fixed(train,.33,3.16,6.65,-18,1.88,0,steel);fixed(train,.33,3.16,6.65,18,1.88,0,steel);
+  fixed(trainWest,.33,3.16,6.65,-18,1.88,0,steel);fixed(trainEast,.33,3.16,6.65,18,1.88,0,steel);
   for(const x of [-14.8,-9.4,-4,1.6,7,15.5]){
-    fixed(train,3.82,1.19,.13,x,2.07,-3.12,rubber);
-    fixed(train,3.54,.99,.08,x,2.07,-3.025,glass);
-    fixed(train,3.36,.045,.025,x,1.69,-2.975,matte('#344447',.2,.37));
-    fixed(train,.06,1.02,.10,x,2.08,-2.98,darkSteel);
+    fixed(trainBack,3.82,1.19,.13,x,2.07,-3.12,rubber);
+    fixed(trainBack,3.54,.99,.08,x,2.07,-3.025,glass);
+    fixed(trainBack,3.36,.045,.025,x,1.69,-2.975,matte('#344447',.2,.37));
+    fixed(trainBack,.06,1.02,.10,x,2.08,-2.98,darkSteel);
     fixed(train,3.85,.13,.74,x,.75,-2.63,blue);
     for(let i=0;i<6;i++){
       const sx=x+(i-2.5)*.59;
@@ -190,10 +197,10 @@ export function buildStationRouteGeometry(THREE,scene){
       fixed(train,.12,.035,.05,sx,2.51,-1.94,white);
     }
   }
-  stencil(train,'비상 정차',-16.75,2.84,-3.125,1.34,.31,{ink:'#d9bb87',fill:'#55352c'});
-  stencil(train,'안전선 안쪽으로',2,2.81,-3.115,1.73,.34,{sub:'DEAD:SEOUL METRO'});
-  stencil(train,'비상 출입문',12,3.25,-3.12,1.76,.31,{ink:'#e4b18c',fill:'#502e27'});
-  const trainDoor=group(train);
+  stencil(trainBack,'비상 정차',-16.75,2.84,-3.125,1.34,.31,{ink:'#d9bb87',fill:'#55352c'});
+  stencil(trainBack,'안전선 안쪽으로',2,2.81,-3.115,1.73,.34,{sub:'DEAD:SEOUL METRO'});
+  stencil(trainBack,'비상 출입문',12,3.25,-3.12,1.76,.31,{ink:'#e4b18c',fill:'#502e27'});
+  const trainDoor=group(trainBack);
   trainDoor.position.set(12,0,-3.23);
   const trainPanels=[-1,1].map(side=>{
     const g=group(trainDoor);g.position.x=side*.458;
@@ -229,10 +236,11 @@ export function buildStationRouteGeometry(THREE,scene){
   fixed(platform,38.6,.15,.12,26.75,.24,-3.83,darkSteel);
   for(let x=7.8;x<46;x+=.22)fixed(platform,.12,.012,.7,x,LOWER+.006,-4.43,ochre);
   for(const z of [-4.05,-11.97])fixed(platform,38.5,.022,.12,26.75,LOWER+.014,z,steel);
+  const platformBack=cameraWall(platform,'z',WALKWAY.z);
   for(const [from,to] of [[7.5,40.36],[44.44,46]]){
-    fixed(platform,to-from,3.46,.38,(from+to)/2,2.02,-12.34,tiles);
-    fixed(platform,to-from,.48,.42,(from+to)/2,.62,-12.33,blueTiles);
-    pipe(platform,from,to,2.63,-12.06);
+    fixed(platformBack,to-from,3.46,.38,(from+to)/2,2.02,-12.34,tiles);
+    fixed(platformBack,to-from,.48,.42,(from+to)/2,.62,-12.33,blueTiles);
+    pipe(platformBack,from,to,2.63,-12.06);
   }
   drains(platform,8.3,45.8,LOWER+.013,-5.2);
   grime(platform,8.5,45.5,LOWER+.013,-9.05,125,5.2);
@@ -241,9 +249,9 @@ export function buildStationRouteGeometry(THREE,scene){
     fixed(platform,.65,.19,.66,x,2.49,-11.42,blue);
     fixture(platform,x+1.9,3.38,-10.3,{dim:x>20&&x<32});
   }
-  stencil(platform,'B2   정비 통로  →',14.8,2.97,-12.122,3.3,.55,{sub:'MAINTENANCE PASSAGE'});
-  stencil(platform,'고압 · 감전 주의',23.5,2.52,-12.12,2.25,.47,{ink:'#f1ba7a',fill:'#4f3028'});
-  stencil(platform,'상행 계단  →',39.6,2.98,-12.122,2.7,.55,{sub:'EXIT  /  B1'});
+  stencil(platformBack,'B2   정비 통로  →',14.8,2.97,-12.122,3.3,.55,{sub:'MAINTENANCE PASSAGE'});
+  stencil(platformBack,'고압 · 감전 주의',23.5,2.52,-12.12,2.25,.47,{ink:'#f1ba7a',fill:'#4f3028'});
+  stencil(platformBack,'상행 계단  →',39.6,2.98,-12.122,2.7,.55,{sub:'EXIT  /  B1'});
   const umbrellaPickup=group(platform);umbrellaPickup.position.set(POINTS.umbrella.x,LOWER,POINTS.umbrella.z-.36);
   box(platform,1.53,.94,.56,POINTS.umbrella.x,LOWER+.47,POINTS.umbrella.z-.43,oliveEdge);
   box(platform,1.5,.095,.62,POINTS.umbrella.x,LOWER+.97,POINTS.umbrella.z-.43,olive);
@@ -282,25 +290,27 @@ export function buildStationRouteGeometry(THREE,scene){
 
   slab(lobby,LOBBY,concrete);slab(cover,HALL,wetConcrete);
   function hallway(parent,r){
+    const back=cameraWall(parent,'z',r.z);
     const x=r.x+r.w/2;
-    fixed(parent,r.w,3.34,.28,x,UPPER+1.67,r.z-.11,tiles);
-    fixed(parent,r.w,.48,.36,x,UPPER+.26,r.z-.1,blueTiles);
-    fixed(parent,r.w,.37,.52,x,UPPER+3.23,r.z+.01,darkSteel);
+    fixed(back,r.w,3.34,.28,x,UPPER+1.67,r.z-.11,tiles);
+    fixed(back,r.w,.48,.36,x,UPPER+.26,r.z-.1,blueTiles);
+    fixed(back,r.w,.37,.52,x,UPPER+3.23,r.z+.01,darkSteel);
     fixed(parent,r.w,.16,.24,x,UPPER-.02,r.z+r.d,concrete);
-    pipe(parent,r.x,r.x+r.w,UPPER+2.74,r.z+.07);
+    pipe(back,r.x,r.x+r.w,UPPER+2.74,r.z+.07);
     drains(parent,r.x+.43,r.x+r.w,UPPER+.013,r.z+.52);
     for(let sx=r.x+.8;sx<r.x+r.w;sx+=4.65){
-      fixed(parent,.31,3.3,.45,sx,UPPER+1.63,r.z+.14,concrete);
+      fixed(back,.31,3.3,.45,sx,UPPER+1.63,r.z+.14,concrete);
       fixture(parent,sx+1.3,UPPER+3.17,r.z+.8,{warm:sx%3<1.5,dim:sx%5<1.4,size:1.42});
     }
     grime(parent,r.x+.6,r.x+r.w-.3,UPPER+.015,r.z+3,Math.ceil(r.w*3),4.95);
+    return back;
   }
-  hallway(lobby,LOBBY);hallway(cover,HALL);
+  const lobbyBack=hallway(lobby,LOBBY),coverBack=hallway(cover,HALL);
   const card=group(lobby);card.position.set(POINTS.card.x,UPPER+.84,POINTS.card.z);
   box(lobby,1,.83,.62,POINTS.card.x,UPPER+.415,POINTS.card.z,steel);
   box(card,.22,.015,.14,0,0,0,matte('#adbd9b'),-.4);
   box(card,.14,.018,.026,-.043,0,.02,blue,-.4);
-  stencil(lobby,'개찰구  →',45.45,UPPER+2.5,-27.235,2.68,.56,{sub:'CARD ACCESS  /  통과 후 폐쇄'});
+  stencil(lobbyBack,'개찰구  →',45.45,UPPER+2.5,-27.235,2.68,.56,{sub:'CARD ACCESS  /  통과 후 폐쇄'});
   const gatePanel=group(lobby);gatePanel.position.set(47.06,UPPER,TRACK_Z);
   box(gatePanel,.085,1.62,3.3,0,.83,0,darkSteel);
   for(let z=-1.55;z<=1.57;z+=.22)box(gatePanel,.15,1.48,.039,.018,.84,z,steel);
@@ -319,7 +329,7 @@ export function buildStationRouteGeometry(THREE,scene){
     fixed(cover,c.w+.5,.017,c.d+.34,c.x,UPPER+.009,c.z,matte('#69513b'));
     stencil(cover,'대피 '+String(i+1).padStart(2,'0'),cx,UPPER+.62,front+.133,.82,.20,{ink:'#e4c597',fill:'#69472d'});
   }
-  stencil(cover,'←  진입 금지',69,UPPER+2.72,-27.235,2.45,.49,{sub:'폐선 통제구역',ink:'#d0a989',fill:'#503426'});
+  stencil(coverBack,'←  진입 금지',69,UPPER+2.72,-27.235,2.45,.49,{sub:'폐선 통제구역',ink:'#d0a989',fill:'#503426'});
 
   const waterMaterial=new THREE.MeshPhysicalMaterial({color:'#243b41',metalness:.54,roughness:.29,clearcoat:1,clearcoatRoughness:.11});
   const water=box(flood,FLOOD.w,.08,FLOOD.d,FLOOD.x+FLOOD.w/2,FLOOD.y-.05,FLOOD.z+FLOOD.d/2,waterMaterial);
@@ -331,9 +341,10 @@ export function buildStationRouteGeometry(THREE,scene){
       'float shimmer = pow(max(0.0, wave), 7.0)* (0.035+0.12*pow(max(0.0,sin(vWetUv.x*29.0-uWaterTime*0.9)),5.0));\n'+
       'gl_FragColor.rgb += vec3(0.48,0.67,0.72)*shimmer;\n#include <dithering_fragment>');
   };
-  fixed(flood,FLOOD.w,4.25,.31,FLOOD.x+FLOOD.w/2,UPPER+1.025,FLOOD.z-.15,blueTiles);
+  const floodBack=cameraWall(flood,'z',FLOOD.z);
+  fixed(floodBack,FLOOD.w,4.25,.31,FLOOD.x+FLOOD.w/2,UPPER+1.025,FLOOD.z-.15,blueTiles);
   fixed(flood,FLOOD.w,.33,.49,FLOOD.x+FLOOD.w/2,FLOOD.y-.02,FLOOD.z+FLOOD.d,wetConcrete);
-  pipe(flood,FLOOD.x,FLOOD.x+FLOOD.w,UPPER+.32,FLOOD.z+.12);
+  pipe(floodBack,FLOOD.x,FLOOD.x+FLOOD.w,UPPER+.32,FLOOD.z+.12);
   fixture(flood,81.5,UPPER+2.8,FLOOD.z+.4,{warm:true,dim:true});
   fixture(flood,89.85,UPPER+2.8,FLOOD.z+.4,{warm:false});
   fixture(flood,95.7,UPPER+2.8,FLOOD.z+.4,{signal:true});
@@ -453,7 +464,7 @@ export function buildStationRouteGeometry(THREE,scene){
   }
   return {
     groups,lamps,flashlight,crowbar,
-    update(route){
+    update(route,eye){
       const {state,player,time}=route;
       const stage=state.stage,insideTower=['rain','chase','street'].includes(stage);
       train.visible=stage==='train';
@@ -464,6 +475,8 @@ export function buildStationRouteGeometry(THREE,scene){
       flood.visible=['cover','flood','rain'].includes(stage);
       tower.visible=insideTower||stage==='flood'&&player.x>93;
       street.visible=stage==='street'||stage==='chase'&&state.stairProgress>7.4;
+      // The wall nearest an orbiting camera becomes a cutaway while its floor and props remain visible.
+      for(const {wall,axis,boundary,outward} of cameraWalls)wall.visible=(eye[axis]-boundary)*outward<=0;
       // The view looks through a cutaway of the stacked shaft. Fade upper
       // flights by their groups so the next gap stays readable from above.
       const ceiling=Math.floor(state.stairProgress)+3;
