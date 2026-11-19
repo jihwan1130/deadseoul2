@@ -37,7 +37,7 @@ function context(owner){let pixels;return new Proxy({
   createRadialGradient:gradient,createLinearGradient:gradient,
 }, {get(target,key){return key in target?target[key]:(()=>{});},set(target,key,value){target[key]=value;return true;}});}
 class Element {
-  constructor(id=''){this.id=id;this.style={};this.dataset={};this.textContent='';this.disabled=false;this.listeners={};this.classes=new Set();this.classList={toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k),remove:k=>this.classes.delete(k),add:k=>this.classes.add(k)};}
+  constructor(id=''){this.id=id;this.style={setProperty:(k,v)=>{this.style[k]=v;},getPropertyValue:k=>this.style[k]??''};this.dataset={};this.textContent='';this.disabled=false;this.listeners={};this.classes=new Set();this.classList={toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k),remove:k=>this.classes.delete(k),add:k=>this.classes.add(k)};}
   addEventListener(name,fn){this.listeners[name]=fn;}
   setAttribute(){}
   getContext(){return this.context||(this.context=context(this));}

@@ -1,5 +1,6 @@
-import {TUNE as T, DIFFICULTIES, TOOLS} from './escape-tuning.mjs';
+import {TUNE as T, DIFFICULTIES, TOOLS, NOISE_SOURCES} from './escape-tuning.mjs';
 import {ALT_RELEASES,APPLIANCES,BARRICADES,BUS,CHECKPOINTS,EXIT_RELEASES,IN_ZONE,INSIDE_STORE,JOURNALS,OFFICE_SWITCH,PICKUPS,PLAZA,PLAZA_ALARM,RESCUE,STAGES,STREET,STREET_ALARM,UNDER_SHOP} from './escape-level.mjs';
+import {ZONES,ZONE_BY_ID,zoneAt,noisyFloorAt,spread} from './escape-zones.mjs';
 
 const MESSAGES=[null,
   'OO역 일대 감염 확산. 시민은 지하 이동을 멈추고 구청 앞 대피 버스로 이동 바랍니다.',
@@ -10,6 +11,15 @@ const MESSAGES=[null,
 ];
 const DIST=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const POINT=p=>({x:p.x,y:p.y,z:p.z});
+// 4-2 per-archetype cone. A listener is blind; the walker numbers are the baseline.
+const CONE={
+  walker:{fov:T.VISION_FOV_DEG,lit:T.VISION_RANGE_LIT,dark:T.VISION_RANGE_DARK},
+  listener:{fov:0,lit:0,dark:0},
+  runner:{fov:T.RUNNER_ANGLE,lit:T.RUNNER_SIGHT,dark:T.RUNNER_SIGHT},
+  horde:{fov:T.HORDE_FOV_DEG,lit:T.HORDE_VISION,dark:T.HORDE_VISION},
+  firesuit:{fov:T.VISION_FOV_DEG,lit:T.FIRESUIT_SIGHT,dark:T.FIRESUIT_SIGHT},
+};
+const RANK={idle:0,return:1,search:2,alert:3,investigate:4,lured:4,chase:5};
 const sameLevel=(a,b)=>Math.abs(a.y-b.y)<T.USE_HEIGHT;
 const inAngle=(a,b,degrees)=>((b.x-a.x)*Math.sin(a.angle)+(b.z-a.z)*Math.cos(a.angle))/Math.max(DIST(a,b),.001)>=Math.cos(degrees*Math.PI/360);
 const copy=state=>JSON.parse(JSON.stringify(state));
@@ -35,6 +45,10 @@ const DEATH={
   contact:'좀비에게 붙잡혔다. 소리와 이동 경로를 먼저 살피자.',
 };
 
+// 4-4 ledger: one row per zone. Staging (기척/출현/몰려옴) lands in Phase 2;
+// Phase 1 only accumulates, propagates and decays the level.
+const blankZones=()=>Object.fromEntries(ZONES.map(z=>[z.id,{level:0,quiet:0,visited:0,last:null}]));
+
 export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}={}){
   let state,stats,settings;
   const player=()=>ctx.player();
@@ -48,6 +62,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     settings=DIFFICULTIES[value]??DIFFICULTIES.normal;
     state={stage:1,difficulty:DIFFICULTIES[value]?value:'normal',clock:0,durability:settings.durability,durabilityMax:settings.durability,bag:Array(T.BAG_SLOTS).fill(null),selected:0,taken:[],loose:[],used:[],logs:[],texts:[],radio:[],
       notices:[],noises:[],grab:null,injury:0,charges:settings.charges,hold:null,footClock:0,office:null,rescue:0,rescueNoise:0,choice:null,companion:null,companionWarning:0,
+      zones:blankZones(),zone:null,threat:0,lastFloor:null,
       release:null,releasePoints:EXIT_RELEASES.map((p,i)=>alternate&&random()<.5?ALT_RELEASES[i]:p),alarm:null,exitAlarm:null,vehicleUsed:false,flight:null,spray:null,smoke:null,effect:null,defense:null,arrival:0,runEnded:null,streetIntro:0,trainBang:0,route:null};
     stats={stages:[0,0,0,0,0],deaths:[0,0,0,0,0],reasons:{},kills:[],noticed:0,injuries:0,plazaAttempts:0,plazaDurability:null};
   }
@@ -86,23 +101,46 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(z.state==='chase'&&z.behavior!=='horde'&&z.behavior!=='firesuit'&&!['exit-lure','exit-horde'].includes(source))return;
     if(z.investigation?.loudness>loudness&&z.investigation.source!==source)return;
     z.withdrawn=false;z.shopTriggered=true;z.alerted=false;z.hasSeenPlayer=false;z.retreating=false;z.path=[];z.pathTimer=0;
+    z.exposure=0;z.search=null;
     z.investigation={target:POINT(pos),duration,left:duration,source,loudness,delay,age:0,arrived:false};
-    z.state=['alarm','bottle','exit-lure'].includes(source)?'lured':'investigate';
+    z.state=['alarm','bottle','exit-lure','phone'].includes(source)?'lured':'investigate';
   }
-  function noise(position,radius,source,loudness=radius){
-    if(debug)state.noises.push({position:POINT(position),radius,source,left:T.DEBUG_NOISE_SECONDS});
+  // 4-1: a plain walker only escalates to `alert` on footsteps; a listener walks over.
+  function hearStep(z,position,loudness){
+    if(z.hp<=0||z.hideSearch||z.state==='grabbing'||RANK[z.state]>=RANK.alert)return;
+    z.exposure=Math.max(z.exposure??0,T.EXPOSURE_TO_ALERT);
+    z.lastHeard=POINT(position);z.heardLoudness=loudness;
+    changeState(z,'alert');
+  }
+  /* 4-3 single entry point for every sound in the chapter. `zoneAdd` feeds the
+   * quiet-zone ledger, `radius` decides who can hear it at all, and the zone
+   * graph scales both by 100% / 50% (open door) / 25% (closed door). */
+  function emitNoise({position,source,radius,zoneAdd,delay=0}){
+    const preset=NOISE_SOURCES[source]??{radius:radius??0,zoneAdd:0,reach:'investigate'};
+    const range=radius??preset.radius,add=zoneAdd??preset.zoneAdd;
+    if(debug)state.noises.push({position:POINT(position),radius:range,source,left:T.DEBUG_NOISE_SECONDS});
+    const origin=zoneAt(position),reached=origin?spread(origin.id,ctx.locked):new Map();
+    if(origin)state.zones[origin.id].last={...POINT(position),source};
+    for(const [id,{factor}] of reached)if(add>0)state.zones[id].level=Math.min(T.QUIET_STAGE_SWARM,state.zones[id].level+add*factor);
     const section=ctx.section(position);
     for(const z of enemies()){
-      if(z.section!==section||z.region==='train'||!enabled(z)||DIST(z,position)>radius)continue;
-      if(Math.abs(z.y-position.y)>2.4||z.safeZone)continue;
+      if(z.section!==section||z.region==='train'||!enabled(z)||z.safeZone)continue;
       const behavior=z.behavior??'walker';
-      if(source==='walk'&&behavior!=='listener')continue;
       if(behavior==='runner'&&source!=='sprint')continue;
       if(behavior==='firesuit'&&!['alarm','bottle'].includes(source))continue;
-      if(behavior==='horde'&&!['alarm','bottle','sprint','kill'].includes(source))continue;
+      if(behavior==='horde'&&!['alarm','bottle','sprint','kill','phone','emergency'].includes(source))continue;
       if(z.shopId&&!z.shopTriggered&&source==='sprint')continue;
-      const time=source==='bottle'?T.BOTTLE_INVESTIGATE:source==='alarm'?T.CAR_ALARM_DURATION+(behavior==='horde'?T.HORDE_RETURN_DELAY:0):behavior==='listener'?T.LISTENER_SEARCH:T.WALKER_SEARCH;
-      targetNoise(z,position,time,source,loudness);
+      const here=zoneAt(z),hop=origin&&here?reached.get(here.id):here===origin?{factor:1,at:null}:null;
+      const factor=origin&&here?hop?.factor??0:1;
+      if(!factor)continue;
+      // Closed doors only ever reveal the doorway, never the real source.
+      const target=hop?.at??position;
+      if(DIST(z,target)>range*factor||Math.abs(z.y-target.y)>2.4)continue;
+      const reach=preset.reach==='alert'&&behavior!=='listener'?'alert':'investigate';
+      if(reach==='alert'){hearStep(z,target,range*factor);continue;}
+      const time=source==='bottle'?T.BOTTLE_INVESTIGATE:source==='alarm'?T.CAR_ALARM_DURATION+(behavior==='horde'?T.HORDE_RETURN_DELAY:0):
+        behavior==='listener'?T.LISTENER_SEARCH:T.WALKER_SEARCH;
+      targetNoise(z,target,time,source,range*factor,delay);
     }
   }
   function enabled(z){
@@ -114,19 +152,38 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   }
   const isSafe=p=>ctx.section(p)===STREET&&IN_ZONE(p,INSIDE_STORE);
   const manages=z=>z.region!=='train'||z.practice;
+  /* 4-2. Dark zones halve the useful range, crouching shrinks it further, and a
+   * lit torch makes the player read as if standing in the light. Inside 2 m the
+   * cone still applies but distance no longer matters. Eye-level occluders are
+   * handled by ctx.sight; clear glass is deliberately see-through. */
   function visible(z,p){
     const behavior=z.behavior??'walker';
-    if(behavior==='listener'||p.hidden||isSafe(p)||z.practice||z.hideSearch||!z.shopTriggered&&z.shopId)return false;
+    const cone=CONE[behavior]??CONE.walker;
+    if(!cone.fov||p.hidden||isSafe(p)||z.practice||z.hideSearch||!z.shopTriggered&&z.shopId)return false;
     if(state.smoke&&ctx.section(z)===state.smoke.section&&state.smoke.y-p.y<T.USE_HEIGHT&&behavior!=='firesuit'&&
        (DIST(z,state.smoke)<T.EXTINGUISHER_RANGE||DIST(p,state.smoke)<T.EXTINGUISHER_RANGE))return false;
-    const distance={runner:T.RUNNER_SIGHT,horde:T.HORDE_SIGHT,firesuit:T.FIRESUIT_SIGHT,walker:11}[behavior]*settings.sight;
-    if(DIST(z,p)>distance||Math.abs(z.y-p.y)>1.9||!ctx.sight(z,p))return false;
-    if(behavior==='runner')return inAngle(z,p,T.RUNNER_ANGLE);
-    return !(p.crouching&&!inAngle(z,p,120));
+    const distance=DIST(z,p);
+    if(Math.abs(z.y-p.y)>T.VISION_HEIGHT_TOLERANCE||!ctx.sight(z,p))return false;
+    if(!inAngle(z,p,cone.fov))return false;
+    if(distance<=T.CLOSE_RANGE_ALWAYS_SEEN)return true;
+    const bright=playerLit(p);
+    let range=(bright?cone.lit:cone.dark)*settings.sight;
+    if(p.crouching)range*=T.CROUCH_VISION_MULT;
+    return distance<=range;
   }
+  // A torch, or a lit zone, puts the player in the "bright" sight bracket.
+  const playerLit=p=>!!p.flashlightOn||(zoneAt(p)?.lit??true);
   function changeState(z,next){
     if(next==='chase'&&z.state!==next)stats.noticed++;
-    z.state=next;z.hasSeenPlayer=next==='chase';z.retreating=next==='return';z.alerted=next==='chase';
+    if(next!=='search')z.search=null;
+    if(next==='alert')z.alertLeft=T.ALERT_FORGET;
+    z.state=next;z.hasSeenPlayer=next==='chase';z.retreating=next==='return';z.alerted=RANK[next]>=RANK.alert;
+  }
+  // 4-1: lose sight -> walk to the last known point -> search 4~6 s -> return.
+  function startSearch(z){
+    z.investigation=null;z.path=[];z.pathTimer=0;
+    z.search={left:T.SEARCH_MIN+random()*(T.SEARCH_MAX-T.SEARCH_MIN),sweep:0,base:z.angle};
+    changeState(z,'search');
   }
   function observeOriginal(z,chasing){
     if(chasing&&z.state!=='chase')stats.noticed++;
@@ -162,13 +219,49 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
       return;
     }
     if(!runnerBlocked)z.highWait=0;
-    if(!distract&&!runnerBlocked&&(visible(z,p)||z.hasSeenPlayer&&z.state!=='chase'&&!isSafe(p))){
-      z.investigation=null;changeState(z,'chase');z.lastKnown=POINT(p);z.forget=T.WALKER_SEARCH;
+    // 4-2 exposure: 0.5 s in the cone raises an alert, 1.2 s starts a chase,
+    // and leaving the cone bleeds the meter back down at half a second per second.
+    const seen=!distract&&!runnerBlocked&&visible(z,p);
+    z.exposure=seen?(z.exposure??0)+dt:Math.max(0,(z.exposure??0)-dt*T.EXPOSURE_DECAY);
+    // Scripted reactivation (doorway crossings, shop entries) still forces a chase.
+    const forced=z.hasSeenPlayer&&z.state!=='chase'&&!isSafe(p)&&!distract&&!runnerBlocked;
+    if(forced||seen&&z.exposure>=T.EXPOSURE_TO_CHASE){
+      z.investigation=null;z.search=null;z.lastHeard=null;
+      changeState(z,'chase');z.lastKnown=POINT(p);z.forget=T.CHASE_FORGET;
+      z.exposure=Math.max(z.exposure,T.EXPOSURE_TO_CHASE);z.hunt=0;
     }else if(z.state==='chase'){
-      z.forget=(z.forget??T.WALKER_SEARCH)-dt;
-      if(z.forget<=0)startReturn(z);
+      if(seen){z.lastKnown=POINT(p);z.forget=T.CHASE_FORGET;z.hunt=0;}
+      else{
+        z.forget=(z.forget??T.CHASE_FORGET)-dt;z.hunt=(z.hunt??0)+dt;
+        // 4-1: the enemy never knows where the player went, only where it last
+        // looked. Give up once it gets there, or once the walk takes too long.
+        if(z.forget<=0&&(!z.lastKnown||DIST(z,z.lastKnown)<.6||z.hunt>=T.CHASE_HUNT_MAX))startSearch(z);
+      }
+    }else if(seen&&z.exposure>=T.EXPOSURE_TO_ALERT&&RANK[z.state]<RANK.alert){
+      z.lastHeard=POINT(p);changeState(z,'alert');
     }
-    const speed=inv?.source==='exit-lure'?T.S3_ALARM_RUSH:inv?.source==='exit-horde'?T.S3_HORDE_SPEED:behavior==='runner'?T.RUNNER_SPEED*ctx.runSpeed:behavior==='horde'?T.HORDE_SPEED*ctx.walkerSpeed:
+    // 0.4 s wind-up gesture, so a lunge is never the first thing the player sees.
+    const reaching=RANK[z.state]>=RANK.chase&&!p.hidden&&Math.abs(z.y-p.y)<1.2&&DIST(z,p)<=T.ATTACK_TELL_RANGE;
+    z.tell=reaching?Math.min(T.ATTACK_TELL,(z.tell??0)+dt):0;
+    if(z.state==='alert'){
+      z.alertLeft=(z.alertLeft??T.ALERT_FORGET)-dt;
+      const look=z.lastHeard??(seen?POINT(p):null);
+      if(look)z.angle=Math.atan2(look.x-z.x,look.z-z.z);
+      z.moving=false;z.speed=0;
+      if(z.exposure<T.EXPOSURE_TO_ALERT&&z.alertLeft<=0){z.lastHeard=null;startReturn(z);}
+      return;
+    }
+    if(z.state==='search'){
+      const s=z.search??(z.search={left:T.SEARCH_MAX,sweep:0,base:z.angle});
+      s.left-=dt;s.sweep+=dt;
+      // Head sweep in place. Searching a wardrobe the enemy actually watched the
+      // player enter is handled by ctx.advanceHide above, not here.
+      z.angle=s.base+Math.sin(s.sweep*1.7)*.9;
+      z.moving=false;z.speed=0;
+      if(s.left<=0)startReturn(z);
+      return;
+    }
+    const speed=inv?.source==='exit-lure'?T.S3_ALARM_RUSH:inv?.source==='exit-horde'?T.S3_HORDE_SPEED:behavior==='runner'?T.RUNNER_SPEED*ctx.runSpeed:behavior==='horde'?T.HORDE_SPEED_MULT*ctx.walkerSpeed:
       behavior==='firesuit'?T.FIRESUIT_SPEED*ctx.walkSpeed:behavior==='listener'?(z.investigation?T.LISTENER_RUSH:T.LISTENER_SPEED)*ctx.walkerSpeed:ctx.walkerSpeed;
     if(z.investigation){
       const i=z.investigation;i.age+=dt;
@@ -199,13 +292,28 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
         ctx.steer(z,{x:b.xWall+(index===0?-1.15:index===2?1.15:0),z:b.zWall+(index===1?.9:0),y:b.y},speed,dt);
       }
     }
+    if(z.state!=='idle'||z.moving)return;
+    /* 4-1 idle is "배회". Authored posts are the readable part of a stealth
+     * layout, so the default is an in-place sway; only enemies flagged
+     * wander:true in level data drift around their anchor. */
+    if(z.homeAngle===undefined)z.homeAngle=z.angle;
+    if(z.wander){
+      z.wanderClock=(z.wanderClock??0)-dt;
+      if(z.wanderClock<=0){
+        const heading=random()*Math.PI*2,reach=random()*T.IDLE_WANDER_RADIUS;
+        z.wanderTarget={x:z.home.x+Math.sin(heading)*reach,z:z.home.z+Math.cos(heading)*reach,y:z.home.y};
+        z.wanderClock=T.IDLE_WANDER_INTERVAL[0]+random()*(T.IDLE_WANDER_INTERVAL[1]-T.IDLE_WANDER_INTERVAL[0]);
+      }
+      if(z.wanderTarget&&DIST(z,z.wanderTarget)>.3)return ctx.steer(z,z.wanderTarget,speed*.45,dt);
+    }
+    z.angle=z.homeAngle+Math.sin(state.clock*.5+z.id)*.35;
   }
   function killTarget(){
     if(!ctx.owns('crowbar')||state.durability<=0||state.grab||player().hidden)return null;
     const p=player();
     return enemies().filter(z=>z!==ctx.originalZombie()&&enabled(z)&&z.section===ctx.section(p)&&sameLevel(p,z)&&
       ['walker','listener'].includes(z.behavior??'walker')&&z.state!=='chase'&&!z.hasSeenPlayer&&!z.hideSearch&&
-      DIST(p,z)<=T.STEALTH_KILL_RANGE&&!inAngle(z,p,360-T.STEALTH_KILL_BACK_ANGLE)&&ctx.sight(p,z)&&inAngle(p,z,125)).sort((a,b)=>DIST(a,p)-DIST(b,p))[0]??null;
+      DIST(p,z)<=T.STEALTH_KILL_RANGE&&!inAngle(z,p,360-T.STEALTH_KILL_BACK_DEG)&&ctx.sight(p,z)&&inAngle(p,z,125)).sort((a,b)=>DIST(a,p)-DIST(b,p))[0]??null;
   }
   function killed(z,method){
     z.hp=0;z.state='dead';z.moving=z.alerted=z.hasSeenPlayer=false;z.investigation=null;z.deadAge=0;z.path=[];
@@ -213,7 +321,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   }
   function stealth(z){
     killed(z,'stealth');if(!z.practice)state.durability--;
-    noise(z,T.STEALTH_KILL_NOISE,'kill');ctx.emit('chapter-stealth','기습으로 쓰러뜨렸다. 소리를 들은 적이 다가올 수 있다.');
+    emitNoise({position:z,source:'kill'});ctx.emit('chapter-stealth','기습으로 쓰러뜨렸다. 소리를 들은 적이 다가올 수 있다.');
     if(z.practice){state.trainBang=T.TRAIN_BANG_SECONDS;ctx.emit('chapter-bang','다음 칸 연결문이 세차게 흔들린다.');}
   }
   function onContact(z){
@@ -224,7 +332,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     }
     if(['horde','firesuit'].includes(z.behavior)||state.charges<=0)return false;
     if(state.injury>0&&state.difficulty!=='easy')return false;
-    state.grab={zombie:z.id,left:T.GRAB_WINDOW,presses:0,last:null,required:state.durability>0?settings.mash:state.difficulty==='easy'?6:T.GRAB_MASH_COUNT_NO_CROWBAR,practice:false};
+    state.grab={zombie:z.id,left:T.GRAB_WINDOW_REAL,presses:0,last:null,required:state.durability>0?settings.mash:state.difficulty==='easy'?6:T.GRAB_MASH_COUNT_NO_CROWBAR,practice:false};
     z.state='grabbing';z.moving=false;player().moving=false;state.hold=null;
     ctx.emit('chapter-grab');return true;
   }
@@ -245,7 +353,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     const g=state.grab;if(!g)return;
     g.left-=realDt;
     if(g.left>0)return;
-    if(g.practice){g.left=T.GRAB_WINDOW;return;}
+    if(g.practice){g.left=T.GRAB_WINDOW_REAL;return;}
     ctx.fail('grabbed',enemies().find(z=>z.id===g.zombie));state.grab=null;
   }
   function contactReason(z){
@@ -266,7 +374,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     ctx.emit('chapter-switch','1번 출구 잠금 해제. 서쪽 계단을 올라가자.');radio('release');
     if(route==='A')for(const z of enemies()){
       if(!['cafe','convenience'].includes(z.shopId)||z.investigation?.source==='exit-lure')continue;
-      targetNoise(z,state.releasePoints[0],T.PANEL_SEARCH,'panel',T.S3_SHUTTER_NOISE,T.PANEL_TELL);
+      targetNoise(z,state.releasePoints[0],T.PANEL_SEARCH,'panel',T.NOISE_RADIUS_SHUTTER,T.PANEL_TELL);
     }
     return true;
   }
@@ -278,7 +386,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     for(const z of enemies())if(z.shopId&&enabled(z)){
       const attract=['cafe','convenience'].includes(z.shopId);
       const destination=attract?number===2?{x:-19.25,y:4.3,z:-45.8}:{x:40.5,y:4.3,z:-49.4}:target;
-      targetNoise(z,destination,T.S3_ALARM_LURE_DURATION,attract?'exit-lure':'exit-horde',T.S3_SHUTTER_NOISE);
+      targetNoise(z,destination,T.S3_ALARM_LURE_DURATION,attract?'exit-lure':'exit-horde',T.NOISE_RADIUS_SHUTTER);
     }
   }
   const chooseCompanion=save=>{
@@ -316,7 +424,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(o.elapsed>=T.S2_GRAB_AT&&!o.practiceStarted){
       o.practiceStarted=true;
       if(settings.charges===0)o.practiceDone=true;
-      else{state.grab={zombie:null,left:T.GRAB_WINDOW,presses:0,last:null,required:T.GRAB_MASH_COUNT,practice:true};return;}
+      else{state.grab={zombie:null,left:T.GRAB_WINDOW_REAL,presses:0,last:null,required:T.GRAB_MASH_COUNT,practice:true};return;}
     }
     if(o.elapsed>=T.S2_DOOR_HOLD_DURATION&&o.practiceDone){
       o.complete=true;ctx.unlock('s2-shutter');ctx.unlock('s2-return');radio('open');ctx.save(3,CHECKPOINTS[3]);
@@ -380,7 +488,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(!sign||state.alarm||(state.stage===4&&state.vehicleUsed))return false;
     if(state.stage===5&&!remote)return false;
     if(state.stage===4)state.vehicleUsed=true;
-    state.alarm={...sign,left:T.CAR_ALARM_DURATION,pulse:0};noise(sign,T.CAR_ALARM_NOISE,'alarm');ctx.emit('chapter-car-alarm','차량 경보가 울린다.');return true;
+    state.alarm={...sign,left:T.CAR_ALARM_DURATION,pulse:0};emitNoise({position:sign,source:'alarm'});ctx.emit('chapter-car-alarm','차량 경보가 울린다.');return true;
   }
   function toolKey(index){if(index>=0&&index<T.BAG_SLOTS)state.selected=index;}
   function consume(slot){slot.uses--;if(!slot.uses)state.bag[state.selected]=null;}
@@ -434,7 +542,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     for(const z of enemies())if(z.section===ctx.section(target)&&enabled(z)&&z!==ctx.originalZombie()&&DIST(z,target)<=point.range&&sameLevel(z,target)&&!['horde','firesuit'].includes(z.behavior)){
       if(point.stun){z.stunLeft=T.CAR_DOOR_STUN;changeState(z,'stunned');}else killed(z,'environment');
     }
-    noise(target,T.ENV_NOISE,'door');return true;
+    emitNoise({position:target,source:'door'});return true;
   }
   function actions(){
     const p=player(),list=[];
@@ -474,6 +582,48 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(slot===undefined){text('가방이 가득 찼다. G로 선택한 도구를 내려놓자.');return true;}
     state.bag[slot]={tool:point.tool,uses:point.uses??TOOLS[point.tool].uses};state.taken.push(point.id);ctx.emit('pickup',`${point.name}을 챙겼다.`);return true;
   }
+  /* 4-5 three postures. Crouching is quiet but not silent, and a noisy floor
+   * (glass, water, scattered leaflets) overrides the posture entirely. */
+  function footsteps(dt,p){
+    if(!p.moving||p.hidden||!p.grounded){state.footClock=0;return;}
+    state.footClock-=dt;
+    if(state.footClock>0)return;
+    const floor=noisyFloorAt(p);
+    const posture=p.crouching?'crouch':p.running?'sprint':'walk';
+    state.footClock=p.crouching?T.FOOTSTEP_INTERVAL_CROUCH:p.running?T.FOOTSTEP_INTERVAL_SPRINT:T.FOOTSTEP_INTERVAL_WALK;
+    if(floor&&!p.crouching){emitNoise({position:p,source:'floor'});state.lastFloor=floor.kind;return;}
+    emitNoise({position:p,source:posture});
+  }
+  /* 4-4 ledger upkeep: decay after a two-second grace, difficulty-scaled, plus
+   * the per-zone visit clock the quiet staging in Phase 2 reads. */
+  function zoneTick(dt,p){
+    const here=zoneAt(p);
+    state.zone=here?.id??null;
+    for(const zone of ZONES){
+      const row=state.zones[zone.id];if(!row)continue;
+      if(zone.id===state.zone)row.visited+=dt;
+      if(row.level<=0){row.quiet=0;continue;}
+      row.quiet+=dt;
+      if(row.quiet>=T.QUIET_DECAY_DELAY)row.level=Math.max(0,row.level-dt*settings.quietDecay);
+    }
+    state.threat=threatLevel(p);
+  }
+  /* 4-1 heartbeat. The only warning channel the player gets: it rises with how
+   * close an alerted enemy is and whether it is actually facing this way. */
+  function threatLevel(p){
+    if(p.hidden||isSafe(p))return 0;
+    let worst=0;
+    for(const z of enemies()){
+      if(!enabled(z)||z.section!==ctx.section(p)||RANK[z.state]<RANK.alert)continue;
+      const distance=DIST(z,p);
+      if(distance>T.HEARTBEAT_RANGE||Math.abs(z.y-p.y)>2.4)continue;
+      if(!inAngle(z,p,T.HORDE_FOV_DEG))continue;
+      const closeness=1-distance/T.HEARTBEAT_RANGE;
+      const weight=z.state==='chase'?1:z.state==='investigate'||z.state==='lured'?.7:.45;
+      worst=Math.max(worst,closeness*weight);
+    }
+    return Math.min(1,worst);
+  }
   function holdTick(dt,keys){
     const h=state.hold;if(!h)return;
     if(!keys.has('KeyE')){state.hold=null;return;}
@@ -483,8 +633,8 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(h.kind==='rescue'){
       state.rescue=h.elapsed;state.rescueNoise+=dt;
       if(state.rescueNoise>=T.S3_SHUTTER_INTERVAL){
-        state.rescueNoise-=T.S3_SHUTTER_INTERVAL;noise(RESCUE,T.S3_SHUTTER_NOISE,'shutter');
-        for(const z of enemies())if(['cafe','convenience'].includes(z.shopId))targetNoise(z,RESCUE,T.WALKER_SEARCH,'shutter',T.S3_SHUTTER_NOISE);
+        state.rescueNoise-=T.S3_SHUTTER_INTERVAL;emitNoise({position:RESCUE,source:'shutter'});
+        for(const z of enemies())if(['cafe','convenience'].includes(z.shopId))targetNoise(z,RESCUE,T.WALKER_SEARCH,'shutter',T.NOISE_RADIUS_SHUTTER);
         ctx.emit('chapter-crank');
       }
     }
@@ -508,13 +658,11 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(state.exitAlarm?.left>0){const a=state.exitAlarm;a.left-=dt;a.pulse-=dt;if(a.pulse<=0){a.pulse=T.ALARM_PULSE;ctx.emit('exit-alarm-pulse');}}
     if(state.flight){
       if(state.flight.aim)Object.assign(state.flight,trajectory());
-      else if((state.flight.left-=dt)<=0){noise(state.flight.land,T.BOTTLE_NOISE,'bottle');ctx.emit('chapter-bottle');state.flight=null;}
+      else if((state.flight.left-=dt)<=0){emitNoise({position:state.flight.land,source:'bottle'});ctx.emit('chapter-bottle');state.flight=null;}
     }
     sprayTick(dt);if(state.smoke&&(state.smoke.left-=dt)<=0)state.smoke=null;
-    if(p.moving&&!p.hidden&&!p.crouching&&p.grounded){
-      state.footClock-=dt;
-      if(state.footClock<=0){state.footClock=p.running?T.NOISE_SPRINT_INTERVAL:T.NOISE_WALK_INTERVAL;noise(p,p.running?T.NOISE_SPRINT:T.NOISE_WALK,p.running?'sprint':'walk');}
-    }else state.footClock=0;
+    footsteps(dt,p);
+    zoneTick(dt,p);
     if(state.stage===2){
       if(p.x<12&&p.z< -12.15)radio('tunnel');
       if(!state.office&&!ctx.isCheckpoint(2)&&p.x>=31.3&&p.x<36&&p.z< -13.7&&p.z> -17.5)ctx.save(2);
@@ -557,7 +705,11 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   }
   const record=()=>({stages:stats.stages,deaths:stats.deaths,deathReasons:stats.reasons,kills:stats.kills,noticed:stats.noticed,injuries:stats.injuries,
     s5Durability:stats.plazaDurability,exitChoice:state.release,streetRoute:state.route,rescued:state.choice==='rescue',s5Attempts:stats.plazaAttempts,ending:state.runEnded?.ending??null});
-  return{reset,restore,snapshot,totals,record,start,seed,enterStage,enabled,manages,updateThreat,onContact,contactReason,recordDeath,deathHint,noise,exitAlarm,grabKey,clockGrab,tick,press,hint,objective,swipe,toolKey,toolUse,drop,safeAt:isSafe,observeOriginal,
+  // 4-1 wardrobe search reuses the same 4~6 s window as every other search.
+  const searchWindow=()=>T.SEARCH_MIN+random()*(T.SEARCH_MAX-T.SEARCH_MIN);
+  const zoneDebug=()=>ZONES.map(zone=>({id:zone.id,type:zone.type,level:state.zones[zone.id]?.level??0,
+    here:state.zone===zone.id,lit:zone.lit,cap:zone.cap,bounds:zone.bounds}));
+  return{reset,restore,snapshot,totals,record,start,seed,enterStage,enabled,manages,updateThreat,onContact,contactReason,recordDeath,deathHint,emitNoise,exitAlarm,grabKey,clockGrab,tick,press,hint,objective,swipe,toolKey,toolUse,drop,safeAt:isSafe,observeOriginal,searchWindow,zoneDebug,visible,
     cancelTool:()=>{if(state.flight?.aim)state.flight=null;state.spray=null;},
     get state(){return state;},get debug(){return debug;},get journals(){return JOURNALS.filter(j=>state.logs.includes(j.id));},get title(){return STAGES[state.stage];}};
 }

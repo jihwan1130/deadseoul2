@@ -1013,7 +1013,9 @@ export function createGame3D({canvas,expanded=true}) {
       if(z.section!==simulation.section||!simulation.canRenderZombie(z)||Math.hypot(a.x-z.x,a.z-z.z)>24)continue;
       const spot=new THREE.Vector3(z.x,z.y+2,z.z).project(camera);
       if(spot.z>1||Math.abs(spot.x)>1||Math.abs(spot.y)>1)continue;
-      tags.push({x:(spot.x+1)*50,y:(1-spot.y)*50,label:`${z.behavior} · ${z.hp<=0?'dead':z.hideSearch?.phase??z.state}`});
+      const phase=z.hp<=0?'dead':z.hideSearch?.phase??z.state;
+      const meter=z.exposure>0?` ${z.exposure.toFixed(1)}`:'';
+      tags.push({x:(spot.x+1)*50,y:(1-spot.y)*50,label:`${z.behavior} · ${phase}${meter}${z.tell>0?' !':''}`});
     }
     return tags;
   }
@@ -1049,6 +1051,7 @@ export function createGame3D({canvas,expanded=true}) {
   return{reset,respawn,setPerspective,look,get perspective(){return firstPerson?'first':'third';},get ending(){return simulation.ending;},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),toggleCrouch:()=>simulation.toggleCrouch(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:Object.fromEntries(Object.entries(ITEMS).filter(([id])=>['crowbar','transitCard'].includes(id))),recipes:[],jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){if(simulation.ending)return '';if(firstPerson)return simulation.interactionHint;const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
     get chapter(){return simulation.chapter;},get chapterDebug(){return simulation.chapterDebug;},get journals(){return simulation.journals;},get record(){return simulation.record;},get death(){return simulation.death;},
     grabKey:simulation.grabKey,selectTool:simulation.selectTool,useTool:simulation.useTool,dropTool:simulation.dropTool,cancelTool:simulation.cancelTool,setDifficulty:simulation.setDifficulty,enemyDebug,
+    get zoneDebug(){return simulation.zoneDebug;},get threat(){return simulation.threat;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower,simulation.trainPower)>.5;},
     setVisible(value){visible=value;sharpSigns.setVisible(value);canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};
 }

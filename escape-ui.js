@@ -51,7 +51,13 @@
   function debug(game,dt){
     visible('chapter-debug',game.chapterDebug);if(!game.chapterDebug)return;
     smoothed=smoothed*.88+Math.min(150,1/Math.max(.005,dt))*.12;
-    debugTop.textContent=`${Math.round(smoothed)} FPS · S${game.chapter.stage} · CP${game.checkpoint.id??'–'}`;
+    const zones=game.zoneDebug??[];
+    const here=zones.find(z=>z.here);
+    const loud=zones.filter(z=>z.level>0).sort((a,b)=>b.level-a.level).slice(0,3)
+      .map(z=>`${z.id} ${Math.round(z.level)}`).join(' / ');
+    debugTop.textContent=`${Math.round(smoothed)} FPS · S${game.chapter.stage} · CP${game.checkpoint.id??'–'}`
+      +` · ${here?`${here.id}[${here.type}${here.lit?'·조명':''}] ${Math.round(here.level)}`:'zone –'}`
+      +` · 심장 ${Math.round((game.threat??0)*100)}%`+(loud?` · 소음 ${loud}`:'');
     const tags=game.enemyDebug();
     while(debugTags.length<tags.length)debugTags.push(append(debugRoot,'span',''));
     debugTags.forEach((el,i)=>{const t=tags[i];el.hidden=!t;if(t){el.textContent=t.label;el.style.left=`${t.x}%`;el.style.top=`${t.y}%`;}});

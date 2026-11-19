@@ -850,8 +850,13 @@
     syncFirstPersonUI();
     // Both 3D camera modes share the simulation's pursuit state.
     const aggro=game3D?game3D.chasing:player?.hp>0&&zombie?.hp>0&&Math.hypot(player.x-zombie.x,player.y-zombie.y)<760;
-    $('aggro-effect').dataset.active=String(!!(ready&&mode==='game'&&!paused&&!bagOpen&&!survivorUI?.panel&&!document.hidden&&aggro));
-    sound.horror?.update({dt,active:ready&&mode==='game'&&!paused&&!document.hidden&&!game3D?.ending&&!game3D?.chapter?.runEnded,chasing:!bagOpen&&!!game3D?.chasing,running:!bagOpen&&!!game3D?.player.running&&!!game3D?.player.moving,injured:!bagOpen&&game3D?.chapter?.injury>0});
+    // Enemy state is read visually and through the score, never through enemy
+    // sound effects: the screen edge and the heartbeat ride the threat level.
+    const threat=!bagOpen?(game3D?.threat??0):0;
+    const edge=ready&&mode==='game'&&!paused&&!bagOpen&&!survivorUI?.panel&&!document.hidden&&(aggro||threat>0);
+    $('aggro-effect').dataset.active=String(!!edge);
+    $('aggro-effect').style.setProperty('--threat',edge?String(Math.max(threat,aggro?1:0).toFixed(2)):'0');
+    sound.horror?.update({dt,active:ready&&mode==='game'&&!paused&&!document.hidden&&!game3D?.ending&&!game3D?.chapter?.runEnded,chasing:!bagOpen&&!!game3D?.chasing,threat,running:!bagOpen&&!!game3D?.player.running&&!!game3D?.player.moving,injured:!bagOpen&&game3D?.chapter?.injury>0});
     requestAnimationFrame(frame);
   }
   $('start').disabled=true;

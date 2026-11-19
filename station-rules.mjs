@@ -23,7 +23,7 @@ export const HIDING_SPOTS=Object.freeze([
   ...SHOPS.flatMap(s=>[1.5,s.w-1.5].map((offset,i)=>({id:`hide-${s.id}-${i}`,name:`${s.name} 옷장`,kind:'hide',x:s.x+offset,z:s.front===1?s.z+1.7:s.z+s.d-1.7,y:s.y,w:1.15,d:.65,front:s.front,shopId:s.id}))),
 ].map(p=>Object.freeze({loot:{},front:1,...p})));
 export const ESSENTIAL_ITEMS=Object.freeze(['crowbar','transitCard']);
-export const HIDE_SECONDS=TUNE.WARDROBE_CHASE_RETURN;
+export const HIDE_SECONDS=TUNE.LEGACY_HIDE_SECONDS;
 export const HIDE_ENTRY_SECONDS=.65;
 // Crossing into these areas reactivates the enemies after a successful hide.
 export function deadlineAt(p){

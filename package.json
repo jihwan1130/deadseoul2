@@ -12,8 +12,8 @@
     "test:ending": "node tools/verify-ending.cjs --launch --tutorial",
     "test:station": "node tools/check-station-rules.mjs && node tools/verify-first-person.cjs --launch --tutorial --station-rules",
     "test:first-person": "node tools/verify-first-person.cjs --launch --tutorial",
-    "test:escape": "node tools/check-escape.mjs",
+    "test:escape": "node tools/check-zones.mjs && node tools/check-escape.mjs",
     "test:escape:browser": "node tools/verify-first-person.cjs --launch --tutorial --escape",
-    "check:escape": "node --check escape-tuning.mjs && node --check escape-level.mjs && node --check escape-chapter.mjs && node --check escape-geometry.mjs && node --check escape-ui.js"
+    "check:escape": "node --check escape-tuning.mjs && node --check escape-level.mjs && node --check escape-chapter.mjs && node --check escape-geometry.mjs && node --check escape-ui.js && node --check escape-zones.mjs"
   }
 }

@@ -26,7 +26,8 @@ export const NOTICE=Object.freeze({x:-17,z:.2,title:'[지하철 비상 하차 �
 export const PRY_DURATION=2.8;
 export const VENDING=Object.freeze({x:-23,z:-10.8,reach:1.65,cooldown:.9,maxDrops:8});
 export const DRINKS=Object.freeze({cola:{name:'콜라',restore:10},water:{name:'물',restore:15}});
-export const SURVIVAL=Object.freeze({maxThirst:100,drain:.12,runDrain:.22,crouchSpeed:.85,crouchCycle:.65,sightDot:Math.cos(Math.PI/3),searchTime:4});
+// 4-5: crouching moves at exactly half the walk speed.
+export const SURVIVAL=Object.freeze({maxThirst:100,drain:.12,runDrain:.22,crouchSpeed:MOTION.walkSpeed*TUNE.CROUCH_SPEED_MULT,crouchCycle:.65,sightDot:Math.cos(Math.PI/3),searchTime:4});
 const doorLocked=(locks,x)=>locks instanceof Set?locks.has(x):locks;
 const wallIntervals=[[-18,-12.95],[-11.05,-.95],[.95,11.05],[12.95,18]];
 export const LEVEL = {
@@ -119,10 +120,13 @@ function vertical(a,dt,locks){
   if(a.vy<=0&&ground&&a.y<=ground.y){a.y=ground.y;a.vy=0;a.grounded=true;a.surface=ground.id;a.landing=MOTION.landing;}
 }
 
-export function clearLine(a,b,doorsLocked=true){
+// 4-2: clear glass is see-through for sight even though collision still blocks it.
+const seeThrough=s=>s.glass||s.id==='shop-glass';
+export function clearLine(a,b,doorsLocked=true,ignoreGlass=false){
   const dx=b.x-a.x,dz=b.z-a.z,chest=Math.min(a.y,b.y)+1.15;
   for(const s of solidsFor(doorsLocked)){
     if(passableSolid(s,doorsLocked)||chest>=s.top||chest<=s.bottom)continue;
+    if(ignoreGlass&&seeThrough(s))continue;
     let lo=.02,hi=.98;
     for(const [origin,delta,min,max] of [[a.x,dx,s.x-s.w/2,s.x+s.w/2],[a.z,dz,s.z-s.d/2,s.z+s.d/2]]){
       if(Math.abs(delta)<1e-8){if(origin<min||origin>max){hi=-1;break;}}
@@ -257,7 +261,8 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
   }
   const chapter=expanded?createEscapeChapter({
     player:()=>player,zombies:()=>zombies,originalZombie:()=>zombie,emit,section,shop:shopAt,
-    sight:(a,b)=>clearLine(a,b,doorsLocked),hasFloor:p=>!!support(p.x,p.z,p.y+.25),
+    sight:(a,b)=>clearLine(a,b,doorsLocked,true),hasFloor:p=>!!support(p.x,p.z,p.y+.25),
+    locked:id=>doorsLocked.has(id),
     canStand:(a,b)=>canOccupy({...a,y:b.y},b.x,b.z,doorsLocked),
     owns:key=>!!inventory[key],own:key=>{inventory[key]=1;},unlock:id=>{doorsLocked.delete(id);invalidatePaths();},
     gateOpen:()=>!doorsLocked.has('ticket-gate'),save:saveProgress,isCheckpoint:id=>checkpoint?.id===id,
@@ -278,7 +283,8 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       chapter.reset(runDifficulty,alternateRelease);
       zombies.push(...EXTRA_ZOMBIES.map((s,i)=>Object.assign(spawnZombie(s.type,s.x,s.z,100+i,s.practice?'train':'station'),s,{surface:support(s.x,s.z,s.y+.08)?.id??'platform'})));
     }
-    for(const z of zombies){z.home={x:z.x,y:z.y,z:z.z};z.withdrawn=false;z.hideSearch=null;z.state='idle';z.behavior=z.behavior??'walker';}
+    for(const z of zombies){z.home={x:z.x,y:z.y,z:z.z};z.withdrawn=false;z.hideSearch=null;z.state='idle';z.behavior=z.behavior??'walker';
+      z.exposure=0;z.search=null;z.tell=0;z.lastHeard=null;z.alertLeft=0;z.homeAngle=z.angle;z.wanderTarget=null;z.wanderClock=0;}
     gateMotion=exitMotion=ending=null;stationEscaped=visitedB1=false;
     time=0;hits=0;events=[];visitedPlatform=false;reachedExit=false;drinks=[];dispensed=0;vendingCooldown=0;noticeRead=false;corpseSearched=false;escaped=false;
     tutorialFlow=tutorial?createTrainTutorial(player,zombie,emit):null;
@@ -447,7 +453,10 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     if(chapter?.state.companion){emit('message','둘이 숨을 수는 없다. 다른 길로 돌아가자.');return true;}
     const pursuers=zombies.filter(z=>z.section===section(player)&&z.hp>0&&!z.dormant&&!z.withdrawn&&!z.retreating&&!z.leap&&!(z.stunLeft>0)&&(z.hasSeenPlayer||!chapter&&z.alerted)).map(z=>z.id);
     player.hidden=spot.id;
-    player.hiding={spot,elapsed:0,safe:pursuers.length===0,wasChased:pursuers.length>0,pursuers,progress:0,origin:{x:player.x,y:player.y,z:player.z,surface:player.surface},flashlightOn:player.flashlightOn};
+    // 4-1: inside the chapter the wardrobe uses the same 4~6 s search window as
+    // every other search. Legacy mode keeps its fixed timing.
+    const searchFor=chapter?chapter.searchWindow():HIDE_SECONDS;
+    player.hiding={spot,elapsed:0,searchFor,safe:pursuers.length===0,wasChased:pursuers.length>0,pursuers,progress:0,origin:{x:player.x,y:player.y,z:player.z,surface:player.surface},flashlightOn:player.flashlightOn};
     for(const z of zombies)if(pursuers.includes(z.id)){z.hideSearch={phase:'watch',spot};z.retreating=z.alerted=true;z.hasSeenPlayer=false;z.path=[];z.pathTimer=0;}
     player.moving=player.running=player.crouching=player.crouchHeld=false;player.speed=player.noiseTime=0;player.flashlightOn=false;
     player.knockX=player.knockZ=0;
@@ -458,7 +467,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     h.elapsed+=dt;const t=Math.min(1,h.elapsed/HIDE_ENTRY_SECONDS),blend=t*t*(3-2*t);
     h.progress=blend;player.x=h.origin.x+(h.spot.x-h.origin.x)*blend;player.z=h.origin.z+(h.spot.z-h.origin.z)*blend;
     player.y=h.spot.y;player.angle=(h.spot.front??1)>0?0:Math.PI;
-    if(!h.safe&&h.elapsed+1e-7>=HIDE_SECONDS){
+    if(!h.safe&&h.elapsed+1e-7>=(h.searchFor??HIDE_SECONDS)){
       h.safe=true;
       returnPursuers(h);
     }
@@ -655,6 +664,7 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
       if(beat>opening.beat){opening.beat=beat;emit('pry-creak');}
       if(opening.elapsed>=PRY_DURATION){
         doorsLocked.delete(opening.x);escaped=true;opening=null;player.prying=false;invalidatePaths();
+        chapter?.emitNoise({position:player,source:'pry'});
         if(tutorialFlow){player.weapon=null;tutorialFlow.finish();}
         emit('door-open',tutorial?undefined:'끼이익… 출입문이 열렸다. 승강장으로 나가자.');
       }
@@ -676,7 +686,15 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     applyBelt(player,dt);
     const deadline=deadlineAt(player);
     if(!player.hidden&&deadline&&deadline!==lastDeadline&&!exteriorSection(player)){
-      for(const z of zombies)if(!z.shopId&&(!chapter||z.behavior==='walker'&&!z.key)&&z.hideSearch?.phase!=='return'&&z.section===sectionAt(player)&&z.hp>0){z.withdrawn=false;z.hideSearch=null;z.retreating=false;z.hasSeenPlayer=true;z.alerted=true;z.lastKnown={x:player.x,z:player.z};}
+      // 4-1/4-2: inside the chapter an enemy never learns the player's real
+      // position from a boundary crossing. It only wakes up and hears a step,
+      // so sight and the noise rules stay the only ways to be found.
+      for(const z of zombies)if(!z.shopId&&(!chapter||z.behavior==='walker'&&!z.key)&&z.hideSearch?.phase!=='return'&&z.section===sectionAt(player)&&z.hp>0){
+        z.withdrawn=false;z.hideSearch=null;z.retreating=false;
+        if(chapter)continue;
+        z.hasSeenPlayer=true;z.alerted=true;z.lastKnown={x:player.x,z:player.z};
+      }
+      if(chapter)chapter.emitNoise({position:player,source:player.crouching?'crouch':'walk'});
     }
     lastDeadline=deadline;
     const shop=shopAt(player);
@@ -774,7 +792,9 @@ export function createSimulation({doorsLocked:initialLocked=true,stationZombies=
     }
   }
   return{reset,respawn,startAt,startStage,startChapter:()=>chapter?.start(),setDifficulty:(value,alternate=false)=>{runDifficulty=value;alternateRelease=alternate;},
-    get chapter(){return chapter?.state??null;},get chapterDebug(){return !!chapter?.debug;},get journals(){return chapter?.journals??[];},get record(){return chapter?.record()??null;},
+    get chapter(){return chapter?.state??null;},get chapterDebug(){return !!chapter?.debug;},
+    get zoneDebug(){return chapter?.zoneDebug()??[];},get threat(){return chapter?.state.threat??0;},
+    emitNoise:event=>chapter?.emitNoise(event),canSee:z=>!!chapter?.visible(z,player),get journals(){return chapter?.journals??[];},get record(){return chapter?.record()??null;},
     grabKey:code=>chapter?.grabKey(code),selectTool:index=>chapter?.toolKey(index),useTool:phase=>chapter?.toolUse(phase),dropTool:()=>chapter?.drop(),cancelTool:()=>chapter?.cancelTool(),support,
     canRenderZombie:z=>!chapter||z.hp<=0||chapter.enabled(z),get alarm(){return alarm?{number:alarm.number,elapsed:alarm.elapsed,stage:alarm.lunge?'overrun':alarm.elapsed<1?'bell':'horde'}:chapter?.state.exitAlarm??null;},isZombieActive:activeZombie,get section(){return section(player);},advanceDeath,get death(){return death&&{...death};},get checkpoint(){return{active:!!checkpoint,pending:!!pendingCheckpoint,respawns,id:checkpoint?.id??null,position:checkpoint?{x:checkpoint.player.x,y:checkpoint.player.y,z:checkpoint.player.z}:null};},jump,attack,interact,craft,useItem,discardItem,searchCorpse,toggleFlashlight,toggleCrouch,update,drainEvents:()=>events.splice(0),get noticeRead(){return noticeRead;},get corpseSearchable(){return false;},get corpseSearched(){return corpseSearched;},get escaped(){return escaped;},get inventory(){return {...inventory};},get searched(){return [...searched];},get hallPower(){return hallPower;},get tapUses(){return tapUses;},get area(){return chapter?.state.stage>=4?chapter.title:stationAreaAt(player.x,player.z);},get player(){return player;},get zombie(){return zombie;},get zombies(){return zombies;},get drinks(){return drinks;},get vendingCooldown(){return vendingCooldown;},
     get doorsLocked(){return doorsLocked.size>0;},isDoorLocked:x=>doorsLocked.has(x),

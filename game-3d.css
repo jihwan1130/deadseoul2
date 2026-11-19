@@ -1,10 +1,12 @@
 /* The original cinematic continues on #screen. Only gameplay uses WebGL. */
 #screen3d{position:absolute;image-rendering:pixelated}
 /* Keep danger at the edges so aiming and reading the scene stay clear. */
-#aggro-effect{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .35s ease}
-#aggro-effect::before,#aggro-effect::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(151,38,29,.2) 100%)}
+/* 4-1 enemy state is read visually. --threat (0..1) comes from the chapter's
+   heartbeat meter, so the edge darkens before a chase actually starts. */
+#aggro-effect{--threat:0;position:absolute;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .35s ease}
+#aggro-effect::before,#aggro-effect::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent calc(62% - var(--threat) * 14%),rgba(151,38,29,calc(.08 + var(--threat) * .22)) 100%)}
 #aggro-effect::after{opacity:0}
-#aggro-effect[data-active="true"]{opacity:1}
+#aggro-effect[data-active="true"]{opacity:calc(.35 + var(--threat) * .65)}
 #aggro-effect[data-active="true"]::before{animation:aggro-pulse 2.2s ease-in-out infinite}
 #aggro-effect[data-active="true"]::after{animation:aggro-notice .65s ease-out both}
 @keyframes aggro-pulse{0%,100%{opacity:.65}50%{opacity:1}}

@@ -116,6 +116,46 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
     mesh.position.set(0,i*.02,0);debugFx.add(mesh);return mesh;
   });
   const rings=[];
+  /* ?debug=1 overlays: one floor cone per nearby enemy and an outline of the
+   * zone the player is standing in. Numbers live in the HTML debug panel. */
+  const CONE_STEPS=15,CONE_POINTS=CONE_STEPS+3;
+  const cones=[],zoneOutline=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#7fd3ff',transparent:true,opacity:.5,depthTest:false}));
+  zoneOutline.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(15),3));
+  zoneOutline.frustumCulled=false;zoneOutline.visible=false;debugFx.add(zoneOutline);
+  const coneSpec=behavior=>behavior==='listener'?null:
+    behavior==='runner'?{fov:TUNE.RUNNER_ANGLE,range:TUNE.RUNNER_SIGHT}:
+    behavior==='horde'?{fov:TUNE.HORDE_FOV_DEG,range:TUNE.HORDE_VISION}:
+    behavior==='firesuit'?{fov:TUNE.VISION_FOV_DEG,range:TUNE.FIRESUIT_SIGHT}:
+    {fov:TUNE.VISION_FOV_DEG,range:TUNE.VISION_RANGE_LIT};
+  function drawCones(sim){
+    const show=sim.chapterDebug,a=sim.player;
+    const list=show?sim.zombies.filter(z=>z.hp>0&&z.section===sim.section&&coneSpec(z.behavior)&&Math.hypot(a.x-z.x,a.z-z.z)<26):[];
+    while(cones.length<list.length){
+      const line=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:'#ffe08a',transparent:true,opacity:.4,depthTest:false}));
+      line.geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(CONE_POINTS*3),3));
+      line.frustumCulled=false;debugFx.add(line);cones.push(line);
+    }
+    cones.forEach((line,i)=>{
+      const z=list[i];line.visible=!!z;if(!z)return;
+      const {fov,range}=coneSpec(z.behavior),half=fov*Math.PI/360,y=z.y+.04;
+      const values=line.geometry.attributes.position.array;
+      values.set([z.x,y,z.z],0);
+      for(let s=0;s<=CONE_STEPS;s++){
+        const angle=z.angle-half+2*half*(s/CONE_STEPS);
+        values.set([z.x+Math.sin(angle)*range,y,z.z+Math.cos(angle)*range],(s+1)*3);
+      }
+      values.set([z.x,y,z.z],(CONE_STEPS+2)*3);
+      line.geometry.attributes.position.needsUpdate=true;
+      line.material.color.set(z.state==='chase'?'#ff8a6a':z.state==='alert'||z.state==='investigate'||z.state==='lured'?'#ffd17d':'#8fe0a8');
+    });
+    const here=show?sim.zoneDebug.find(zone=>zone.here):null;
+    zoneOutline.visible=!!here;
+    if(!here)return;
+    const r=here.bounds[0],y=a.y+.05,corners=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d],[r.x,r.z]];
+    const values=zoneOutline.geometry.attributes.position.array;
+    corners.forEach(([x,z],i)=>values.set([x,y,z],i*3));
+    zoneOutline.geometry.attributes.position.needsUpdate=true;
+  }
   function update(sim){
     const s=sim.chapter;if(!s)return;
     street.visible=s.stage===4&&!sim.ending;plaza.visible=s.stage===5&&!sim.ending;
@@ -162,6 +202,7 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
     const noises=sim.chapterDebug?s.noises:[];
     while(rings.length<noises.length){const ring=new THREE.Mesh(new THREE.RingGeometry(.985,1,52),new THREE.MeshBasicMaterial({color:'#ffd17d',transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false}));ring.rotation.x=-Math.PI/2;debugFx.add(ring);rings.push(ring);}
     rings.forEach((ring,i)=>{const n=noises[i];ring.visible=!!n;if(n){ring.position.set(n.position.x,n.position.y+.032,n.position.z);ring.scale.setScalar(n.radius);}});
+    drawCones(sim);
   }
   return {update};
 }

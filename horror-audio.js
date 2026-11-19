@@ -22,7 +22,7 @@
     drone(chase,293.66,.025,'sawtooth',2200,.19);drone(chase,311.13,.023,'sawtooth',2100,.23);
     const wind=c.createBufferSource(),windGain=c.createGain(),windFilter=makeFilter('bandpass',430,.8);
     wind.buffer=noise;wind.loop=true;windGain.gain.value=.1;wind.connect(windFilter).connect(windGain).connect(ambient);wind.start();
-    let active=false,danger=false,breath=0,nextBreath=0,nextBeat=0,nextScrape=0;
+    let active=false,danger=false,threat=0,breath=0,nextBreath=0,nextBeat=0,nextScrape=0;
     const counts={breaths:0,heartbeats:0};
     function spatial(node,pan=0){
       const g=c.createGain();node.connect(g);
@@ -41,13 +41,22 @@
     }
     function update(state){
       const t=c.currentTime,dt=Math.min(.1,state.dt??.016);active=!!state.active;danger=active&&!!state.chasing;
-      ambient.gain.setTargetAtTime(active?.82:0,t,.3);chase.gain.setTargetAtTime(danger?.95:0,t,danger?.2:.42);
+      /* Enemy state reaches the player through the score, not through enemy
+       * sound effects. `threat` (0..1) is how close and how aware the nearest
+       * alerted enemy is, so the chase bed and the heartbeat swell before the
+       * actual chase starts. */
+      threat=active?Math.max(danger?1:0,Math.min(1,state.threat??0)):0;
+      ambient.gain.setTargetAtTime(active?.82-threat*.3:0,t,.3);
+      chase.gain.setTargetAtTime(threat?.28+threat*.67:0,t,threat>=.5?.2:.42);
       const breathing=active?(state.running?1:state.injured?.52:0):0;
       breath+=(breathing-breath)*(1-Math.exp(-dt*(state.running?4:1.8)));
       if(breath>.12&&t>=nextBreath){
         counts.breaths++;const v=breath*.17;hiss(t,.16,v*.6,1050);hiss(t+.18,.28,v,670);nextBreath=t+(state.running?.64:.88);
       }
-      if(danger&&t>=nextBeat){counts.heartbeats++;beat(t,.17);beat(t+.19,.1);nextBeat=t+.78;}
+      if(threat>0&&t>=nextBeat){
+        counts.heartbeats++;const volume=.05+threat*.12;
+        beat(t,volume);beat(t+.19,volume*.6);nextBeat=t+1.18-threat*.4;
+      }
       if(active&&t>=nextScrape){
         const o=c.createOscillator(),f=makeFilter('bandpass',danger?1300:850,3),g=c.createGain(),duration=danger?1.8:2.8;
         o.type='sawtooth';o.frequency.setValueAtTime(danger?448:224,t);o.frequency.exponentialRampToValueAtTime(danger?620:197,t+duration);
@@ -55,7 +64,7 @@
         o.connect(f).connect(g).connect(danger?chase:ambient);o.start(t);o.stop(t+duration);nextScrape=t+5+Math.random()*5;
       }
     }
-    return{update,snapshot:()=>({active,chasing:danger,breath,ambientGain:ambient.gain.value,chaseGain:chase.gain.value,...counts})};
+    return{update,snapshot:()=>({active,chasing:danger,threat,breath,ambientGain:ambient.gain.value,chaseGain:chase.gain.value,...counts})};
   }
   const api={MASTER,create};
   if(typeof window!=='undefined')window.DeadSeoulHorrorAudio=api;

@@ -43,7 +43,7 @@ for(let i=0;i<1000&&!chapter.chapter.office.complete;i++){
   chapter.update(.05,hold);
 }
 assert.equal(chapter.chapter.office.complete,true);assert.equal(chapter.checkpoint.id,3);
-assert.equal(chapter.chapter.durability,4);assert.equal(chapter.chapter.injury,0);
+assert.equal(chapter.chapter.durability,T.CROWBAR_STAGES);assert.equal(chapter.chapter.injury,0);
 path(chapter,[[34.55,-13.96],[34.55,-11.62],[42.5,-11.62],[42.5,-24.55],[43.15,-27.4],[43.6,-30.22]]);
 assert.equal(chapter.chapter.stage,3);assert.match(chapter.interactionHint,/교통카드/);assert.ok(chapter.interact());
 path(chapter,[[42.15,-32],[41.2,-32.74]]);assert.ok(chapter.interact());tick(chapter,.55);
@@ -99,21 +99,25 @@ path(b,[[41.2,-42.1],[-15.5,-42.1],[-15.5,-27.2],[-15.5,-17.78]]);
 assert.equal(b.ending,null);assert.match(b.interactionHint,/잠김/);
 path(b,[[-15.5,-42.1],[10.5,-42.1],[10.5,-37.3],[13.5,-36.95]]);
 assert.match(b.interactionHint,/숨기/);assert.ok(b.interact());assert.equal(b.player.hiding.wasChased,true);
-tick(b,T.WARDROBE_CHASE_RETURN+.05);assert.ok(b.interact());walk(b,11.4,-35.56);assert.ok(b.interact());assert.equal(b.chapter.release,'B');
+tick(b,T.SEARCH_MAX+.05);assert.ok(b.interact());walk(b,11.4,-35.56);assert.ok(b.interact());assert.equal(b.chapter.release,'B');
 const c=fresh();c.startAt(4);
 path(c,[[41.2,-43],[40.4,-49],[40.4,-58]]);assert.ok(c.alarm.left>0);
-path(c,[[40.4,-49],[40.4,-42.8],[16.5,-42.8],[16.5,-40.09]]);assert.ok(c.interact());assert.equal(c.chapter.release,'C');
+// Route C is purely "release A while the bell is still ringing". The corridor
+// back west is the bell's designed kill zone - every shop walker streams into
+// it - so the rule itself is checked at the panel.
+at(c,16.5,-40.09,4.3);c.player.angle=aim(c.player,{x:16.5,z:-39.2});
+assert.ok(c.chapter.exitAlarm.left>0);assert.ok(c.interact());assert.equal(c.chapter.release,'C');
 const o=fresh();o.startAt(6);path(o,over,{input:empty});assert.equal(o.chapter.route,'overpass');assert.equal(o.checkpoint.id,7);
 assert.equal(o.record.kills.length,0);
 console.log('PASS: A/B/C lock alternatives, locked-summit return, no-kill underpass and overpass.');
 
 const practice=fresh();practice.startAt(1);at(practice,6.8,0);practice.player.angle=Math.PI/2;
 assert.match(practice.interactionHint,/기습/);assert.ok(practice.interact());tick(practice,1.05,hold);
-assert.equal(practice.zombies.find(z=>z.practice).hp,0);assert.equal(practice.chapter.durability,4);
+assert.equal(practice.zombies.find(z=>z.practice).hp,0);assert.equal(practice.chapter.durability,T.CROWBAR_STAGES);
 const grab=fresh();grab.startAt(4);const guard=grab.zombies.find(z=>!z.key&&z.section==='before-gate');
 Object.assign(guard,{x:grab.player.x+.25,z:grab.player.z,y:4.3});tick(grab,.05);assert.ok(grab.chapter.grab);
 grab.grabKey('KeyA');grab.grabKey('KeyA');assert.equal(grab.chapter.grab.presses,1);grab.grabKey('KeyD');mash(grab);
-assert.equal(grab.chapter.grab,null);assert.equal(grab.chapter.durability,3);assert.equal(grab.record.injuries,1);
+assert.equal(grab.chapter.grab,null);assert.equal(grab.chapter.durability,T.CROWBAR_STAGES-1);assert.equal(grab.record.injuries,1);
 assert.ok(grab.chapter.injury>14);assert.ok(guard.stunLeft>0);
 const hard=fresh('hard');hard.startAt(4);const other=hard.zombies.find(z=>!z.key&&z.section==='before-gate');
 Object.assign(other,{x:hard.player.x+.25,z:hard.player.z,y:4.3});tick(hard,.05);
