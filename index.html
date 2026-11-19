@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css?v=0.9.1">
   <link rel="stylesheet" href="game-3d.css?v=0.14.1">
   <link rel="stylesheet" href="survivor-ui.css?v=0.14.0">
+  <link rel="stylesheet" href="escape-chapter.css">
 </head>
 <body>
   <main id="app">
@@ -38,7 +39,10 @@
     </div></section>
     <section id="settings" class="modal title-dialog hidden" aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-heading"><div class="paper-sheet">
       <button id="settings-close" class="corner-close" aria-label="설정 닫기">×</button><p class="eyebrow">출발 전 확인</p><h2 id="settings-heading">설정</h2>
-      <div class="setting-row"><span>소리</span><button id="setting-audio" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>시작 화면 움직임</span><button id="setting-motion" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>화면</span><button id="setting-fullscreen" class="ink-toggle">전체 화면</button></div><p class="setting-note">움직임을 끄면 서울의 풍경을 정지 화면으로 감상할 수 있습니다.</p><button id="settings-done" class="paper-action">돌아가기</button>
+      <div class="setting-row"><span>소리</span><button id="setting-audio" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>시작 화면 움직임</span><button id="setting-motion" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>화면</span><button id="setting-fullscreen" class="ink-toggle">전체 화면</button></div>
+      <label class="setting-row"><span>난이도</span><select id="chapter-difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
+      <label class="setting-row"><span>해제 장치 후보 위치 바꾸기</span><input id="chapter-alternate" type="checkbox"></label>
+      <p class="setting-note">난이도와 장치 위치는 새 게임부터 적용됩니다.</p><button id="settings-done" class="paper-action">돌아가기</button>
     </div></section>
     <section id="cinema" class="layer hidden" aria-label="도입부">
       <div id="dialog" class="dialog hidden" aria-live="polite"><span id="speaker"></span><p id="line"></p><span class="dialog-dot">SPACE ▸ · B 건너뛰기</span></div>
@@ -51,11 +55,22 @@
       <div id="play-dialogue" class="play-dialogue hidden" role="status" aria-live="polite"><p id="play-line"></p><span id="play-dialogue-next" class="hidden">SPACE ▸</span></div>
       <div id="switch-waypoint" class="switch-waypoint hidden" aria-label="객실 조명 스위치 위치"><span class="waypoint-copy">객실 조명 <strong id="switch-distance"></strong></span><span class="waypoint-arrow" aria-hidden="true"></span></div>
       <p id="toast" role="status"></p><p id="interact-prompt" class="hidden"></p><button id="search-corpse" class="hidden" aria-label="시체 수색하기">E (수색하기)</button>
+      <div id="chapter-hud" class="hidden">
+        <section id="chapter-objective" class="chapter-surface hidden"><strong id="chapter-stage"></strong><span id="chapter-task"></span></section>
+        <aside id="chapter-message" class="chapter-surface hidden" role="status"><strong>긴급재난문자</strong><span id="chapter-message-text"></span></aside>
+        <p id="chapter-radio" class="chapter-surface hidden" role="status"></p>
+        <section id="chapter-event" class="chapter-surface hidden"><strong id="chapter-event-name"></strong><div id="chapter-event-bars"></div></section>
+        <div id="chapter-grab" class="chapter-surface hidden" role="status"><b>A · D 번갈아 누르기</b><progress id="chapter-grab-presses"></progress><span id="chapter-grab-time"></span></div>
+        <div id="chapter-injury" class="hidden" aria-hidden="true"></div>
+        <div id="chapter-tools" class="chapter-surface hidden" aria-label="빠른 도구 사용"></div>
+        <div id="chapter-debug" class="hidden" aria-hidden="true"></div>
+      </div>
     </section>
     <div id="survivor-backdrop" class="hidden" aria-hidden="true"></div>
     <aside id="inventory" class="survivor-dialog metal-panel hidden" aria-label="가방" role="dialog" aria-modal="true" aria-labelledby="bag-heading">
       <header class="dialog-heading"><img data-pixel-icon="bag" alt=""><h2 id="bag-heading">가방</h2><span class="name-divider">|</span><p>도윤의 소지품</p><button id="close-bag" class="pixel-close" aria-label="가방 닫기">×</button></header>
       <div class="inventory-body"><div class="inventory-left"><nav class="category-tabs" aria-label="아이템 분류"><button id="bag-items-tab" data-category="all" aria-pressed="true">전체</button><button data-category="tool">도구</button></nav><div id="bag-items" class="slot-grid" aria-label="24칸 소지품"></div><p class="slot-count"><span id="bag-count">0</span> / 24칸</p></div><div id="bag-detail" class="inventory-detail" aria-live="polite"></div></div>
+      <section id="chapter-bag" class="hidden" aria-label="도구와 받은 기록"></section>
       <div id="bag-recipes" class="craft-drawer hidden"></div><p id="bag-feedback" class="bag-feedback" role="status"></p>
       <footer class="dialog-footer"><div id="bag-equipped" class="footer-equipment"></div><button id="bag-craft-tab" class="pixel-button hidden">제작</button><button id="bag-sort" class="pixel-button">정렬</button><span class="close-hint">[TAB / B] 닫기</span></footer>
       <span id="inventory-crowbar" class="hidden"></span><span id="bag-vitals" class="sr-only"></span><span id="bag-workbench" class="hidden"></span>
@@ -68,6 +83,10 @@
     <section id="notice-view" class="survivor-dialog notice-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="notice-heading"><article class="emergency-paper"><span class="paper-fold"></span><h2 id="notice-heading">[지하철 비상 하차 안내문]</h2><p class="notice-copy">비상 정차 등으로 출입문이 열리지 않을 경우, 객실 의자 아래에 비치된 손전등과 비상 탈출 도구를 찾아 이용해 주시기 바랍니다. 주변의 안전을 확인한 후 침착하게 행동해 주십시오.</p><button id="close-notice" class="pixel-button">닫기 <small>[SPACE / B]</small></button></article></section>
     <section id="pause" class="modal hidden"><div class="paper-sheet"><p class="eyebrow">잠시 멈춤</p><h2>숨을 고른다.</h2><button id="resume" class="paper-action">계속하기</button><button id="restart" class="paper-action">도입부 다시 보기</button><button id="back-title" class="paper-action">시작 화면으로</button></div></section>
     <section id="gameover" class="modal hidden"><div class="paper-sheet"><p class="eyebrow danger">GAME OVER</p><h2>등교길은 여기서 멈췄다.</h2><p id="death-return">처음부터 다시 시작합니다.</p><button id="retry" class="paper-action">다시 시도</button><button id="over-title" class="paper-action">시작 화면으로</button></div></section>
+    <section id="chapter-result" class="modal hidden" aria-labelledby="chapter-result-name"><div class="paper-sheet">
+      <p class="eyebrow" id="chapter-result-kind">EXIT 01</p><h2 id="chapter-result-name"></h2><p id="chapter-result-caption"></p><dl id="chapter-result-stats"></dl><p id="chapter-result-badges"></p>
+      <button id="chapter-result-title" class="paper-action">시작 화면으로</button>
+    </div></section>
     <div class="utility"><button id="audio-toggle" aria-label="소리 켜기/끄기" aria-pressed="false">소리 켜짐</button><button id="fullscreen" aria-label="전체 화면">전체 화면</button></div>
     <p id="error" class="hidden" role="alert"></p>
   </main>
@@ -76,6 +95,7 @@
   <script src="presentation.js?v=0.14.0"></script>
   <script src="survivor-ui.js?v=0.14.0"></script>
   <script src="horror-audio.js?v=0.14.1"></script>
-  <script src="game.js?v=0.14.1"></script>
+  <script src="escape-ui.js"></script>
+  <script src="game.js?v=exit01"></script>
 </body>
 </html>

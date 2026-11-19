@@ -64,6 +64,7 @@
       $('bag-feedback').textContent=text;signature='';update();
     }
     function renderBag(g){
+      if(window.EscapeUI?.bag(g))return;
       const inv=g.inventory,p=g.player,items=g.items;
       $('bag-vitals').textContent=`체력 ${Math.ceil(p.hp)} / 수분 ${Math.ceil(p.thirst)} / 포만감 ${Math.ceil(p.hunger)}`;
       const next=JSON.stringify([inv,p.weapon,p.armor,category,sorted,selected]);if(next===signature)return;signature=next;

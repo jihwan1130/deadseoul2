@@ -1,13 +1,15 @@
 import {PLATFORM,LOWER_LANDING,UPPER_LANDING,ESCALATORS,SCREEN_SEGMENTS,SCREEN_Z,EXIT_DEBRIS,ESCALATOR_BELT_SPEED} from './station-layout.mjs';
 
-export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,mountSign,occluders,VENDING}){
+export function buildStationArchitecture({THREE,root,box,material,tiledMaterial,mountSign,occluders,VENDING,wallGaps=[]}){
   const metal=material('#87918f',{metalness:.55,roughness:.5}),edge=material('#34434b'),black=material('#111b20');
   const upper=material('#a4ada6'),lower=material('#526265'),yellow=material('#b5a15b');
   const glass=material('#769da0',{transparent:true,opacity:.34,metalness:.12,roughness:.32,depthWrite:false});
   function group(dynamic=false){const g=new THREE.Group();root.add(g);occluders.push({group:g,dynamic});return g;}
   const floor=f=>box(root,f.w,.3,f.d,f.x+f.w/2,f.y-.15,f.z+f.d/2,tiledMaterial('floor',f.w,f.d));
   for(const f of [PLATFORM,LOWER_LANDING,UPPER_LANDING])floor(f);
-  for(const [a,b] of [[-24,36.4],[44.4,52]]){
+  const wallEdges=[-24,...wallGaps.flatMap(gap=>[gap.x-gap.w/2,gap.x+gap.w/2]),36.4];
+  const wallRuns=wallEdges.flatMap((x,i)=>i%2?[]:[[x,wallEdges[i+1]]]);
+  for(const [a,b] of [...wallRuns,[44.4,52]]){
     const g=group(),x=(a+b)/2;
     box(g,b-a,1.2,.22,x,.9,-12.1,lower);
     box(g,b-a,2.45,.22,x,2.725,-12.1,upper);

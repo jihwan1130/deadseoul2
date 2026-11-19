@@ -18,7 +18,7 @@ async function main(){
         if(!file.startsWith(root+path.sep)){res.writeHead(403);res.end();return;}
         res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream');
         if((process.argv.includes('--tutorial')||process.argv.includes('--survival-rules')||process.argv.includes('--horror')||process.argv.includes('--impact-fix'))&&url.pathname==='/game-3d.mjs'){
-          const source=await fs.readFile(file,'utf8');res.end(source.replace('tutorial:true,stationZombies:false','tutorial:false,stationZombies:false').replace('  const escapeTool=simulation.crowbarLocation;','  const escapeTool=simulation.crowbarLocation; window.__endingSim=simulation;'));return;
+          const source=await fs.readFile(file,'utf8');res.end(source.replace('expanded=true','expanded=false').replace('  const escapeTool=simulation.crowbarLocation;','  const escapeTool=simulation.crowbarLocation; window.__endingSim=simulation;'));return;
         }
         res.end(await fs.readFile(file));
       }catch{res.writeHead(404);res.end();}

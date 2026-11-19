@@ -42,7 +42,8 @@
     function update(state){
       const t=c.currentTime,dt=Math.min(.1,state.dt??.016);active=!!state.active;danger=active&&!!state.chasing;
       ambient.gain.setTargetAtTime(active?.82:0,t,.3);chase.gain.setTargetAtTime(danger?.95:0,t,danger?.2:.42);
-      breath+=(Number(active&&state.running)-breath)*(1-Math.exp(-dt*(state.running?4:1.8)));
+      const breathing=active?(state.running?1:state.injured?.52:0):0;
+      breath+=(breathing-breath)*(1-Math.exp(-dt*(state.running?4:1.8)));
       if(breath>.12&&t>=nextBreath){
         counts.breaths++;const v=breath*.17;hiss(t,.16,v*.6,1050);hiss(t+.18,.28,v,670);nextBreath=t+(state.running?.64:.88);
       }
