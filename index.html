@@ -7,7 +7,7 @@
   <title>DEAD:SEOUL — 마지막 등교길</title>
   <link rel="stylesheet" href="style.css?v=0.9.1">
   <link rel="stylesheet" href="game-3d.css?v=0.14.1">
-  <link rel="stylesheet" href="survivor-ui.css?v=0.14.0">
+  <link rel="stylesheet" href="survivor-ui.css?v=0.15.0">
   <link rel="stylesheet" href="escape-chapter.css">
 </head>
 <body>
@@ -35,12 +35,12 @@
     </section>
     <section id="controls" class="modal title-dialog hidden" aria-label="조작 안내" role="dialog" aria-modal="true" aria-labelledby="controls-heading"><div class="paper-sheet">
       <button id="controls-close" class="corner-close" aria-label="조작 안내 닫기">×</button><p class="eyebrow">주머니 속 메모</p><h2 id="controls-heading">살아남는 방법</h2>
-      <dl class="control-list"><div><dt><kbd>WASD / ↑ ← ↓ →</kbd></dt><dd>이동한다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C</kbd></dt><dd>몸을 낮추거나 일어난다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>대사와 안내 내용만 넘긴다</dd></div><div><dt><kbd>V</kbd></dt><dd>3인칭 시야 90° 회전</dd></div><div><dt><kbd>F</kbd></dt><dd>손전등 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>줍기 · 문 · 은신처 들어가기 / 나오기</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>B</kbd></dt><dd>전체 건너뛰기 · 닫기 · 잠시 멈추기</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
+      <dl class="control-list"><div><dt><kbd>WASD / ↑ ← ↓ →</kbd></dt><dd>이동한다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C</kbd></dt><dd>몸을 낮추거나 일어난다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>대사와 안내 내용만 넘긴다</dd></div><div><dt><kbd>V</kbd></dt><dd>3인칭 시야 90° 회전</dd></div><div><dt><kbd>F</kbd></dt><dd>손전등 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>줍기 · 문 · 은신처 들어가기 / 나오기</dd></div><div><dt><kbd>1 2 3 · Q · G</kbd></dt><dd>도구 선택 · 사용 · 내려놓기</dd></div><div><dt><kbd>B</kbd></dt><dd>전체 건너뛰기 · 닫기 · 잠시 멈추기</dd></div></dl><p class="setting-note">좀비에게 물리면 그대로 끝이다. 싸우지 말고 피해 다니자.</p><button id="controls-done" class="paper-action">기억해 두기</button>
     </div></section>
     <section id="settings" class="modal title-dialog hidden" aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-heading"><div class="paper-sheet">
       <button id="settings-close" class="corner-close" aria-label="설정 닫기">×</button><p class="eyebrow">출발 전 확인</p><h2 id="settings-heading">설정</h2>
       <div class="setting-row"><span>소리</span><button id="setting-audio" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>시작 화면 움직임</span><button id="setting-motion" class="ink-toggle">켜짐</button></div><div class="setting-row"><span>화면</span><button id="setting-fullscreen" class="ink-toggle">전체 화면</button></div>
-      <label class="setting-row"><span>난이도</span><select id="chapter-difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
+      <label class="setting-row"><span>난이도</span><select id="chapter-difficulty"><option value="easy" selected>쉬움</option><option value="normal">보통</option><option value="hard">어려움</option></select></label>
       <label class="setting-row"><span>해제 장치 후보 위치 바꾸기</span><input id="chapter-alternate" type="checkbox"></label>
       <p class="setting-note">난이도와 장치 위치는 새 게임부터 적용됩니다.</p><button id="settings-done" class="paper-action">돌아가기</button>
     </div></section>
@@ -60,21 +60,11 @@
         <aside id="chapter-message" class="chapter-surface hidden" role="status"><strong>긴급재난문자</strong><span id="chapter-message-text"></span></aside>
         <p id="chapter-radio" class="chapter-surface hidden" role="status"></p>
         <section id="chapter-event" class="chapter-surface hidden"><strong id="chapter-event-name"></strong><div id="chapter-event-bars"></div></section>
-        <div id="chapter-grab" class="chapter-surface hidden" role="status"><b>A · D 번갈아 누르기</b><progress id="chapter-grab-presses"></progress><span id="chapter-grab-time"></span></div>
-        <div id="chapter-injury" class="hidden" aria-hidden="true"></div>
         <div id="chapter-tools" class="chapter-surface hidden" aria-label="빠른 도구 사용"></div>
         <div id="chapter-debug" class="hidden" aria-hidden="true"></div>
       </div>
     </section>
     <div id="survivor-backdrop" class="hidden" aria-hidden="true"></div>
-    <aside id="inventory" class="survivor-dialog metal-panel hidden" aria-label="가방" role="dialog" aria-modal="true" aria-labelledby="bag-heading">
-      <header class="dialog-heading"><img data-pixel-icon="bag" alt=""><h2 id="bag-heading">가방</h2><span class="name-divider">|</span><p>도윤의 소지품</p><button id="close-bag" class="pixel-close" aria-label="가방 닫기">×</button></header>
-      <div class="inventory-body"><div class="inventory-left"><nav class="category-tabs" aria-label="아이템 분류"><button id="bag-items-tab" data-category="all" aria-pressed="true">전체</button><button data-category="tool">도구</button></nav><div id="bag-items" class="slot-grid" aria-label="24칸 소지품"></div><p class="slot-count"><span id="bag-count">0</span> / 24칸</p></div><div id="bag-detail" class="inventory-detail" aria-live="polite"></div></div>
-      <section id="chapter-bag" class="hidden" aria-label="도구와 받은 기록"></section>
-      <div id="bag-recipes" class="craft-drawer hidden"></div><p id="bag-feedback" class="bag-feedback" role="status"></p>
-      <footer class="dialog-footer"><div id="bag-equipped" class="footer-equipment"></div><button id="bag-craft-tab" class="pixel-button hidden">제작</button><button id="bag-sort" class="pixel-button">정렬</button><span class="close-hint">[TAB / B] 닫기</span></footer>
-      <span id="inventory-crowbar" class="hidden"></span><span id="bag-vitals" class="sr-only"></span><span id="bag-workbench" class="hidden"></span>
-    </aside>
     <section id="profile" class="survivor-dialog metal-panel hidden" role="dialog" aria-modal="true" aria-labelledby="profile-heading">
       <header class="dialog-heading"><span class="mini-portrait survivor-portrait"><img src="assets/ui/doyun-profile.png" alt=""></span><h2 id="profile-heading">프로필</h2><button id="close-profile" class="pixel-close" aria-label="프로필 닫기">×</button></header>
       <div class="profile-body"><div class="profile-art-column"><div class="profile-art metal-panel"><img id="profile-body-image" src="assets/ui/doyun-profile.png" alt="무기 없이 양손을 편히 내리고 서 있는 도윤"><span>생존자</span></div><div class="profile-trait metal-panel"><strong>학생</strong><p>평범했던 일상이 무너졌다.</p></div></div><div class="profile-info"><h3>도윤 <span class="name-divider">|</span> <small>학생</small></h3><h4>생존 상태</h4><div id="profile-vitals"></div><h4>장비</h4><div id="profile-equipment"></div></div></div>
@@ -93,9 +83,9 @@
   <script src="pixel-grid.js?v=0.1.3"></script>
   <script src="world-physics.js?v=0.1.7"></script>
   <script src="presentation.js?v=0.14.0"></script>
-  <script src="survivor-ui.js?v=0.14.0"></script>
+  <script src="survivor-ui.js?v=0.15.0"></script>
   <script src="horror-audio.js?v=0.14.1"></script>
-  <script src="escape-ui.js"></script>
-  <script src="game.js?v=exit01"></script>
+  <script src="escape-ui.js?v=0.15.0"></script>
+  <script src="game.js?v=exit01b"></script>
 </body>
 </html>

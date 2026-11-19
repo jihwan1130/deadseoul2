@@ -10,15 +10,13 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const at=(s,x,z,y=.3)=>Object.assign(s.player,{x,z,y,grounded:true});
 const aim=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
 const tick=(s,seconds,input=empty)=>{for(let elapsed=0;elapsed<seconds-1e-8;elapsed+=.05)s.update(.05,input);};
-function mash(s){const need=s.chapter.grab.required;for(let i=0;i<need;i++)s.grabKey(i%2?'KeyD':'KeyA');}
-function walk(s,x,z,{input=run,stop=()=>false,handleGrab=false,max=90}={}){
+function walk(s,x,z,{input=run,stop=()=>false,max=90}={}){
   for(let elapsed=0;elapsed<max&&!stop()&&distance(s.player,{x,z})>.13&&s.player.hp>0;elapsed+=.025){
-    if(s.chapter.grab){if(handleGrab){mash(s);continue;}break;}
     const p=s.player;s.update(.025,input,false,{x:x-p.x,z:z-p.z,facing:aim(p,{x,z})});
   }
   const p=s.player;
-  assert.ok(p.hp>0&&(!s.chapter.grab||handleGrab)&&(distance(p,{x,z})<=.19||stop()),
-    `Walk ${x}, ${z} stopped at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)} (${p.surface}) ${JSON.stringify(s.death??s.chapter.grab)}`);
+  assert.ok(p.hp>0&&(distance(p,{x,z})<=.19||stop()),
+    `Walk ${x}, ${z} stopped at ${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)} (${p.surface}) ${JSON.stringify(s.death)}`);
 }
 const path=(s,list,options)=>{for(const [x,z] of list)walk(s,x,z,options);};
 
@@ -35,16 +33,15 @@ path(chapter,[[12,-1.3],[12,-2.63]]);assert.ok(chapter.interact());tick(chapter,
 walk(chapter,12,-7.45);assert.equal(chapter.chapter.stage,2);assert.equal(chapter.checkpoint.id,1);
 walk(chapter,10.7,-10.6);walk(chapter,10.7,-13.12,{input:empty});
 path(chapter,[[28.7,-12.8],[29.7,-13.94],[32,-13.94],[33.6,-15.64]],{input:empty});
-assert.equal(chapter.checkpoint.id,2);assert.match(chapter.interactionHint,/셔터 스위치/);assert.ok(chapter.interact());
-assert.equal(chapter.isDoorLocked('s2-shutter'),true);
-for(let i=0;i<1000&&!chapter.chapter.office.complete;i++){
-  if(chapter.chapter.grab?.practice)mash(chapter);
-  if(chapter.chapter.office.arm>0)chapter.attack();
-  chapter.update(.05,hold);
-}
-assert.equal(chapter.chapter.office.complete,true);assert.equal(chapter.checkpoint.id,3);
-assert.equal(chapter.chapter.durability,T.CROWBAR_STAGES);assert.equal(chapter.chapter.injury,0);
-path(chapter,[[34.55,-13.96],[34.55,-11.62],[42.5,-11.62],[42.5,-24.55],[43.15,-27.4],[43.6,-30.22]]);
+// The up shutter and the office gap are open from the start: no panel, no hold,
+// no arm QTE. Reaching the office banks CP2 and stepping back out banks CP3.
+assert.equal(chapter.checkpoint.id,2);
+assert.equal(chapter.isDoorLocked('s2-shutter'),false);
+assert.equal(chapter.isDoorLocked('s2-return'),false);
+path(chapter,[[34.55,-13.96],[34.55,-11.62]],{input:empty});
+assert.equal(chapter.checkpoint.id,3);
+assert.equal(chapter.chapter.durability,T.CROWBAR_STAGES);
+path(chapter,[[42.5,-11.62],[42.5,-24.55],[43.15,-27.4],[43.6,-30.22]]);
 assert.equal(chapter.chapter.stage,3);assert.match(chapter.interactionHint,/교통카드/);assert.ok(chapter.interact());
 path(chapter,[[42.15,-32],[41.2,-32.74]]);assert.ok(chapter.interact());tick(chapter,.55);
 assert.equal(chapter.checkpoint.id,4);assert.equal(chapter.inventory.transitCard,1);
@@ -67,7 +64,6 @@ function defend(s){
   let objective=null;
   for(let i=0;i<2400&&s.player.hp>0&&!s.chapter.defense.ready;i++){
     const defense=s.chapter.defense,p=s.player;
-    if(s.chapter.grab)mash(s);
     const nearby=s.zombies.find(z=>z.section==='plaza'&&z.behavior==='runner'&&z.hp>0&&z.jumped&&!(z.stunLeft>0)&&distance(p,z)<2.8&&s.chapter.bag[0]);
     if(nearby){p.angle=aim(p,nearby);s.useTool('down');}
     if(!objective){
@@ -86,13 +82,13 @@ function defend(s){
   }
   assert.equal(s.chapter.defense.ready,true,JSON.stringify(s.death));
   assert.ok(s.chapter.defense.elapsed>=T.S5_HOLD_DURATION);
-  walk(s,195,-35.5,{handleGrab:true,input:empty});
-  walk(s,195,-41.08,{handleGrab:true,input:empty,stop:()=>!!s.chapter.runEnded});
+  walk(s,195,-35.5,{input:empty});
+  walk(s,195,-41.08,{input:empty,stop:()=>!!s.chapter.runEnded});
 }
 defend(chapter);
 assert.equal(chapter.chapter.runEnded.ending,'A');assert.equal(chapter.record.kills.length,0);
 assert.ok(chapter.record.stages.every(t=>t>0));assert.equal(chapter.record.exitChoice,'A');
-console.log(`PASS: fresh five-stage no-kill run, every main gate, CP1–8, 90-second defense and ending A (${Math.round(chapter.chapter.runEnded.total)} simulated play seconds).`);
+console.log(`PASS: fresh five-stage no-kill run, every main gate, CP1–8, the ${T.S5_HOLD_DURATION}-second defense and ending A (${Math.round(chapter.chapter.runEnded.total)} simulated play seconds).`);
 
 const b=fresh();b.startAt(4);
 path(b,[[41.2,-42.1],[-15.5,-42.1],[-15.5,-27.2],[-15.5,-17.78]]);
@@ -114,20 +110,30 @@ console.log('PASS: A/B/C lock alternatives, locked-summit return, no-kill underp
 const practice=fresh();practice.startAt(1);at(practice,6.8,0);practice.player.angle=Math.PI/2;
 assert.match(practice.interactionHint,/기습/);assert.ok(practice.interact());tick(practice,1.05,hold);
 assert.equal(practice.zombies.find(z=>z.practice).hp,0);assert.equal(practice.chapter.durability,T.CROWBAR_STAGES);
-const grab=fresh();grab.startAt(4);const guard=grab.zombies.find(z=>!z.key&&z.section==='before-gate');
-Object.assign(guard,{x:grab.player.x+.25,z:grab.player.z,y:4.3});tick(grab,.05);assert.ok(grab.chapter.grab);
-grab.grabKey('KeyA');grab.grabKey('KeyA');assert.equal(grab.chapter.grab.presses,1);grab.grabKey('KeyD');mash(grab);
-assert.equal(grab.chapter.grab,null);assert.equal(grab.chapter.durability,T.CROWBAR_STAGES-1);assert.equal(grab.record.injuries,1);
-assert.ok(grab.chapter.injury>14);assert.ok(guard.stunLeft>0);
-const hard=fresh('hard');hard.startAt(4);const other=hard.zombies.find(z=>!z.key&&z.section==='before-gate');
-Object.assign(other,{x:hard.player.x+.25,z:hard.player.z,y:4.3});tick(hard,.05);
-assert.equal(hard.player.hp,0);assert.equal(hard.chapter.grab,null);assert.ok(hard.death.hint);
+// A bite is fatal on every difficulty: no struggle, no injury, no second chance.
+for(const difficulty of ['easy','normal','hard']){
+  const bite=fresh(difficulty);bite.startAt(4);
+  const guard=bite.zombies.find(z=>!z.key&&z.section==='before-gate');
+  Object.assign(guard,{x:bite.player.x+.25,z:bite.player.z,y:4.3});tick(bite,.05);
+  assert.equal(bite.player.hp,0,`${difficulty}: contact kills`);
+  assert.ok(bite.death.hint,`${difficulty}: the death screen explains itself`);
+  assert.equal(bite.record.deathReasons.contact,1,`${difficulty}: logged as a plain contact`);
+}
+// A stunned enemy is the one thing a player can safely brush past.
+const stunned=fresh();stunned.startAt(4);
+const dazed=stunned.zombies.find(z=>!z.key&&z.section==='before-gate');
+Object.assign(dazed,{x:stunned.player.x+.25,z:stunned.player.z,y:4.3,stunLeft:T.EXTINGUISHER_STUN});
+tick(stunned,.05);assert.ok(stunned.player.hp>0,'a stunned enemy cannot bite');
 const idle=fresh();idle.startAt(8);tick(idle,88);assert.ok(idle.death&&idle.chapter.defense.elapsed<T.S5_HOLD_DURATION);
 assert.ok(idle.respawn());assert.equal(idle.chapter.defense.elapsed,0);assert.equal(idle.record.s5Attempts,2);
 idle.chapter.defense.gauges.fill(.01);tick(idle,.05);assert.equal(idle.death.reason,'defense');
-const office=fresh();office.startAt(2);walk(office,33.67,-15.63);office.interact();tick(office,35);assert.equal(office.death.reason,'office');
-assert.ok(office.respawn());assert.equal(office.checkpoint.id,2);assert.equal(office.chapter.office,null);
-console.log('PASS: practice stealth (free), grab and injury, hard-mode contact, event failures and checkpoint restoration.');
+// Standing in the office is safe and offers nothing to interact with.
+const office=fresh();office.startAt(2);walk(office,33.67,-15.63);
+assert.doesNotMatch(office.interactionHint,/셔터 스위치/,'the office panel is gone');
+tick(office,35);assert.ok(office.player.hp>0,'waiting in the office is no longer a fail state');
+path(office,[[34.55,-13.96],[34.55,-11.62],[34.55,-13.96],[33.67,-15.63]],{input:empty});
+assert.equal(office.checkpoint.id,3,'returning to the office preserves the later checkpoint');
+console.log('PASS: practice stealth (free), fatal contact on every difficulty, stun immunity, event failures and checkpoint restoration.');
 
 const rescue=fresh();rescue.startAt(4);
 path(rescue,[[41.2,-42.2],[26.5,-42.2],[26.5,-44.26]]);
@@ -135,7 +141,6 @@ assert.match(rescue.interactionHint,/서점 셔터/);assert.ok(rescue.interact()
 assert.equal(rescue.chapter.choice,null);assert.ok(rescue.chapter.rescue>=3.9);
 assert.ok(rescue.interact());
 for(let i=0;i<115&&!rescue.chapter.choice&&rescue.player.hp>0;i++){
-  if(rescue.chapter.grab)mash(rescue);
   if(!rescue.chapter.hold)rescue.interact();
   rescue.update(.05,hold);
 }
@@ -148,10 +153,13 @@ const ear=listener.zombies.find(z=>z.key==='listener-b2-east');assert.equal(ear.
 listener.update(.05,run,false,{x:1,z:0});assert.ok(ear.investigation?.source==='sprint');
 const streetAlarm=fresh();streetAlarm.startAt(6);at(streetAlarm,85.8,-26.58);
 assert.match(streetAlarm.interactionHint,/경보/);assert.ok(streetAlarm.interact());
+// Park the lone walker that shares this corner: this case measures where the
+// crowd goes, and standing next to the alarm is otherwise a bite on the spot.
+streetAlarm.zombies.find(z=>z.key==='street-walker-west').withdrawn=true;
 const crowd=streetAlarm.zombies.filter(z=>z.section==='street'&&z.behavior==='horde');assert.ok(crowd.every(z=>z.state==='lured'));
 const beforeX=crowd[0].x;tick(streetAlarm,4);assert.ok(crowd[0].x<beforeX-.5);
 at(streetAlarm,streetAlarm.player.x,streetAlarm.player.z);const aggressive=crowd[0];Object.assign(aggressive,{x:streetAlarm.player.x+.2,z:streetAlarm.player.z,y:.3});tick(streetAlarm,.05);
-assert.equal(streetAlarm.death.reason,'horde');assert.equal(streetAlarm.chapter.grab,null);
+assert.equal(streetAlarm.death.reason,'horde');
 console.log('PASS: interrupted rescue resumes, companion restrictions, listener reacts to sprint, alarm draws crowd, crowd contact remains fatal.');
 
 for(const saveJunga of [true,false]){

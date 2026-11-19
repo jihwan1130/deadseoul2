@@ -1,10 +1,10 @@
 import {TUNE as T, DIFFICULTIES, TOOLS, NOISE_SOURCES} from './escape-tuning.mjs';
-import {ALT_RELEASES,APPLIANCES,BARRICADES,BUS,CHECKPOINTS,EXIT_RELEASES,IN_ZONE,INSIDE_STORE,JOURNALS,OFFICE_SWITCH,PICKUPS,PLAZA,PLAZA_ALARM,RESCUE,STAGES,STREET,STREET_ALARM,UNDER_SHOP} from './escape-level.mjs';
+import {ALT_RELEASES,APPLIANCES,BARRICADES,BUS,CHECKPOINTS,EXIT_RELEASES,IN_ZONE,INSIDE_STORE,JOURNALS,PICKUPS,PLAZA,PLAZA_ALARM,RESCUE,STAGES,STREET,STREET_ALARM,UNDER_SHOP} from './escape-level.mjs';
 import {ZONES,ZONE_BY_ID,zoneAt,noisyFloorAt,spread} from './escape-zones.mjs';
 
 const MESSAGES=[null,
   'OO역 일대 감염 확산. 시민은 지하 이동을 멈추고 구청 앞 대피 버스로 이동 바랍니다.',
-  '지하철 전 노선 운행 중단. 역사 내 방화 셔터가 자동으로 내려갈 수 있습니다.',
+  '지하철 전 노선 운행 중단. B2 승강장의 열린 셔터를 지나 상행 에스컬레이터를 이용하십시오.',
   '2·3번 출구 방향 대량 감염 확인. 1번 출구를 이용하십시오.',
   '구청 앞 대피 버스 곧 출발. 큰 소리를 내지 마십시오.',
   '마지막 대피 버스입니다.',
@@ -25,24 +25,23 @@ const inAngle=(a,b,degrees)=>((b.x-a.x)*Math.sin(a.angle)+(b.z-a.z)*Math.cos(a.a
 const copy=state=>JSON.parse(JSON.stringify(state));
 const forStage=(p,stage)=>stage===1?p.y<1&&p.z>=-3.5&&p.x<18:stage===2?p.y<4.1&&p.x<55&&p.z< -3.5:stage===3?p.y>=4.1&&p.x<55:stage===4?p.x>=79&&p.x<178:p.x>=178;
 const AUDIO={
-  platform:'거기 누구 있어요? CCTV에 보여요. 상행 셔터가 내려갔어요. 승강장 끝 관리실에서 올려야 해요.',
+  platform:'거기 누구 있어요? CCTV에 보여요. 상행 셔터는 열려 있어요. 승강장 끝까지만 조용히 오세요.',
   tunnel:'통로에 있는 놈들은 눈이 안 보여요. 대신 귀가 밝아요. 뛰지 마세요.',
   open:'됐어요, 올라가세요. 개찰구는 교통카드로 열려요.',
   gate:'1번 출구는 비상 잠금이에요. 복도 해제함이나 약국 안쪽 레버로 풀 수 있어요.',
   release:'나가세요, 빨리. 저도 곧 따라… 잠깐, 문이…',
 };
+/* One bite is always fatal, so every hint points at the thing that would have
+ * kept the player out of reach in the first place. */
 const DEATH={
-  listener:'발걸음 소리가 청각형을 불렀다. 거리를 두고 천천히 지나가자.',
-  runner:'러너는 나보다 빠르다. 도로 위 높은 발판으로 피하자.',
+  listener:'발걸음 소리가 청각형을 불렀다. C로 앉아서 천천히 지나가자.',
+  runner:'러너에게 잡혔다. 도로 위 높은 발판으로 올라가면 따라오지 못한다.',
   horde:'군중과 마주치면 벗어날 수 없다. 경보 차량으로 길을 비우자.',
   firesuit:'방화복은 소화기를 버틴다. 소리로 다른 곳에 유인하자.',
-  injured:'부상 중에 다시 붙잡혔다. 숨을 돌리거나 붕대를 써 보자.',
-  grabbed:'A와 D를 번갈아 눌러 붙잡은 손을 떼어 내자.',
-  office:'관리실 문이 버티지 못했다. E를 유지하고 문틈의 팔을 클릭하자.',
   defense:'세 바리케이드가 모두 무너졌다. 약해진 곳에서 E를 눌러 화물을 밀자.',
   'early-hide-exit':'너무 일찍 나왔다. 옷장에서 좀비가 돌아서는 모습을 보고 나오자.',
   'fake-exit':'봉쇄된 출구에서 좀비에게 붙잡혔다. 경보가 울리면 계단에서 빠져나오자.',
-  contact:'좀비에게 붙잡혔다. 소리와 이동 경로를 먼저 살피자.',
+  contact:'물리면 그대로 끝이다. 심장 소리가 커지면 멈춰 서서 시야부터 벗어나자.',
 };
 
 // 4-4 ledger: one row per zone. Staging (기척/출현/몰려옴) lands in Phase 2;
@@ -61,10 +60,10 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   function reset(value=difficulty,alternate=false){
     settings=DIFFICULTIES[value]??DIFFICULTIES.normal;
     state={stage:1,difficulty:DIFFICULTIES[value]?value:'normal',clock:0,durability:settings.durability,durabilityMax:settings.durability,bag:Array(T.BAG_SLOTS).fill(null),selected:0,taken:[],loose:[],used:[],logs:[],texts:[],radio:[],
-      notices:[],noises:[],grab:null,injury:0,charges:settings.charges,hold:null,footClock:0,office:null,rescue:0,rescueNoise:0,choice:null,companion:null,companionWarning:0,
+      notices:[],noises:[],hold:null,footClock:0,rescue:0,rescueNoise:0,choice:null,companion:null,companionWarning:0,
       zones:blankZones(),zone:null,threat:0,lastFloor:null,
       release:null,releasePoints:EXIT_RELEASES.map((p,i)=>alternate&&random()<.5?ALT_RELEASES[i]:p),alarm:null,exitAlarm:null,vehicleUsed:false,flight:null,spray:null,smoke:null,effect:null,defense:null,arrival:0,runEnded:null,streetIntro:0,trainBang:0,route:null};
-    stats={stages:[0,0,0,0,0],deaths:[0,0,0,0,0],reasons:{},kills:[],noticed:0,injuries:0,plazaAttempts:0,plazaDurability:null};
+    stats={stages:[0,0,0,0,0],deaths:[0,0,0,0,0],reasons:{},kills:[],noticed:0,plazaAttempts:0,plazaDurability:null};
   }
   reset();
   const snapshot=()=>copy(state);
@@ -72,7 +71,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   function restore(saved,runStats){
     if(saved){state=copy(saved);settings=DIFFICULTIES[state.difficulty];}
     if(runStats)stats=copy(runStats);
-    state.grab=null;state.hold=null;state.flight=null;state.spray=null;state.effect=null;state.noises=[];
+    state.hold=null;state.flight=null;state.spray=null;state.effect=null;state.noises=[];
     if(state.stage===5){stats.plazaAttempts++;}
   }
   function notifyStage(n){
@@ -89,7 +88,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     const p=CHECKPOINTS[id];if(!p)return false;
     enterStage(p.stage);
     if(p.stage>1){ctx.own('crowbar');player().hasFlashlight=true;player().flashlightOn=true;}
-    if(id>=3){ctx.unlock('s2-shutter');ctx.unlock('s2-return');state.office={elapsed:T.S2_DOOR_HOLD_DURATION,complete:true,gauge:T.S2_DOOR_GAUGE};}
+    if(id>=2)radio('open');
     if(id>=4){ctx.own('transitCard');state.taken.push('b1-transit-card');ctx.unlock('ticket-gate');}
     if(id>=5)state.choice='skip';
     if(id>=6){state.release='A';ctx.unlock('exit-one');}
@@ -146,7 +145,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   function enabled(z){
     if(z.hp<=0||z.corpseRemoved)return false;
     if(z.practice)return ctx.owns('crowbar');
-    if(z.teaser)return !!(state.office&&!state.office.complete&&state.office.elapsed>=T.S2_FIRESUIT_AT&&state.office.elapsed<T.S2_FIRESUIT_AT+3.1);
+    if(z.teaser)return false; // the S2 office hold that drove the firesuit walk-by is gone
     if(z.section===PLAZA)return !!state.defense&&(z.at??0)<=state.defense.elapsed;
     return true;
   }
@@ -195,7 +194,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   }
   function updateThreat(z,dt){
     if(!enabled(z))return;
-    if(z.teaser){z.z=z.home.z+(state.office.elapsed-T.S2_FIRESUIT_AT)*.79;z.angle=0;z.moving=true;z.gait+=dt;return;}
+    if(z.teaser)return;
     if(z.behavior==='runner'&&z.section===PLAZA&&!z.jumped){
       z.airborneIntro=true;z.jumpClock=(z.jumpClock??0)+dt;
       const t=Math.min(1,z.jumpClock/T.S5_RUNNER_JUMP);
@@ -309,7 +308,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     z.angle=z.homeAngle+Math.sin(state.clock*.5+z.id)*.35;
   }
   function killTarget(){
-    if(!ctx.owns('crowbar')||state.durability<=0||state.grab||player().hidden)return null;
+    if(!ctx.owns('crowbar')||state.durability<=0||player().hidden)return null;
     const p=player();
     return enemies().filter(z=>z!==ctx.originalZombie()&&enabled(z)&&z.section===ctx.section(p)&&sameLevel(p,z)&&
       ['walker','listener'].includes(z.behavior??'walker')&&z.state!=='chase'&&!z.hasSeenPlayer&&!z.hideSearch&&
@@ -324,47 +323,20 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     emitNoise({position:z,source:'kill'});ctx.emit('chapter-stealth','기습으로 쓰러뜨렸다. 소리를 들은 적이 다가올 수 있다.');
     if(z.practice){state.trainBang=T.TRAIN_BANG_SECONDS;ctx.emit('chapter-bang','다음 칸 연결문이 세차게 흔들린다.');}
   }
+  /* 4-6 contact. There is no struggle minigame: anything that reaches the player
+   * kills, so the only answers are distance, cover and sound. `true` here means
+   * "this touch does not count" — a stunned enemy, a scripted prop, or a player
+   * standing inside a safe zone. */
   function onContact(z){
-    if(z.stunLeft>0||z.teaser||z.airborneIntro||!enabled(z)||isSafe(player()))return true;
-    if(state.grab){
-      if(state.grab.zombie===z.id||!['horde','firesuit'].includes(z.behavior))return true;
-      return false;
-    }
-    if(['horde','firesuit'].includes(z.behavior)||state.charges<=0)return false;
-    if(state.injury>0&&state.difficulty!=='easy')return false;
-    state.grab={zombie:z.id,left:T.GRAB_WINDOW_REAL,presses:0,last:null,required:state.durability>0?settings.mash:state.difficulty==='easy'?6:T.GRAB_MASH_COUNT_NO_CROWBAR,practice:false};
-    z.state='grabbing';z.moving=false;player().moving=false;state.hold=null;
-    ctx.emit('chapter-grab');return true;
-  }
-  function grabKey(code){
-    const g=state.grab;if(!g||!['KeyA','KeyD'].includes(code))return false;
-    if(g.last!==code){g.last=code;g.presses++;}
-    if(g.presses>=g.required){
-      state.grab=null;
-      if(g.practice){state.office.practiceDone=true;ctx.emit('chapter-repair','잡기에서 벗어났다.');return true;}
-      const z=enemies().find(actor=>actor.id===g.zombie),p=player();
-      if(z){const angle=Math.atan2(z.x-p.x,z.z-p.z)||p.angle;ctx.move(z,Math.sin(angle)*T.GRAB_KNOCKBACK,Math.cos(angle)*T.GRAB_KNOCKBACK);z.stunLeft=T.GRAB_STUN;z.state='stunned';z.hasSeenPlayer=false;z.alerted=false;}
-      if(state.durability>0&&ctx.owns('crowbar'))state.durability--;
-      state.injury=T.INJURY_DURATION;state.charges--;stats.injuries++;ctx.emit('chapter-injury','팔을 다쳤다. 잠시 달릴 수 없다.');
-    }
-    return true;
-  }
-  function clockGrab(realDt){
-    const g=state.grab;if(!g)return;
-    g.left-=realDt;
-    if(g.left>0)return;
-    if(g.practice){g.left=T.GRAB_WINDOW_REAL;return;}
-    ctx.fail('grabbed',enemies().find(z=>z.id===g.zombie));state.grab=null;
+    return z.stunLeft>0||z.teaser||z.airborneIntro||!enabled(z)||isSafe(player());
   }
   function contactReason(z){
-    if(['horde','firesuit'].includes(z.behavior))return z.behavior;
-    if(state.injury>0)return 'injured';
-    if(z.behavior==='runner'||z.behavior==='listener')return z.behavior;
+    if(['horde','firesuit','runner','listener'].includes(z.behavior))return z.behavior;
     return state.exitAlarm?'fake-exit':'contact';
   }
   function recordDeath(reason){
     stats.deaths[state.stage-1]++;stats.reasons[reason]=(stats.reasons[reason]??0)+1;
-    state.grab=null;state.hold=null;state.spray=null;
+    state.hold=null;state.spray=null;
   }
   const deathHint=reason=>DEATH[reason]??DEATH.contact;
 
@@ -408,28 +380,6 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
       state.companionWarning=T.COMPANION_WARNING_COOLDOWN;ctx.emit('chapter-radio','정아: 뒤에 와요!');
     }
   }
-  function startOffice(){
-    if(state.office||!ctx.isCheckpoint(2))return false;
-    state.office={elapsed:0,duration:T.S2_DOOR_HOLD_DURATION,gauge:T.S2_DOOR_GAUGE,arm:0,nextArm:nextArm(),practiceStarted:false,practiceDone:false};
-    ctx.emit('chapter-switch','셔터가 열릴 때까지 E로 문을 밀고, 문틈의 팔은 클릭하자.');return true;
-  }
-  const nextArm=()=>T.S2_ARM_INTERVAL[0]+random()*(T.S2_ARM_INTERVAL[1]-T.S2_ARM_INTERVAL[0]);
-  function officeTick(dt,keys){
-    const o=state.office;if(!o||o.complete||state.grab?.practice)return;
-    o.elapsed+=dt;o.gauge-=dt*(keys.has('KeyE')?T.S2_DOOR_HOLD_DRAIN:T.S2_DOOR_IDLE_DRAIN);
-    if(o.arm>0){o.arm-=dt;if(o.arm<=0){o.gauge-=T.S2_ARM_PENALTY;o.nextArm=o.elapsed+nextArm();}}
-    else if(o.elapsed>=o.nextArm&&o.elapsed<T.S2_GRAB_AT){o.arm=T.S2_ARM_REACT;ctx.emit('chapter-arm','문틈의 팔을 클릭해 쳐내자.');}
-    if(o.gauge<=0){ctx.fail('office');return;}
-    if(o.elapsed>=T.S2_FIRESUIT_AT&&!o.teased){o.teased=true;ctx.emit('chapter-bang','유리 너머로 방화복 차림이 지나간다.');}
-    if(o.elapsed>=T.S2_GRAB_AT&&!o.practiceStarted){
-      o.practiceStarted=true;
-      if(settings.charges===0)o.practiceDone=true;
-      else{state.grab={zombie:null,left:T.GRAB_WINDOW_REAL,presses:0,last:null,required:T.GRAB_MASH_COUNT,practice:true};return;}
-    }
-    if(o.elapsed>=T.S2_DOOR_HOLD_DURATION&&o.practiceDone){
-      o.complete=true;ctx.unlock('s2-shutter');ctx.unlock('s2-return');radio('open');ctx.save(3,CHECKPOINTS[3]);
-    }
-  }
   function beginDefense(save=true){
     state.defense={elapsed:0,duration:T.S5_HOLD_DURATION,gauges:BARRICADES.map(()=>T.S5_BARRICADE_GAUGE),arms:[0,0,0],nextArm:T.S5_ARM_FIRST,armIndex:0,crisis:0,ready:false,flags:[]};
     stats.plazaAttempts++;stats.plazaDurability=state.durability;
@@ -450,7 +400,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(d.elapsed>=d.nextArm){
       const rotation=[d.armIndex,(d.armIndex+1)%3,(d.armIndex+2)%3];
       const index=rotation.find(i=>d.gauges[i]>0&&!(i===2&&d.crisis>0));
-      if(index!==undefined){d.arms[index]=T.S2_ARM_REACT;d.armIndex=(index+1)%3;}
+      if(index!==undefined){d.arms[index]=T.ARM_REACT;d.armIndex=(index+1)%3;}
       d.nextArm=d.elapsed+T.S5_ARM_INTERVAL;
     }
     const fire=enemies().find(z=>z.behavior==='firesuit'&&z.section===PLAZA&&enabled(z));
@@ -458,7 +408,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
       if(d.gauges[i]<=0)continue;
       const firePressure=fire&&DIST(fire,b)<2.7&&!fire.investigation?T.S5_FIRESUIT_DRAIN:0;
       const pressure=(T.S5_DRAIN[i]+(i===0&&d.flags.includes('left')?T.S5_LEFT_SURGE:0)+firePressure)*(i===2&&state.companion?T.S5_COMPANION_DRAIN:1);
-      if(d.arms[i]>0){d.arms[i]-=dt;if(d.arms[i]<=0)d.gauges[i]-=T.S2_ARM_PENALTY;}
+      if(d.arms[i]>0){d.arms[i]-=dt;if(d.arms[i]<=0)d.gauges[i]-=T.ARM_PENALTY;}
       d.gauges[i]=Math.max(0,d.gauges[i]-dt*pressure);
       if(d.gauges[i]===0){ctx.unlock(b.id);ctx.emit('chapter-bang',`${b.name} 바리케이드가 무너졌다.`);}
     }
@@ -466,8 +416,6 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(d.elapsed>=T.S5_HOLD_DURATION){d.ready=true;ctx.emit('chapter-switch','버스 문이 열렸다. 탑승하자.');}
   }
   function swipe(){
-    const o=state.office;
-    if(o&&!o.complete){if(o.arm>0){o.arm=0;o.nextArm=o.elapsed+nextArm();ctx.emit('chapter-repair');}return true;}
     const d=state.defense,p=player();if(!d||d.ready)return false;
     const index=BARRICADES.findIndex((b,i)=>d.arms[i]>0&&DIST(p,b)<2.65&&inAngle(p,b,125));
     if(index>=0){d.arms[index]=0;ctx.emit('chapter-repair');}
@@ -479,7 +427,7 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     const caption={A:'빈자리 너머로 역이 멀어진다. 휴대전화에 다음 대피 지점이 뜬다.',B:'정아가 가족에게 전화를 건다. “나 괜찮아. 지금 대피 버스 안이야.”',C:'무전기에서 박 주임의 목소리가 들린다. “한강 쪽으로 가고 있다면, 다리 위에서 내리지 마십시오.”'};
     const total=stats.stages.reduce((sum,t)=>sum+t,0);
     const badges=[!stats.kills.length?'그림자':null,!stats.noticed?'유령':null,total<=T.FIRST_TRAIN_TITLE_SECONDS?'첫차':null].filter(Boolean);
-    state.runEnded={ending,title:labels[ending],caption:caption[ending],companion:!!state.companion,total,noticed:stats.noticed,kills:stats.kills.length,injuries:stats.injuries,deaths:stats.deaths.reduce((a,b)=>a+b,0),badges,elapsed:0,duration:T.ENDING_BOARD_DURATION};
+    state.runEnded={ending,title:labels[ending],caption:caption[ending],companion:!!state.companion,total,noticed:stats.noticed,kills:stats.kills.length,deaths:stats.deaths.reduce((a,b)=>a+b,0),badges,elapsed:0,duration:T.ENDING_BOARD_DURATION};
     ctx.emit('chapter-end');
     return true;
   }
@@ -505,17 +453,13 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   }
   function toolUse(phase){
     if(phase==='up'&&state.spray){state.spray=null;return true;}
-    const slot=state.bag[state.selected];if(!slot||state.grab||state.runEnded||player().hidden||state.office&&!state.office.complete)return false;
+    const slot=state.bag[state.selected];if(!slot||state.runEnded||player().hidden)return false;
     if(slot.tool==='bottle'){
       if(phase==='down'){state.flight={...trajectory(),aim:true};return true;}
       if(!state.flight?.aim)return false;
       state.flight={...trajectory(),aim:false,left:T.BOTTLE_FLIGHT};consume(slot);ctx.emit('chapter-throw');return true;
     }
     if(phase!=='down')return false;
-    if(slot.tool==='bandage'){
-      if(state.injury<=0){text('다친 곳이 없다. 붕대를 아껴 두자.');return false;}
-      heal();consume(slot);text('붕대로 부상을 처리했다.');return true;
-    }
     if(slot.tool==='remote'){if(!activateAlarm(true))return false;consume(slot);return true;}
     if(state.spray)return false;
     const p=player();state.spray={left:T.EXTINGUISHER_PULSE,seen:[]};sprayTick(0);
@@ -530,10 +474,9 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     spray.left-=dt;if(spray.left<=0)state.spray=null;
   }
   function drop(){
-    const slot=state.bag[state.selected],p=player();if(!slot||state.grab||p.hidden)return false;
+    const slot=state.bag[state.selected],p=player();if(!slot||p.hidden)return false;
     state.loose.push({...POINT(p),id:`drop-${state.clock}-${state.selected}`,name:TOOLS[slot.tool].name,...slot});state.bag[state.selected]=null;return true;
   }
-  function heal(){state.injury=0;state.charges=settings.charges;}
   function appliance(point){
     state.used.push(point.id);
     state.effect={id:point.id,left:T.ENV_MOTION_SECONDS};
@@ -550,7 +493,6 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
       for(const point of state.releasePoints)if(!point.shop||ctx.shop(p)===point.shop)list.push({point,kind:'release',label:state.release?'이미 해제됨':point.name});
       if(!state.choice)list.push({point:RESCUE,kind:'rescue',label:'서점 셔터 열기',hold:T.S3_SHUTTER_DURATION});
     }
-    if(state.stage===2&&!state.office)list.push({point:OFFICE_SWITCH,kind:'office',label:OFFICE_SWITCH.name});
     if(state.stage===4){
       if(!state.vehicleUsed)list.push({point:STREET_ALARM,kind:'alarm',label:'차량 문 열기 · 경보'});
       if(IN_ZONE(p,INSIDE_STORE))list.push({point:{...POINT(p)},kind:'tv',label:'계산대 TV 확인',priority:2});
@@ -571,7 +513,6 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     if(a.hold){state.hold={kind:a.kind,id:a.point.id,index:a.index,elapsed:a.kind==='rescue'?state.rescue:0,total:a.hold};return true;}
     const point=a.point;
     if(a.kind==='release')return release(point.route);
-    if(a.kind==='office')return startOffice();
     if(a.kind==='alarm')return activateAlarm();
     if(a.kind==='bus')return finish();
     if(a.kind==='hide')return ctx.hide(point);
@@ -649,7 +590,6 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
   function tick(dt,keys){
     if(state.runEnded)return;
     const p=player();state.clock+=dt;stats.stages[state.stage-1]+=dt;
-    if(state.injury>0){state.injury-=dt;if(state.injury<=0)heal();}
     state.notices=state.notices.filter(n=>(n.left-=dt)>0);
     state.noises=state.noises.filter(n=>(n.left-=dt)>0);
     state.streetIntro=Math.max(0,state.streetIntro-dt);state.trainBang=Math.max(0,state.trainBang-dt);
@@ -663,10 +603,13 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
     sprayTick(dt);if(state.smoke&&(state.smoke.left-=dt)<=0)state.smoke=null;
     footsteps(dt,p);
     zoneTick(dt,p);
+    /* Stage 2 is a plain walk now: the up shutter is already open, so the only
+     * beats left are the two radio lines and the save on reaching the office. */
     if(state.stage===2){
       if(p.x<12&&p.z< -12.15)radio('tunnel');
-      if(!state.office&&!ctx.isCheckpoint(2)&&p.x>=31.3&&p.x<36&&p.z< -13.7&&p.z> -17.5)ctx.save(2);
-      officeTick(dt,keys);
+      if(!ctx.isCheckpoint(2)&&!ctx.isCheckpoint(3)&&p.x>=31.3&&p.x<36&&p.z< -13.7&&p.z> -17.5)ctx.save(2);
+      // Stepping back onto the platform through the office gap banks CP3.
+      if(!ctx.isCheckpoint(3)&&p.y<4.1&&p.x>32&&p.z> -12.1){radio('open');ctx.save(3,CHECKPOINTS[3]);}
     }
     if(state.stage===3&&ctx.gateOpen()&&ctx.section(p)==='after-gate'){
       radio('gate');
@@ -686,30 +629,29 @@ export function createEscapeChapter(ctx,{random,difficulty='normal',debug=false}
       else defenseTick(dt);
     }
     if(player().hp<=0)return;
-    if(!state.grab)holdTick(dt,keys);
+    holdTick(dt,keys);
     if(state.defense?.ready&&sameLevel(p,BUS)&&DIST(p,BUS)<.78)finish();
     companionUpdate(dt);
   }
   function objective(){
     if(state.stage===1)return '';
-    if(state.stage===2)return state.office?.complete?'상행 에스컬레이터를 타고 B1로 올라가자.':state.office?'관리실 문을 지키자.':'선로 대피통로를 지나 관리실에서 상행 셔터를 열자.';
+    if(state.stage===2)return '선로 대피통로를 지나 상행 에스컬레이터를 타고 B1로 올라가자.';
     if(state.stage===3)return !ctx.gateOpen()?'동쪽 교통카드를 주워 개찰구에 태그하자.':state.release?'1번 출구 계단 정상으로 가자.':'복도 해제함이나 약국 레버로 1번 출구를 열자.';
     if(state.stage===4)return ctx.isCheckpoint(7)?'편의점 동쪽 통로로 대피 집결지에 들어가자.':'육교나 지하보도로 건너편 편의점까지 가자.';
     return state.defense?.ready?'열린 버스 문으로 올라타자.':state.arrival>0?'들어오는 대피 버스를 확인하자.':'버스 문이 열릴 때까지 세 바리케이드를 지키자.';
   }
   function hint(){
-    if(state.grab||state.runEnded)return '';
-    if(state.office&&!state.office.complete)return state.office.arm>0?'좌클릭 · 문틈의 팔 쳐내기':'E 길게 · 관리실 문 밀기';
+    if(state.runEnded)return '';
     if(state.hold)return `${Math.floor(state.hold.elapsed/state.hold.total*100)}% · E 길게`;
     const a=actions()[0];return a?`E${a.hold?' 길게':''} · ${a.label}`:'';
   }
-  const record=()=>({stages:stats.stages,deaths:stats.deaths,deathReasons:stats.reasons,kills:stats.kills,noticed:stats.noticed,injuries:stats.injuries,
+  const record=()=>({stages:stats.stages,deaths:stats.deaths,deathReasons:stats.reasons,kills:stats.kills,noticed:stats.noticed,
     s5Durability:stats.plazaDurability,exitChoice:state.release,streetRoute:state.route,rescued:state.choice==='rescue',s5Attempts:stats.plazaAttempts,ending:state.runEnded?.ending??null});
   // 4-1 wardrobe search reuses the same 4~6 s window as every other search.
   const searchWindow=()=>T.SEARCH_MIN+random()*(T.SEARCH_MAX-T.SEARCH_MIN);
   const zoneDebug=()=>ZONES.map(zone=>({id:zone.id,type:zone.type,level:state.zones[zone.id]?.level??0,
     here:state.zone===zone.id,lit:zone.lit,cap:zone.cap,bounds:zone.bounds}));
-  return{reset,restore,snapshot,totals,record,start,seed,enterStage,enabled,manages,updateThreat,onContact,contactReason,recordDeath,deathHint,emitNoise,exitAlarm,grabKey,clockGrab,tick,press,hint,objective,swipe,toolKey,toolUse,drop,safeAt:isSafe,observeOriginal,searchWindow,zoneDebug,visible,
+  return{reset,restore,snapshot,totals,record,start,seed,enterStage,enabled,manages,updateThreat,onContact,contactReason,recordDeath,deathHint,emitNoise,exitAlarm,tick,press,hint,objective,swipe,toolKey,toolUse,drop,safeAt:isSafe,observeOriginal,searchWindow,zoneDebug,visible,
     cancelTool:()=>{if(state.flight?.aim)state.flight=null;state.spray=null;},
     get state(){return state;},get debug(){return debug;},get journals(){return JOURNALS.filter(j=>state.logs.includes(j.id));},get title(){return STAGES[state.stage];}};
 }

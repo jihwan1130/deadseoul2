@@ -1,6 +1,6 @@
 #chapter-hud{position:absolute;inset:0;pointer-events:none;color:#e9e3d0;font:600 clamp(9px,1.35vw,14px)/1.42 "Malgun Gothic",sans-serif}
 .chapter-surface{padding:.6em .85em;background:#111a1df2;border:1px solid #7c8172;border-left:3px solid #9caa8b;box-shadow:0 4px 16px #0007}
-#chapter-objective,#chapter-message,#chapter-event,#chapter-radio,#chapter-tools,#chapter-grab{position:absolute}
+#chapter-objective,#chapter-message,#chapter-event,#chapter-radio,#chapter-tools{position:absolute}
 #chapter-objective{top:12%;left:3%;max-width:min(36%,315px)}
 #chapter-objective strong,#chapter-message strong{display:block;color:#dbc279;margin-bottom:.18em}
 #chapter-message{right:3%;top:12%;max-width:min(40%,340px);border-left-color:#d1a56c}
@@ -15,19 +15,10 @@
 #chapter-event-bars label{display:grid;grid-template-columns:minmax(6.5em,auto) 1fr 2.5em;align-items:center;gap:.35em;font-size:.88em}
 #chapter-event-bars label[data-critical=true]{color:#f2a494}
 #chapter-hud progress{width:100%;height:.58em;accent-color:#c7b46f}
-#chapter-grab{left:50%;top:45%;transform:translate(-50%,-50%);text-align:center;width:min(75%,24em);padding:1.05em;border-color:#b77c66}
-#chapter-grab progress{display:block;margin:.5em 0}
-#chapter-injury{position:absolute;inset:0;box-shadow:inset 0 0 4vw 1vw #781e25a6}
 #chapter-debug{position:absolute;inset:0;font:11px monospace;color:#fff6bb}
 #chapter-debug>strong,#chapter-debug>span{position:absolute;background:#111d;padding:.12em .32em;white-space:nowrap}
 #chapter-debug>strong{left:3%;top:24%}
 #chapter-debug>span{transform:translate(-50%,-100%)}
-#chapter-bag{padding:.8rem;max-height:46vh;overflow:auto;color:#dedbc7}
-#chapter-bag>p{margin:.45rem 0}
-#chapter-bag details{border-top:1px solid #667568;padding:.5rem 0}
-#chapter-bag summary{cursor:pointer;color:#dfc886}
-#chapter-bag ol{padding-left:1.35rem}
-#chapter-bag li{margin:.32rem 0}
 #chapter-result-stats{display:grid;grid-template-columns:auto 1fr;gap:.12em 1em;margin:1em 0}
 #chapter-result-stats dd{margin:0;font-weight:bold}
 #chapter-result-badges{color:#dfc886;font-weight:bold}

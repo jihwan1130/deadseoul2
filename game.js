@@ -55,7 +55,7 @@
   const silhouette = document.createElement('canvas'), qctx = silhouette.getContext('2d');
   let lights = [];
   let ready = false, mode = 'title', elapsed = 0, last = performance.now();
-  let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0,deathTime=0;
+  let paused = false, bagOpen = false, toastUntil = 0,deathTime=0;
   let playPerspective='first',fpsDragging=false,fpsPointerX=0,fpsPointerY=0,fpsLockWarned=false,lastControlsPerspective=null;
   let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
   let introEvents = new Set(), currentLine = '', lineSince = 0;
@@ -330,7 +330,7 @@
   function show(id, value) { $(id).classList.toggle('hidden', !value); }
   function healthUI(hp){$('hud').classList.toggle('low-health',hp<=25);}
   function layers(active) {
-    for (const id of ['title', 'cinema', 'hud', 'inventory', 'pause', 'gameover']) show(id, active.includes(id));
+    for (const id of ['title', 'cinema', 'hud', 'pause', 'gameover']) show(id, active.includes(id));
     $('app').dataset.mode = mode;
     if(game3D)game3D.setVisible(mode==='game'||mode==='over');
     if(presentation)presentation.setMode(mode);
@@ -491,16 +491,11 @@
   function toast(text,seconds=3) {$('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;}
   const survivorUI=window.DeadSeoulUI?.create({
     getGame:()=>game3D,
-    canOpen:()=>mode==='game'&&!paused&&!!game3D&&!game3D.ending&&!game3D.chapter?.grab&&!game3D.chapter?.runEnded&&game3D.player.hp>0&&!game3D.player.prying&&!game3D.tutorial?.dialogue?.blocking,
+    canOpen:()=>mode==='game'&&!paused&&!!game3D&&!game3D.ending&&!game3D.chapter?.runEnded&&game3D.player.hp>0&&!game3D.player.prying&&!game3D.tutorial?.dialogue?.blocking,
     onPanelChange:panel=>{bagOpen=!!panel;keys.clear();if(panel){game3D?.cancelTool();releaseFirstPerson();}else requestFirstPerson();},
     notify:toast
   });
   function renderBag(){survivorUI?.update();}
-  function toggleBag(){
-    if(game3D){survivorUI?.open('bag');return;}
-    if(mode!=='game'||paused||!player.grounded||player.jump>0||player.attack>0)return;
-    bagOpen=!bagOpen;bagTime=0;keys.clear();show('inventory',bagOpen);
-  }
 
   function setPause(value) {
     if(mode!=='game')return;
@@ -535,7 +530,7 @@
   function updateGame(dt,realDt=dt) {
     if(paused)return;
     if(survivorUI?.panel){survivorUI.update();return;}
-    gameSeconds+=dt;bagTime+=dt;gameFade=Math.max(0,gameFade-dt*.55);
+    gameSeconds+=dt;gameFade=Math.max(0,gameFade-dt*.55);
     if(game3D){
       game3D.update(dt,keys,bagOpen,realDt);
       const ending=game3D.ending;
@@ -717,7 +712,6 @@
   function actorPose(a,isStudent){
     const prefix=isStudent?'student':'zombie';
     const facing=a.face===0?0:a.face===3?2:1,mirror=a.face===2;
-    if(isStudent&&bagOpen)return{name:'studentAction',row:3+facing,col:Math.min(a.face===3?3:5,Math.floor(bagTime*8)),mirror};
     if(isStudent&&a.jump>0){
       const col=a.preparation>0?0:a.landing>0?4:a.grounded?5:a.vz>300?1:a.vz>-100?2:3;
       return{name:'studentAction',row:6+facing,col,mirror};
@@ -856,7 +850,7 @@
     const edge=ready&&mode==='game'&&!paused&&!bagOpen&&!survivorUI?.panel&&!document.hidden&&(aggro||threat>0);
     $('aggro-effect').dataset.active=String(!!edge);
     $('aggro-effect').style.setProperty('--threat',edge?String(Math.max(threat,aggro?1:0).toFixed(2)):'0');
-    sound.horror?.update({dt,active:ready&&mode==='game'&&!paused&&!document.hidden&&!game3D?.ending&&!game3D?.chapter?.runEnded,chasing:!bagOpen&&!!game3D?.chasing,threat,running:!bagOpen&&!!game3D?.player.running&&!!game3D?.player.moving,injured:!bagOpen&&game3D?.chapter?.injury>0});
+    sound.horror?.update({dt,active:ready&&mode==='game'&&!paused&&!document.hidden&&!game3D?.ending&&!game3D?.chapter?.runEnded,chasing:!bagOpen&&!!game3D?.chasing,threat,running:!bagOpen&&!!game3D?.player.running&&!!game3D?.player.moving});
     requestAnimationFrame(frame);
   }
   $('start').disabled=true;
@@ -874,11 +868,10 @@
   $('ending-title').addEventListener('click',()=>{show('station-ending',false);toTitle();});
   $('chapter-result-title')?.addEventListener('click',toTitle);
   addEventListener('keydown',e=>{
-    if(e.code==='Escape'){if(canLookFirstPerson()&&!game3D?.chapter?.grab)setPause(true);return;}
+    if(e.code==='Escape'){if(canLookFirstPerson())setPause(true);return;}
     if(mode==='title'&&presentation&&presentation.handleTitleKey(e))return;
     if(['Space','Tab','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     if(mode==='game'&&(game3D?.ending||game3D?.chapter?.runEnded)){keys.clear();return;}
-    if(mode==='game'&&!paused&&game3D?.chapter?.grab){if(!e.repeat)game3D.grabKey(e.code);return;}
     if(mode==='intro'&&e.code==='Space'){e.preventDefault();if(!e.repeat)advanceIntroDialogue();return;}
     if(mode==='intro'&&e.code==='Enter')return;
     if(mode==='game'&&game3D?.tutorial?.dialogue&&e.code==='Space'){
@@ -887,9 +880,8 @@
     }
     if(e.target instanceof HTMLButtonElement&&(e.code==='Enter'||e.code==='Space'))return;
     if(mode==='title'&&ready&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['Tab','ShiftLeft','ShiftRight','Escape','KeyB'].includes(e.code)){startIntro();return;}
-    if(e.code==='KeyB'){e.preventDefault();if(e.repeat)return;if(mode==='intro')startGame();else if(mode==='game'){if(bagOpen)toggleBag();else setPause(!paused);}return;}
+    if(e.code==='KeyB'){e.preventDefault();if(e.repeat)return;if(mode==='intro')startGame();else if(mode==='game')setPause(!paused);return;}
     if(mode!=='game')return;
-    if(e.code==='Tab'&&!e.repeat){toggleBag();return;}
     if(e.code==='Space')return;
     if(e.code==='KeyC'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleCrouch();return;}
     if(e.code==='KeyF'&&!e.repeat&&game3D){if(!paused&&!bagOpen)game3D.toggleFlashlight();return;}
@@ -929,7 +921,7 @@
     atlasMetrics:()=>Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.frames.map(row=>row.map(f=>({width:f.pixelWidth,height:f.pixelHeight})))])),
     terrain:()=>({surfaces:terrain.surfaces.map(s=>({...s})),walls:terrain.walls.map(s=>({...s})),gaps:terrain.gaps.map(s=>({...s}))}),
     foreground:()=>foregroundArt.map(({id,kind,x,y,w,h,depth})=>({id,kind,x,y,w,h,depth})),
-    snapshot:()=>game3D?({ready,mode,uiPanel:survivorUI?.panel,selectedItem:survivorUI?.selected,introTime:Math.round(elapsed*10)/10,paused,bagOpen,aggroEffect:$('aggro-effect').dataset.active==='true',audio:{...sound.counts,state:sound.context?.state??'unavailable',muted,master:sound.master?.gain.value??0,horror:sound.horror?.snapshot()},presentation:presentation&&presentation.snapshot(),...game3D.snapshot()}):({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
+    snapshot:()=>game3D?({ready,mode,uiPanel:survivorUI?.panel,introTime:Math.round(elapsed*10)/10,paused,bagOpen,aggroEffect:$('aggro-effect').dataset.active==='true',audio:{...sound.counts,state:sound.context?.state??'unavailable',muted,master:sound.master?.gain.value??0,horror:sound.horror?.snapshot()},presentation:presentation&&presentation.snapshot(),...game3D.snapshot()}):({ready,mode,introTime:Math.round(elapsed*10)/10,paused,bagOpen,
       player:player&&{x:Math.round(player.x),y:Math.round(player.y),z:player.z,vz:player.vz,grounded:player.grounded,surface:player.surface,supportZ:player.supportZ,hp:player.hp,face:player.face,moving:player.moving,jump:player.jump,jumpHeight:player.jumpHeight,attack:player.attack,pose:player.renderPose,occluders:player.renderOccluders,light:player.renderLight&&player.renderLight.intensity,lightDir:player.renderLight},
       camera:{x:Math.round(cameraX),y:Math.round(cameraY)},zombie:zombie&&{x:Math.round(zombie.x),y:Math.round(zombie.y),z:zombie.z,hp:zombie.hp,corpseRemoved:zombie.corpseRemoved,pose:zombie.renderPose,light:zombie.renderLight&&zombie.renderLight.intensity},punchHits,assets:Object.keys(images),
       rendering:{width:canvas.width,height:canvas.height,integerZoom:displayZoom,logicalWidth:PIXELS.width,logicalHeight:PIXELS.height,worldPerPixel:PIXELS.worldPerPixel,atlasScale:1,atlasHeights:Object.fromEntries(Object.entries(sheets).map(([name,s])=>[name,s.standardHeight]))},

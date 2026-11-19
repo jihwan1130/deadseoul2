@@ -80,7 +80,7 @@ assert.equal(level(ledger,'b1-east-hall'),0,'far zones stay silent');
 tick(ledger,T.QUIET_DECAY_DELAY-.1);
 assert.equal(level(ledger,'b2-platform'),T.ZONE_ADD_PRY,'nothing decays during the two-second grace');
 tick(ledger,1.1);
-assert.ok(Math.abs(level(ledger,'b2-platform')-(T.ZONE_ADD_PRY-DIFFICULTIES.normal.quietDecay))<.4,'then it bleeds at the difficulty rate');
+assert.ok(Math.abs(level(ledger,'b2-platform')-(T.ZONE_ADD_PRY-DIFFICULTIES.normal.quietDecay))<DIFFICULTIES.normal.quietDecay*.1,'then it bleeds at the difficulty rate');
 for(let i=0;i<4;i++)ledger.emitNoise({position:{x:20,y:.3,z:-8},source:'motor'});
 assert.equal(level(ledger,'b2-platform'),T.QUIET_STAGE_SWARM,'the ledger clamps at 100');
 function bleed(difficulty){
@@ -89,7 +89,7 @@ function bleed(difficulty){
   return level(s,'b2-platform');
 }
 for(const difficulty of ['easy','normal','hard'])
-  assert.ok(Math.abs(bleed(difficulty)-(T.ZONE_ADD_PRY-DIFFICULTIES[difficulty].quietDecay))<.6,`${difficulty} decay rate`);
+  assert.ok(Math.abs(bleed(difficulty)-(T.ZONE_ADD_PRY-DIFFICULTIES[difficulty].quietDecay))<DIFFICULTIES[difficulty].quietDecay*.1,`${difficulty} decay rate`);
 assert.ok(bleed('easy')<bleed('normal')&&bleed('normal')<bleed('hard'),'easy forgets fastest, hard slowest');
 console.log('PASS: ledger accumulation, propagated share, two-second grace, difficulty decay and the 100 clamp.');
 
@@ -101,28 +101,34 @@ function stare(distance,{crouch=false,torch=false,facing=1}={}){
   at(s,20+distance,-8);s.player.flashlightOn=torch;s.player.crouchHeld=crouch;
   tick(s,.05);return{s,guard};
 }
-// Dark zone: 4 m. Beyond it the player is simply not there.
-assert.equal(stare(6).s.canSee(stare(6).guard),false,'8 m sight does not apply in the dark');
-let probe=stare(3.5);assert.equal(probe.s.canSee(probe.guard),true,'3.5 m in the dark is visible');
-probe=stare(3.5,{crouch:true});assert.equal(probe.s.canSee(probe.guard),false,'crouching shrinks the range to 2.4 m');
-probe=stare(1.5,{crouch:true});assert.equal(probe.s.canSee(probe.guard),true,'inside 2 m crouching does not help');
-probe=stare(6,{torch:true});assert.equal(probe.s.canSee(probe.guard),true,'a lit torch reads as standing in the light');
-probe=stare(3.5,{facing:-1});assert.equal(probe.s.canSee(probe.guard),false,'the 100 degree cone has a back');
-// Accumulation: 0.5 s alerts, 1.2 s starts the chase, leaving the cone bleeds back.
-const watch=stare(3.5);
+/* Distances are derived from the tuning table, not written out, so a retune
+ * changes the numbers without rewriting the expectations. */
+const sight=DIFFICULTIES.normal.sight,dark=T.VISION_RANGE_DARK*sight,lit=T.VISION_RANGE_LIT*sight;
+const beyondDark=dark+.6,insideDark=(dark+T.CLOSE_RANGE_ALWAYS_SEEN)/2;
+assert.ok(beyondDark<lit,'the probe distance separates the dark and lit brackets');
+assert.ok(insideDark>T.CLOSE_RANGE_ALWAYS_SEEN,'the probe distance is outside the close-range override');
+assert.equal(stare(beyondDark).s.canSee(stare(beyondDark).guard),false,'the lit range does not apply in the dark');
+let probe=stare(insideDark);assert.equal(probe.s.canSee(probe.guard),true,'inside the dark range the player is visible');
+probe=stare(insideDark,{crouch:true});assert.equal(probe.s.canSee(probe.guard),false,'crouching shrinks the range');
+probe=stare(T.CLOSE_RANGE_ALWAYS_SEEN-.2,{crouch:true});assert.equal(probe.s.canSee(probe.guard),true,'inside the close range crouching does not help');
+probe=stare(beyondDark,{torch:true});assert.equal(probe.s.canSee(probe.guard),true,'a lit torch reads as standing in the light');
+probe=stare(insideDark,{facing:-1});assert.equal(probe.s.canSee(probe.guard),false,'the cone has a back');
+// Accumulation: EXPOSURE_TO_ALERT alerts, EXPOSURE_TO_CHASE starts the chase,
+// and leaving the cone bleeds the meter back down.
+const watch=stare(insideDark);
 tick(watch.s,T.EXPOSURE_TO_ALERT);
-assert.equal(watch.guard.state,'alert','half a second in the cone raises an alert');
+assert.equal(watch.guard.state,'alert','time in the cone raises an alert');
 assert.equal(watch.guard.hasSeenPlayer,false,'an alert is not yet a chase');
 tick(watch.s,T.EXPOSURE_TO_CHASE-T.EXPOSURE_TO_ALERT+.1);
-assert.equal(watch.guard.state,'chase','1.2 seconds starts the chase');
-const lost=stare(3.5);tick(lost.s,T.EXPOSURE_TO_ALERT+.1);
+assert.equal(watch.guard.state,'chase','enough exposure starts the chase');
+const lost=stare(insideDark);tick(lost.s,T.EXPOSURE_TO_ALERT+.1);
 assert.equal(lost.guard.state,'alert');
 const before=lost.guard.exposure;
 at(lost.s,40,-8);tick(lost.s,1);
-assert.ok(lost.guard.exposure<before-T.EXPOSURE_DECAY*.5,'exposure decays at half a point per second');
+assert.ok(lost.guard.exposure<before-T.EXPOSURE_DECAY*.5,'exposure decays once the player leaves the cone');
 tick(lost.s,T.ALERT_FORGET);
 assert.ok(['return','idle'].includes(lost.guard.state),'an unconfirmed alert goes back to the post');
-console.log('PASS: lit/dark ranges, crouch multiplier, 2 m override, torch penalty, rear cone and exposure timing.');
+console.log('PASS: lit/dark ranges, crouch multiplier, close-range override, torch penalty, rear cone and exposure timing.');
 
 /* ---------- 5. three postures and noisy floors ---------- */
 assert.equal(NOISE_SOURCES.crouch.radius,T.NOISE_RADIUS_CROUCH);
@@ -131,9 +137,17 @@ assert.equal(NOISE_SOURCES.sprint.radius,T.NOISE_RADIUS_SPRINT);
 assert.equal(NOISE_SOURCES.crouch.zoneAdd,0,'crouching never feeds the ledger');
 function steps(input,{crouch=false,x=20,z=-8}={}){
   const s=fresh();s.startAt(2);at(s,x,z);s.player.crouchHeld=crouch;tick(s,.05);
-  const zone=s.chapter.zone,start=level(s,zone);
-  for(let t=0;t<1.2;t+=.025)s.update(.025,input,false,{x:1,z:0,facing:Math.PI/2});
-  return{s,added:level(s,zone)-start,noises:s.chapter.noises};
+  const zone=s.chapter.zone,start=level(s,zone),noises=[],seen=new Set();
+  for(let t=0;t<1.2;t+=.025){
+    s.update(.025,input,false,{x:1,z:0,facing:Math.PI/2});
+    // Collect every emission as it happens: the debug buffer only keeps the
+    // last DEBUG_NOISE_SECONDS, which is shorter than a footstep interval.
+    for(const n of s.chapter.noises){
+      const key=`${n.source}@${n.position.x}`;
+      if(!seen.has(key)){seen.add(key);noises.push(n);}
+    }
+  }
+  return{s,added:level(s,zone)-start,noises};
 }
 assert.equal(steps(empty,{crouch:true}).added,0,'crouch-walking adds nothing');
 assert.ok(steps(empty).added>0,'walking adds to the ledger');
@@ -152,13 +166,13 @@ console.log('PASS: crouch/walk/sprint noise ladder and noisy floors that a crouc
 const earshot=fresh();earshot.startAt(2);
 const walker=solo(earshot,'listener-b2-east');walker.behavior='walker';
 Object.assign(walker,{x:20,z:-8,y:.3,angle:-Math.PI/2,homeAngle:-Math.PI/2,home:{x:20,y:.3,z:-8},state:'idle',exposure:0});
-at(earshot,22,-8);earshot.player.flashlightOn=false;
+at(earshot,20+T.NOISE_RADIUS_WALK*.7,-8);earshot.player.flashlightOn=false;
 earshot.update(.05,empty,false,{x:1,z:0,facing:Math.PI/2});
 assert.equal(walker.state,'alert','a footstep only puts a plain walker on alert');
 assert.ok(!walker.investigation,'a plain walker does not walk over for a footstep');
 const ear=fresh();ear.startAt(2);const listener=solo(ear,'listener-b2-east');
 // Dry stretch of the evacuation tunnel, between the two puddles.
-at(ear,21,-13.5);ear.player.flashlightOn=false;
+at(ear,20.1,-14.1);ear.player.flashlightOn=false;
 assert.equal(noisyFloorAt(ear.player),null,'the starting tile is dry');
 ear.update(.05,empty,false,{x:1,z:0,facing:Math.PI/2});
 assert.equal(listener.behavior,'listener');
@@ -172,7 +186,7 @@ assert.equal(ear2.investigation.source,'floor','a puddle step is a noisy-floor e
 console.log('PASS: footsteps stop at alert for walkers and reach investigate for listeners.');
 
 /* ---------- 7. chase -> last known -> search -> return ---------- */
-const hunt=stare(3.5);
+const hunt=stare(insideDark);
 tick(hunt.s,T.EXPOSURE_TO_CHASE+.1);
 assert.equal(hunt.guard.state,'chase');
 const known={...hunt.guard.lastKnown};
@@ -183,7 +197,7 @@ tick(hunt.s,1);
 assert.deepEqual({x:hunt.guard.lastKnown.x,z:hunt.guard.lastKnown.z},{x:known.x,z:known.z},'the enemy never learns the new position');
 for(let i=0;i<400&&hunt.guard.state!=='search';i++)hunt.s.update(.05,empty);
 assert.equal(hunt.guard.state,'search','reaching the last known point starts a search');
-assert.ok(hunt.guard.search.left<=T.SEARCH_MAX&&hunt.guard.search.left>=0,'the search window is 4~6 s');
+assert.ok(hunt.guard.search.left<=T.SEARCH_MAX&&hunt.guard.search.left>=0,'the search window is SEARCH_MIN~SEARCH_MAX');
 const searchStarted=hunt.guard.search.left;
 assert.ok(searchStarted>=T.SEARCH_MIN-.2,`search window ${searchStarted} is at least ${T.SEARCH_MIN}`);
 tick(hunt.s,T.SEARCH_MAX+.2);
@@ -194,7 +208,7 @@ assert.ok(Math.hypot(hunt.guard.x-20,hunt.guard.z+8)<.6,'and the post is where i
 // Re-detection: the same enemy can be found, lost and found again.
 let cycles=0;
 for(let round=0;round<3;round++){
-  at(hunt.s,20+3.5,-8);
+  at(hunt.s,20+insideDark,-8);
   for(let i=0;i<200&&hunt.guard.state!=='chase';i++)hunt.s.update(.05,empty);
   assert.equal(hunt.guard.state,'chase',`round ${round} re-detects`);
   at(hunt.s,20,-40);
@@ -204,29 +218,34 @@ for(let round=0;round<3;round++){
 }
 assert.equal(cycles,3,'detect / lose / re-detect repeats cleanly');
 // A chase that cannot reach its target still gives up.
-const stuck=stare(3.5);tick(stuck.s,T.EXPOSURE_TO_CHASE+.1);
+const stuck=stare(insideDark);tick(stuck.s,T.EXPOSURE_TO_CHASE+.1);
 stuck.guard.lastKnown={x:-100,y:.3,z:-8};at(stuck.s,20,-40);
 tick(stuck.s,T.CHASE_HUNT_MAX+.5);
 assert.notEqual(stuck.guard.state,'chase','an unreachable last known point times out');
-console.log('PASS: chase keeps to the last known point, searches 4~6 s, returns to its post and times out.');
+console.log('PASS: chase keeps to the last known point, searches its window, returns to its post and times out.');
 
 /* ---------- 8. attack tell and heartbeat ---------- */
 const tell=fresh();tell.startAt(2);
 const lunger=solo(tell,'listener-b2-east');lunger.behavior='walker';
 Object.assign(lunger,{x:20,z:-8,y:.3,angle:Math.PI/2,homeAngle:Math.PI/2,home:{x:20,y:.3,z:-8},state:'chase',hasSeenPlayer:true,lastKnown:{x:21,y:.3,z:-8},exposure:T.EXPOSURE_TO_CHASE});
 at(tell,21,-8);tell.player.angle=aim(tell.player,lunger);
-tick(tell,.1);
+/* Pin the enemy to its post on every frame. This measures the wind-up timer in
+ * isolation; letting it actually close the last metre would just kill the
+ * player, because a bite is fatal with no struggle to fall back on. */
+const pin=()=>Object.assign(lunger,{x:20,z:-8,y:.3,state:'chase',hasSeenPlayer:true,lastKnown:{x:21,y:.3,z:-8}});
+pin();tell.update(.05,empty);pin();tell.update(.05,empty);
 assert.ok(lunger.tell>0,'a chasing enemy within reach winds up first');
 assert.ok(tell.threat>0,'and the heartbeat is audible');
-tick(tell,T.ATTACK_TELL);
-assert.ok(lunger.tell>=T.ATTACK_TELL-1e-6,'the wind-up caps at 0.4 s');
+assert.ok(tell.player.hp>0,'the wind-up happens before the bite lands');
+for(let t=0;t<T.ATTACK_TELL+.1;t+=.05){pin();tell.update(.05,empty);}
+assert.ok(lunger.tell>=T.ATTACK_TELL-1e-6,'the wind-up caps at ATTACK_TELL');
 const calm=fresh();calm.startAt(2);solo(calm,'listener-b2-east');at(calm,20,-40);tick(calm,.05);
 assert.equal(calm.threat,0,'a quiet room has no heartbeat');
-const far=stare(3.5);tick(far.s,T.EXPOSURE_TO_ALERT+.05);
-assert.ok(far.s.threat>0,'an alerted enemy inside 10 m is enough');
+const far=stare(insideDark);tick(far.s,T.EXPOSURE_TO_ALERT+.05);
+assert.ok(far.s.threat>0,'an alerted enemy inside HEARTBEAT_RANGE is enough');
 at(far.s,20,-8+T.HEARTBEAT_RANGE+2);tick(far.s,.05);
-assert.equal(far.s.threat,0,'beyond 10 m it stops');
-console.log('PASS: 0.4 s attack tell and a heartbeat that tracks distance and awareness.');
+assert.equal(far.s.threat,0,'beyond HEARTBEAT_RANGE it stops');
+console.log('PASS: the attack tell and a heartbeat that tracks distance and awareness.');
 
 /* ---------- 9. glass is see-through but not walk-through ---------- */
 const through={x:-4,z:-44,y:4.3},inside={x:-4,z:-48,y:4.3};

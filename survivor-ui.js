@@ -37,88 +37,44 @@
     const url=c.toDataURL();cache.set(id,url);return url;
   }
   const img=(id,cls='')=>`<img class="${cls}" src="${icon(id)}" alt="">`;
-  const kindLabel=item=>({weapon:'근접 무기',armor:'의복',food:'소모품',medical:'소모품',material:'재료',key:'중요 물품'})[item.kind];
   function create({getGame,canOpen,onPanelChange,notify}){
-    let panel=null,selected=null,category='all',sorted=false,signature='',returnFocus=null;
+    let panel=null,returnFocus=null;
     document.querySelectorAll('[data-pixel-icon]').forEach(el=>{el.src=icon(el.dataset.pixelIcon);});
     $('audio-toggle').style.setProperty('--button-icon',`url("${icon('audio')}")`);
     $('fullscreen').style.setProperty('--button-icon',`url("${icon('fullscreen')}")`);
-    const active=()=>panel==='bag'?$('inventory'):panel==='profile'?$('profile'):$('notice-view');
+    const active=()=>panel==='profile'?$('profile'):$('notice-view');
     function close(){
       if(!panel)return;const origin=returnFocus;
-      for(const id of ['inventory','profile','notice-view','survivor-backdrop'])$(id).classList.add('hidden');
+      for(const id of ['profile','notice-view','survivor-backdrop'])$(id).classList.add('hidden');
       panel=null;onPanelChange(null);if(origin?.isConnected)origin.focus();
     }
     function open(next){
       if(!canOpen())return;
       if(panel===next){close();return;}
       returnFocus=document.activeElement;
-      for(const id of ['inventory','profile','notice-view'])$(id).classList.add('hidden');
-      panel=next;$('survivor-backdrop').classList.remove('hidden');active().classList.remove('hidden');onPanelChange(next);signature='';
-      update();$(next==='bag'?'close-bag':next==='profile'?'close-profile':'close-notice').focus();
-    }
-    function action(id,type){
-      const g=getGame();if(!g)return;
-      const success=type==='discard'?g.discardItem(id):type==='craft'?g.craft(id):g.useItem(id);
-      const text=success?`${g.items[id].name} · ${type==='discard'?'1개 버림':type==='craft'?'제작 완료':g.items[id].kind==='weapon'||g.items[id].kind==='armor'?'장착 완료':'사용 완료'}`:'지금은 사용할 수 없습니다. 상태와 재료를 확인하세요.';
-      $('bag-feedback').textContent=text;signature='';update();
-    }
-    function renderBag(g){
-      if(window.EscapeUI?.bag(g))return;
-      const inv=g.inventory,p=g.player,items=g.items;
-      $('bag-vitals').textContent=`체력 ${Math.ceil(p.hp)} / 수분 ${Math.ceil(p.thirst)} / 포만감 ${Math.ceil(p.hunger)}`;
-      const next=JSON.stringify([inv,p.weapon,p.armor,category,sorted,selected]);if(next===signature)return;signature=next;
-      const owned=Object.keys(inv).filter(id=>inv[id]>0&&items[id]);
-      let entries=owned.filter(id=>category==='all'||(category==='consumable'?['food','medical'].includes(items[id].kind):category==='tool'?['weapon','armor','key'].includes(items[id].kind):items[id].kind===category));
-      if(sorted)entries.sort((a,b)=>items[a].name.localeCompare(items[b].name,'ko'));
-      if(!entries.includes(selected))selected=entries[0]??null;
-      $('bag-count').textContent=String(owned.length);
-      document.querySelectorAll('[data-category]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.category===category)));
-      $('bag-items').innerHTML=Array.from({length:24},(_,i)=>{
-        const id=entries[i];return id?`<button class="item-slot ${id===selected?'selected':''}" data-slot-item="${id}" aria-label="${items[id].name} ${inv[id]}개" aria-pressed="${id===selected}">${img(id)}<span>${inv[id]}</span>${p.weapon===id||p.armor===id?'<small>장착</small>':''}</button>`:'<span class="item-slot empty" aria-hidden="true"></span>';
-      }).join('');
-      const item=items[selected];
-      if(item){
-        const equipped=p.weapon===selected||p.armor===selected;
-        const effects=[item.hp?`체력 +${item.hp}`:'',item.thirst?`수분 ${item.thirst>0?'+':''}${item.thirst}`:'',item.hunger?`포만감 +${item.hunger}`:'',item.damage?`공격력 ${item.damage}`:'',item.defense?`방어력 +${item.defense}`:''].filter(Boolean);
-        $('bag-detail').innerHTML=`<div class="item-detail-heading"><div class="item-preview">${img(selected)}</div><div><h3>${item.name}</h3><span class="item-kind">${kindLabel(item)}</span></div></div><p class="item-description">${item.description}</p><p class="item-effects">${effects.join(' · ')||(item.kind==='key'?'개찰구 앞에서 E로 자동 사용합니다.':'생존 장비 제작에 사용합니다.')}</p><p class="item-quantity">보유 <strong>${inv[selected]}개</strong></p><div class="item-actions">${['material','key'].includes(item.kind)||selected==='crowbar'?'':`<button class="pixel-button primary" data-use-item="${selected}" ${equipped?'disabled':''}>${equipped?'장착 중':['weapon','armor'].includes(item.kind)?'장착하기':'사용하기'}</button>`}${item.kind==='key'||selected==='crowbar'?'':`<button class="pixel-button" data-discard-item="${selected}">버리기</button>`}</div>`;
-      }else $('bag-detail').innerHTML='<p class="item-empty">소지품이 없습니다.<br>안내를 따라 탈출 도구와 교통카드를 찾으세요.</p>';
-      $('bag-equipped').innerHTML=img(p.weapon??'hands')+`<span>${items[p.weapon]?.name??'맨손'}<small>${p.weapon?'장착 중':'무기 없음'}</small></span>`;
-      $('bag-recipes').innerHTML='<h3>생존 장비 제작</h3>'+g.recipes.map(r=>{
-        const ready=Object.entries(r.ingredients).every(([id,n])=>(inv[id]??0)>=n);
-        return `<article class="recipe-card"><strong>${r.name}</strong><p>${Object.entries(r.ingredients).map(([id,n])=>`${items[id].name} ${inv[id]??0}/${n}`).join(' · ')}</p><button class="pixel-button" data-craft-item="${r.id}" ${ready?'':'disabled'}>제작하기</button></article>`;
-      }).join('');
+      for(const id of ['profile','notice-view'])$(id).classList.add('hidden');
+      panel=next;$('survivor-backdrop').classList.remove('hidden');active().classList.remove('hidden');onPanelChange(next);
+      update();$(next==='profile'?'close-profile':'close-notice').focus();
     }
     function update(){
       const g=getGame();if(!g)return;const p=g.player,items=g.items;
       $('search-corpse').classList.toggle('hidden',!g.corpseSearchable||!!panel);
       if(g.corpseSearchable&&!panel){const q=g.corpseScreen,c=document.getElementById('screen3d').getBoundingClientRect();$('search-corpse').style.left=Math.max(60,Math.min(innerWidth-60,c.x+q.x*c.width))+'px';$('search-corpse').style.top=Math.max(10,Math.min(innerHeight-35,c.y+q.y*c.height+18))+'px';}
-      if(panel==='bag')renderBag(g);
       if(panel==='profile'){
         $('profile-vitals').innerHTML=[['hp','체력','hp'],['thirst','수분','water'],['hunger','포만감','hunger']].map(([stat,label,image])=>`<div class="profile-vital">${img(image)}<span>${label}</span><span class="health-track ${stat==='thirst'?'water-track':stat==='hunger'?'hunger-track':''}"><i style="width:${p[stat]}%"></i></span><strong>${Math.ceil(p[stat])} / 100</strong></div>`).join('');
         $('profile-equipment').innerHTML=[[p.weapon??'hands',items[p.weapon]?.name??'맨손',p.weapon?'손 · 장착 중':'손'],[p.armor??'uniform',items[p.armor]?.name??'교복',p.armor?`방어력 +${p.defense}`:'의복'],['bag','학생 가방','가방']].map(([id,name,state])=>`<div class="equipment-row">${img(id)}<strong>${name}</strong><span>${state}</span></div>`).join('');
       }
     }
-    for(const id of ['close-bag','close-profile','close-notice'])$(id).addEventListener('click',close);
+    for(const id of ['close-profile','close-notice'])$(id).addEventListener('click',close);
     $('search-corpse').addEventListener('click',()=>{if(getGame()?.searchCorpse())notify('찢어진 가죽자켓을 획득했다. 가방에서 착용하자.');});
-    $('inventory').addEventListener('click',e=>{
-      const button=e.target.closest('button');if(!button||button.disabled)return;
-      if(button.dataset.category){category=button.dataset.category;selected=null;signature='';update();}
-      else if(button.dataset.slotItem){selected=button.dataset.slotItem;signature='';update();}
-      else if(button.dataset.useItem)action(button.dataset.useItem,'use');
-      else if(button.dataset.discardItem)action(button.dataset.discardItem,'discard');
-      else if(button.dataset.craftItem)action(button.dataset.craftItem,'craft');
-    });
-    $('bag-sort').addEventListener('click',()=>{sorted=!sorted;signature='';update();$('bag-sort').setAttribute('aria-pressed',String(sorted));});
-    $('bag-craft-tab').addEventListener('click',()=>{$('bag-recipes').classList.toggle('hidden');});
-    for(const id of ['inventory','profile','notice-view'])$(id).addEventListener('pointerdown',e=>e.stopPropagation());
+    for(const id of ['profile','notice-view'])$(id).addEventListener('pointerdown',e=>e.stopPropagation());
     addEventListener('keydown',e=>{
       if(!panel||e.code==='Escape')return;e.stopImmediatePropagation();
-      if(e.code==='KeyB'||e.code==='Tab'||panel==='notice'&&e.code==='Space'){e.preventDefault();if(!e.repeat)close();return;}
+      if(e.code==='KeyB'||panel==='notice'&&e.code==='Space'){e.preventDefault();if(!e.repeat)close();return;}
       if(panel==='notice'&&e.code==='Enter'){e.preventDefault();return;}
       if(['KeyW','KeyA','KeyS','KeyD','KeyE','KeyC','ShiftLeft','ShiftRight','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
     },true);
-    return{open,close,update,get panel(){return panel;},get selected(){return selected;}};
+    return{open,close,update,get panel(){return panel;}};
   }
   window.DeadSeoulUI={create,icon};
 })();

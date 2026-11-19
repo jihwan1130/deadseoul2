@@ -1,4 +1,4 @@
-import {APPLIANCES,BARRICADES,BUS,EXIT_RELEASES,EXTRA_FLOORS,EXTRA_SOLIDS,JOURNALS,OFFICE_SWITCH,PICKUPS,PLAZA_ALARM,RESCUE,ROUTE_SIGN,STREET_CARS,UNDER_SHOP} from './escape-level.mjs';
+import {APPLIANCES,BARRICADES,BUS,EXIT_RELEASES,EXTRA_FLOORS,EXTRA_SOLIDS,JOURNALS,PICKUPS,PLAZA_ALARM,RESCUE,ROUTE_SIGN,STREET_CARS,UNDER_SHOP} from './escape-level.mjs';
 import {TUNE} from './escape-tuning.mjs';
 
 export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}){
@@ -29,7 +29,12 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
   }
   for(const s of EXTRA_SOLIDS){
     if(s.car||s.id==='bus'||s.id==='plaza-car')continue;
-    const root=rootAt(s.x),mat=s.glass?glass:s.id.startsWith('defense')?wood:s.lock?metal:s.id==='median'?concrete:stone;
+    const root=rootAt(s.x);
+    if(s.id==='s2-shutter'){
+      box(root,s.w,.5,s.d,s.x,s.top-.25,s.z,metal);
+      continue;
+    }
+    const mat=s.glass?glass:s.id.startsWith('defense')?wood:s.lock?metal:s.id==='median'?concrete:stone;
     const mesh=box(root,s.w,s.top-s.bottom,s.d,s.x,(s.top+s.bottom)/2,s.z,mat);
     if(s.lock)obstacleMeshes.set(s.id,mesh);
   }
@@ -51,9 +56,9 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
     consoleBox(p);const sign=signBuild({...p,name:`${p.route} · ${p.name}`,z:p.z+.25},1.42,2.2);
     releaseControls.get(p.id).sign=sign;
   }
-  for(const p of [OFFICE_SWITCH,...APPLIANCES]){consoleBox(p);signBuild(p,1.65,2.7);}
+  for(const p of APPLIANCES){consoleBox(p);signBuild(p,1.65,2.7);}
   signBuild(ROUTE_SIGN,2.6,5.6);
-  signBuild({name:'선로 대피통로 · 관리실',x:10.7,z:-11.94,y:.3},2.5,3.1);
+  signBuild({name:'선로 대피통로 · 상행 에스컬레이터',x:10.7,z:-11.94,y:.3},2.5,3.1);
   signBuild({...RESCUE,name:'서점 · 수동 셔터'},1.55,2.5);
   signBuild({name:'2번 봉쇄 · 비상벨',x:-20.0,z:-46.09,y:4.3},1.72,3);
   signBuild({name:'3번 봉쇄 · 비상벨',x:40.4,z:-50,y:4.3},1.72,3);
@@ -97,10 +102,9 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
   signBuild({name:'구청 앞 대피 집결지',x:195,y:.3,z:-20},3.15,5.2);
   for(const b of BARRICADES){signBuild(b,1.55,2.45);box(plaza,.58,.45,.4,b.x,b.y+.225,b.z,wood);}
   const arms=BARRICADES.map(b=>box(plaza,.19,.19,.8,b.xWall,1.53,b.zWall,red));
-  const officeArm=box(stationRoot,.2,.2,.75,31.86,1.5,-13.53,red);
 
   function itemMesh(p){
-    const mat={bottle:glass,extinguisher:red,bandage:paper,remote:yellow}[p.tool]??paper;
+    const mat={bottle:glass,extinguisher:red,remote:yellow}[p.tool]??paper;
     const mesh=box(rootAt(p.x),p.tool==='extinguisher'?.24:.29,p.tool==='extinguisher'?.54:.14,p.tool==='bottle'?.12:.22,p.x,p.y+.17,p.z,mat);
     if(!p.tool)mesh.rotation.y=.33;
     items.set(p.id,mesh);return mesh;
@@ -171,7 +175,7 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
       mesh.visible=!s.taken.includes(id)&&!s.logs.includes(id);
     }
     for(const [id,mesh] of props){
-      const lit=id.startsWith('alarm-')?!!s.alarm&&Math.floor(s.clock*9)%2===0:id.startsWith('release-')?!!s.release:id===OFFICE_SWITCH.id?!!s.office?.complete:s.used.includes(id);
+      const lit=id.startsWith('alarm-')?!!s.alarm&&Math.floor(s.clock*9)%2===0:id.startsWith('release-')?!!s.release:s.used.includes(id);
       mesh.material=id.startsWith('alarm-')?(lit?rustLight:white):(lit?greenLight:rustLight);
     }
     for(const [i,p] of s.releasePoints.entries()){
@@ -186,7 +190,6 @@ export function buildEscapeGeometry({THREE,scene,station,box,material,mountSign}
     const closing=s.runEnded?Math.max(0,(s.runEnded.elapsed-.65)/(s.runEnded.duration-.65)):0;
     bus.position.x=s.arrival>0?13*(s.arrival/TUNE.S5_BUS_ARRIVAL)**2:-5.8*closing*closing;
     busDoors.forEach((door,i)=>{const side=i?1:-1;door.position.x=195+side*(s.defense?.ready&&!s.runEnded?1.22:.43);});
-    officeArm.visible=!!(s.office?.arm>0)&&!s.office.complete;
     arms.forEach((arm,i)=>{arm.visible=!!(s.defense?.arms[i]>0)&&!s.defense.ready;arm.rotation.y=i===1?0:Math.PI/2;});
     aim.visible=!!s.flight?.aim;projectile.visible=!!s.flight&&!s.flight.aim;
     if(s.flight){

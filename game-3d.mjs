@@ -782,9 +782,6 @@ export function createGame3D({canvas,expanded=true}) {
       const {position,target,fov,roll}=cameraFrame;
       camera.position.set(position.x,position.y,position.z);camera.fov=fov;camera.updateProjectionMatrix();
       camera.lookAt(target.x,target.y,target.z);camera.rotateZ(roll);camera.updateMatrixWorld();
-      if(simulation.chapter?.grab&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        camera.rotateZ(Math.sin(simulation.time*24)*.029);camera.position.x+=Math.sin(simulation.time*32)*.025;camera.updateMatrixWorld();
-      }
       impactView={watching:false,blend:0};
       projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);frustum.setFromProjectionMatrix(projection);return;
     }
@@ -982,7 +979,7 @@ export function createGame3D({canvas,expanded=true}) {
   }
   function setPerspective(mode){firstPerson=mode==='first';resetView();}
   function look(dx,dy){
-    if(!firstPerson||simulation.ending||!expanded&&simulation.alarm||simulation.player.hp<=0||simulation.chapter?.grab&&!simulation.chapter.grab.practice)return false;
+    if(!firstPerson||simulation.ending||!expanded&&simulation.alarm||simulation.player.hp<=0)return false;
     firstPersonRig.look(dx,dy);Object.assign(simulation.player,{angle:firstPersonRig.yaw,firstPersonYaw:firstPersonRig.yaw,firstPersonPitch:firstPersonRig.pitch});return true;
   }
   function cycleCamera(){
@@ -1028,7 +1025,7 @@ export function createGame3D({canvas,expanded=true}) {
       zombies:simulation.zombies.map((z,i)=>({...clean(z),id:z.id,type:z.type,name:ZOMBIE_TYPES[z.type].name,region:z.region,alerted:z.alerted,
         scale:zombieModels[i].root.scale.toArray(),visible:zombieModels[i].root.visible,sight:sightAt(z.x,z.z,{...a,angle:student.facing},simulation.time,simulation.hallPower,simulation.trainPower),screen:probe(z.x,z.z),
         height:new THREE.Box3().setFromObject(zombieModels[i].root).getSize(new THREE.Vector3()).y})),
-      chapter:simulation.chapter?{stage:simulation.chapter.stage,release:simulation.chapter.release,choice:simulation.chapter.choice,durability:simulation.chapter.durability,office:simulation.chapter.office,defense:simulation.chapter.defense,result:simulation.chapter.runEnded}:null,
+      chapter:simulation.chapter?{stage:simulation.chapter.stage,release:simulation.chapter.release,choice:simulation.chapter.choice,durability:simulation.chapter.durability,defense:simulation.chapter.defense,result:simulation.chapter.runEnded}:null,
       alarm:simulation.alarm,ending:simulation.ending,endingCast:endingCast.map(({model,actor})=>({id:actor.id,x:actor.x,y:actor.y,z:actor.z,visible:model.root.visible,moving:actor.moving})),outdoor:{...outdoor.stats,visible:outdoor.root.visible},sharpSigns:sharpSigns.count,stationProgress:simulation.stationProgress,switchWaypoint:switchWaypoint(),chasing:simulation.chasing,death:simulation.death&&{...simulation.death,bloodVisible:bloodRoot.visible,drops:bloodDrops.filter(d=>d.visible).length,poolVisible:bloodPool.visible,fallAngle:student.rig.rotation.x},checkpoint:simulation.checkpoint,tutorial:simulation.tutorial,trainPower:simulation.trainPower,doorsLocked:simulation.doorsLocked,opening:simulation.opening,doors:simulation.doorStates,interactionHint:simulation.interactionHint,objective:simulation.objective,
       inventory:simulation.inventory,recipes:[],progress:{noticeRead:simulation.noticeRead,escaped:simulation.escaped,corpseSearched:simulation.corpseSearched},section:simulation.section,station:{layout:'b1-shops-exits-v3',expansion:{public:B1_PUBLIC,paid:B1_PAID,shops:SHOPS},platform:PLATFORM,escalators:ESCALATORS,debris:EXIT_DEBRIS,concourse:CONCOURSE,area:simulation.area,interactions:INTERACTABLES.length+5,searched:simulation.searched,hallPower:simulation.hallPower},
       vending:{...VENDING,cooldown:simulation.vendingCooldown},drinks:simulation.drinks.map((d,i)=>({...d,...DRINKS[d.type],visible:drinkModels[i].root.visible})),
@@ -1050,7 +1047,7 @@ export function createGame3D({canvas,expanded=true}) {
   fit();reset();
   return{reset,respawn,setPerspective,look,get perspective(){return firstPerson?'first':'third';},get ending(){return simulation.ending;},get switchWaypoint(){return switchWaypoint();},advanceDeath:dt=>simulation.advanceDeath(dt),get checkpoint(){return simulation.checkpoint;},get chasing(){return simulation.chasing;},update,render,events,snapshot,advanceDialogue:()=>simulation.advanceDialogue(),get tutorial(){return simulation.tutorial;},cycleCamera,craft:id=>simulation.craft(id),useItem:id=>simulation.useItem(id),discardItem:id=>simulation.discardItem(id),searchCorpse:()=>simulation.searchCorpse(),toggleFlashlight:()=>simulation.toggleFlashlight(),toggleCrouch:()=>simulation.toggleCrouch(),get corpseSearchable(){return simulation.corpseSearchable;},get corpseScreen(){const p=new THREE.Vector3(simulation.zombie.x,simulation.zombie.y+.5,simulation.zombie.z).project(camera);return{x:(p.x+1)/2,y:(1-p.y)/2};},get inventory(){return simulation.inventory;},items:Object.fromEntries(Object.entries(ITEMS).filter(([id])=>['crowbar','transitCard'].includes(id))),recipes:[],jump:()=>simulation.jump(),attack:()=>simulation.attack(),interact:()=>simulation.interact(),get objective(){return simulation.objective;},get interactionHint(){if(simulation.ending)return '';if(firstPerson)return simulation.interactionHint;const hint=simulation.interactionHint;return hint||((inTurnArea(simulation.player)||nearExpansionTurn(simulation.player))?cameraRig.pendingRelease&&!cameraRig.rotating?'이동키를 놓으면 새 시점 방향으로 이동합니다':'V · 시야 90° 회전':'');},get player(){return simulation.player;},
     get chapter(){return simulation.chapter;},get chapterDebug(){return simulation.chapterDebug;},get journals(){return simulation.journals;},get record(){return simulation.record;},get death(){return simulation.death;},
-    grabKey:simulation.grabKey,selectTool:simulation.selectTool,useTool:simulation.useTool,dropTool:simulation.dropTool,cancelTool:simulation.cancelTool,setDifficulty:simulation.setDifficulty,enemyDebug,
+    selectTool:simulation.selectTool,useTool:simulation.useTool,dropTool:simulation.dropTool,cancelTool:simulation.cancelTool,setDifficulty:simulation.setDifficulty,enemyDebug,
     get zoneDebug(){return simulation.zoneDebug;},get threat(){return simulation.threat;},
     get inBlackout(){return darknessAt(simulation.player.x,simulation.player.z,simulation.time,simulation.hallPower,simulation.trainPower)>.5;},
     setVisible(value){visible=value;sharpSigns.setVisible(value);canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);if(value)fit();},get visible(){return visible;}};

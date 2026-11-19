@@ -13,7 +13,6 @@ export const ALT_RELEASES=Object.freeze([
   point('release-b','약국 수동 레버',7.65,-37.64,4.3,{route:'B',shop:'pharmacy'}),
 ]);
 export const RESCUE=point('books-shutter','서점 셔터',26.5,-45.05,4.3);
-export const OFFICE_SWITCH=point('office-panel','관리실 셔터 스위치',33.67,-16.85);
 export const BUS=point('evac-bus','대피 버스 탑승',195,-41.7);
 export const STREET_ALARM=point('street-alarm','경보 차량 문',85.8,-27.3);
 export const PLAZA_ALARM=point('plaza-alarm','경보 차량',206.3,-24);
@@ -45,9 +44,9 @@ export const PICKUPS=Object.freeze([
   point('tunnel-bottle','유리병',11.2,-11.12,.3,{tool:'bottle'}),
   point('b1-bottle','유리병',30.7,-41.9,4.3,{tool:'bottle'}),
   point('shop-extinguisher','소화기',-6.6,-46.9,4.3,{tool:'extinguisher'}),
-  point('pharmacy-bandage','붕대',8.5,-35.8,4.3,{tool:'bandage'}),
+  point('pharmacy-bottle','유리병',8.5,-35.8,4.3,{tool:'bottle'}),
   point('taxi-remote','차량 리모컨 키',98.6,-23.2,.3,{tool:'remote'}),
-  point('street-bandage','붕대',153.1,-57.7,.3,{tool:'bandage'}),
+  point('street-extinguisher','소화기',153.1,-57.7,.3,{tool:'extinguisher'}),
   point('street-bottle','유리병',154.4,-57.7,.3,{tool:'bottle'}),
   point('plaza-extinguisher','소화기',196.8,-33.8,.3,{tool:'extinguisher'}),
   point('plaza-bottle-1','유리병',191.2,-36.95,.3,{tool:'bottle'}),
@@ -124,9 +123,8 @@ export const EXTRA_ZOMBIES=Object.freeze([
   zed('train-practice',8.1,0,'walker','train',{type:'commuter',practice:true,angle:Math.PI/2}),
   zed('listener-b2-east',19.3,-15.12,'listener','before-gate',{type:'commuter'}),
   zed('listener-b2-west',26.55,-15.12,'listener','before-gate',{type:'teen'}),
-  zed('office-fire-teaser',29.45,-16.8,'firesuit','before-gate',{teaser:true}),
   zed('street-walker-west',91.5,-26.1,'walker',STREET,{type:'office'}),zed('street-walker-east',139.2,-27,'walker',STREET,{type:'commuter'}),
-  ...Array.from({length:12},(_,i)=>zed(`street-horde-${i}`,107.1+i%4*1.35,-34.8+Math.floor(i/4)*1.2,'horde',STREET,{group:'street-horde',type:['commuter','worker','office','teen'][i%4]})),
+  ...Array.from({length:7},(_,i)=>zed(`street-horde-${i}`,107.1+i%4*1.35,-34.8+Math.floor(i/4)*1.2,'horde',STREET,{group:'street-horde',type:['commuter','worker','office','teen'][i%4]})),
   zed('street-runner-1',126.2,-24,'runner',STREET,{type:'teen'}),zed('street-runner-2',136.5,-32.4,'runner',STREET,{type:'office'}),
   ...[[105.2,-31.5],[107,-42.4],[125,-47.8]].map(([x,z],i)=>zed(`under-listener-${i}`,x,z,'listener',STREET,{y:-3.7,type:'commuter'})),
   ...Array.from({length:9},(_,i)=>zed(`plaza-walker-${i}`,182.5+i%3*4.3,-28+Math.floor(i/3)*2.2,'walker',PLAZA,{type:i===0?'worker':['commuter','office','teen'][i%3],barricade:i%3})),
