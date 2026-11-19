@@ -37,13 +37,13 @@ function context(owner){let pixels;return new Proxy({
   createRadialGradient:gradient,createLinearGradient:gradient,
 }, {get(target,key){return key in target?target[key]:(()=>{});},set(target,key,value){target[key]=value;return true;}});}
 class Element {
-  constructor(id=''){this.id=id;this.style={setProperty:(k,v)=>{this.style[k]=v;},getPropertyValue:k=>this.style[k]??''};this.dataset={};this.textContent='';this.disabled=false;this.listeners={};this.classes=new Set();this.classList={toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k),remove:k=>this.classes.delete(k),add:k=>this.classes.add(k)};}
+  constructor(id=''){this.id=id;this.style={};this.dataset={};this.textContent='';this.disabled=false;this.listeners={};this.classes=new Set();this.classList={toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k),remove:k=>this.classes.delete(k),add:k=>this.classes.add(k)};}
   addEventListener(name,fn){this.listeners[name]=fn;}
   setAttribute(){}
   getContext(){return this.context||(this.context=context(this));}
 }
 class Button extends Element{}
-const buttons=new Set(['start','skip','audio-toggle','fullscreen','resume','restart','back-title','over-title','retry']);
+const buttons=new Set(['start','skip','audio-toggle','fullscreen','close-bag','resume','restart','back-title','over-title','retry']);
 function node(id){if(!nodes.has(id))nodes.set(id,buttons.has(id)?new Button(id):new Element(id));return nodes.get(id);}
 const imageRequests=[];
 class LocalImage{
@@ -206,10 +206,10 @@ function click(id){nodes.get(id).listeners.click();}
   key('KeyQ');step(.05);assert.equal(state().player.attack,0,'Q attack binding is removed');
   key('KeyQ','keyup');assert.equal(state().player.pose.sheet,'studentIdle');
   const jumpX=state().player.x;key('KeyD');key('Space');step(.3);assert.ok(state().player.x>jumpX+30,'jump retains planar movement');key('KeyD','keyup');step(.5);
-  const beforeTab=state().player.x;
-  key('Tab');assert.equal(state().bagOpen,false,'Tab does not open an inventory');
-  key('KeyD');step(.15);key('KeyD','keyup');key('Tab','keyup');
-  assert.ok(state().player.x>beforeTab,'Tab does not interrupt movement');
+  key('Tab');assert.equal(state().bagOpen,true);const bagX=state().player.x;
+  key('Space');key('KeyQ');assert.equal(state().player.jump,0);assert.equal(state().player.attack,0,'bag blocks jump and attack');
+  key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,bagX,'bag prevents movement');
+  key('Tab');assert.equal(state().bagOpen,false);
   key('KeyB');assert.equal(state().paused,true);const pausedX=state().player.x;
   key('KeyD');step(.5);key('KeyD','keyup');assert.equal(state().player.x,pausedX);key('KeyB');assert.equal(state().paused,false);
   key('KeyW');step(5);key('KeyW','keyup');assert.ok(state().player.y>=555,'seat collision boundary');
@@ -254,5 +254,5 @@ function click(id){nodes.get(id).listeners.click();}
   const canonicalPatches=bakedPatches.map(p=>p.data);
   assert.equal(canonicalPatches.length,219,'all source poses, including corpse, baked once');
   for(const patch of canonicalPatches)for(let i=3;i<patch.length;i+=4)assert.ok(patch[i]===0||patch[i]===255,'canonical silhouettes contain no antialiased alpha fringe');
-  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, B skip, no gameplay jump, disabled Q, uninterrupted movement after Tab and reset.`);
+  console.log(`PASS: 9 PNGs, 219 poses, size consistency, pole order, ramp walking, no enemy health bars, ${rig.count} map lights, Space dialogue, B skip, no gameplay jump, disabled Q, inventory and reset.`);
 })().catch(e=>{console.error(e);process.exitCode=1;});

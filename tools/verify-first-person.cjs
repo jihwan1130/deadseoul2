@@ -7,7 +7,6 @@ const {spawn}=require('node:child_process');
 const http=require('node:http');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 const out=path.resolve(__dirname,'../tmp/first-person-qa');
-const escape=process.argv.includes('--escape');
 async function main(){
   await fs.mkdir(out,{recursive:true});
   let previewServer,gamePort=8081;
@@ -21,7 +20,7 @@ async function main(){
         if((process.argv.includes('--tutorial')||process.argv.includes('--survival-rules')||process.argv.includes('--horror')||process.argv.includes('--impact-fix'))&&url.pathname==='/game-3d.mjs'){
           const source=await fs.readFile(file,'utf8');res.end(source.replace('  const escapeTool=simulation.crowbarLocation;','  const escapeTool=simulation.crowbarLocation; window.__fpsSim=simulation;'));return;
         }
-        if(url.pathname==='/game.js'){const source=await fs.readFile(file,'utf8');res.end(source.replace("game3D=createGame3D({canvas:$('screen3d')});",`game3D=createGame3D({canvas:$('screen3d'),expanded:${escape}});window.__fpsGame=game3D;`));return;}
+        if(url.pathname==='/game.js'){const source=await fs.readFile(file,'utf8');res.end(source.replace("game3D=createGame3D({canvas:$('screen3d')});","game3D=createGame3D({canvas:$('screen3d')});window.__fpsGame=game3D;"));return;}
         res.end(await fs.readFile(file));
       }catch{res.writeHead(404);res.end();}
     });
@@ -65,52 +64,6 @@ async function main(){
     const boxes=await evaluate("['start','start-third-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
     for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].y>boxes[i-1].bottom,'four menu buttons do not overlap');
     await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');
-    if(escape){
-      let v=await until(s=>s.mode==='game'&&s.chapter?.stage===1,'expanded first-person start');
-      assert.equal(v.perspective,'first');assert.equal(v.chapter.durability,6);
-      assert.equal(await evaluate('__fpsSim.chapter.difficulty'),'easy');
-      assert.match(await evaluate("document.getElementById('chapter-message-text').textContent"),/대피 버스/);
-      await press('Tab');
-      assert.equal((await state()).uiPanel,null);
-      assert.equal(await evaluate("document.querySelector('#inventory,#chapter-bag,#chapter-grab')"),null);
-
-      await evaluate("__fpsGame.reset(3)");
-      await until(s=>s.chapter.stage===2&&s.time>.22,'B2 ready');
-      assert.match(await evaluate("document.getElementById('chapter-message-text').textContent"),/열린 셔터/);
-      await evaluate("Object.assign(__fpsSim.player,{x:42.5,z:-11.62,y:.3,surface:'platform'})");
-      await aim(Math.PI);
-      await hold('KeyW',s=>s.player.z< -15.3,'walk under the raised shutter');
-      assert.equal((await state()).player.hp,100);
-      await screenshot('escape-00-open-shutter');
-
-      await evaluate("(()=>{__fpsGame.reset(4);const s=__fpsSim;const guard=s.zombies.find(z=>!z.key&&z.section==='before-gate');Object.assign(guard,{x:s.player.x+.25,z:s.player.z,y:4.3});})()");
-      await until(s=>s.mode==='over'&&s.player.hp===0&&s.death?.reason==='contact','fatal first contact');
-      await until(s=>s.mode==='game'&&s.player.hp===100,'respawn from checkpoint');
-      await evaluate("__fpsGame.reset(4)");
-      await until(s=>s.checkpoint.id===4&&s.time>.22,'gate controls initialized');
-      await aim(Math.PI);
-      const begin=(await state()).player.z;
-      await hold('KeyW',s=>s.player.z<begin-2,'walk through the open gate');
-      await evaluate("Object.assign(__fpsSim.player,{x:16.5,z:-40.12,y:4.3,surface:'b1-public'})");
-      await until(s=>s.interactionHint.includes('비상 해제함'),'A prompt');await press('KeyE');
-      await until(s=>s.chapter.release==='A','unlock A');await screenshot('escape-01-b1-release');
-      await evaluate("Object.assign(__fpsSim.player,{x:-15.5,z:-18.04,y:8.3,surface:'exit-one-landing'})");
-      await until(s=>s.ending,'station film');
-      await evaluate("(()=>{for(let i=0;i<650&&!(__fpsSim.chapter.stage===4);i++)__fpsSim.update(.05,new Set());})()");
-      v=await until(s=>s.chapter.stage===4&&s.checkpoint.id===6&&!s.ending,'S4 with controls restored');
-      const entry=v.player.z;await aim(Math.PI);await hold('KeyW',s=>s.player.z<entry-.9,'movement resumes on street');await aim(2.04);await screenshot('escape-02-street');
-      await evaluate("__fpsGame.reset(8)");
-      await until(s=>s.chapter.defense&&s.checkpoint.id===8&&s.time>1.15,'S5 event, checkpoint and transition fade');
-      assert.match(await evaluate("document.getElementById('chapter-event-name').textContent"),/버스 문 개방까지/);
-      await screenshot('escape-03-defense');
-      await evaluate("(()=>{const s=__fpsSim;s.chapter.defense.ready=true;Object.assign(s.player,{x:195,z:-41.02,y:.3,surface:'evac-plaza'});})()");
-      v=await until(s=>s.chapter.result?.ending==='A'&&s.chapter.result.elapsed>=s.chapter.result.duration,'ending evaluation and title',60000);
-      assert.match(await evaluate("document.getElementById('chapter-result-name').textContent"),/혼자 탄 버스/);
-      assert.equal(await evaluate("JSON.parse(localStorage.getItem('deadseoul.playtest')).at(-1).ending"),'A');
-      await screenshot('escape-04-ending');
-      assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
-      console.log('PASS: expanded title and WebGL, easy default without an inventory, raised shutter traversal, fatal contact and respawn, keyboard gate and release, station film to S4 controls, S5 UI and bus result, local record.');return;
-    }
     if(process.argv.includes('--aggro-only')){
       await until(s=>s.mode==='game'&&s.time>.3,'game ready');assert.equal((await state()).aggroEffect,false);
       // Recognition is real simulation state; hurt holds the actor still for visual checks.
@@ -177,10 +130,10 @@ async function main(){
     }
     await until(s=>Math.abs(s.firstPerson.yaw-yaw)>.05,'mouse look');
     await press('KeyV');assert.equal((await state()).camera.mode,'first-person','V never switches to a side camera');
-    await press('Tab');assert.equal((await state()).uiPanel,null);assert.equal(await evaluate("document.getElementById('inventory')"),null);
-    await press('KeyB');assert.equal((await state()).paused,true);assert.equal(await evaluate('document.pointerLockElement===null'),true);
+    await press('Tab');await until(s=>s.uiPanel==='bag','inventory');assert.equal(await evaluate('document.pointerLockElement===null'),true);
     const menuYaw=(await state()).firstPerson.yaw;await evaluate("dispatchEvent(new MouseEvent('mousemove',{movementX:120,movementY:30}))");assert.equal((await state()).firstPerson.yaw,menuYaw);
-    await press('KeyB');assert.equal((await state()).paused,false);
+    await press('KeyB');await until(s=>s.uiPanel===null,'close inventory');
+    await press('KeyB');assert.equal((await state()).paused,true);await press('KeyB');assert.equal((await state()).paused,false);
     await aim(Math.PI/2);
     await evaluate("Object.assign(__fpsSim.player,{x:-9.31,z:0})");await hold('KeyW',s=>s.switchWaypoint?.kind==='notice','notice hint only at exit boundary');
     await evaluate("Object.assign(__fpsSim.player,{x:-17,z:.2})");await press('KeyE');await until(s=>s.uiPanel==='notice','first-person notice');await press('Space');
