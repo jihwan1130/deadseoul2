@@ -11,6 +11,8 @@
     "test": "node tools/check-hiding-physics.mjs && node tools/check-shop-encounters.mjs && node tools/check-station-rules.mjs && node tools/check-camera.mjs && node tools/check-pixel-grid.cjs && node tools/check-gait.cjs && node tools/check-world.cjs && node tools/smoke-test.cjs && node tools/check-3d.mjs && node tools/check-motion.mjs && node tools/check-crowbar.mjs && node tools/check-zombies.mjs && node tools/check-lighting.mjs && node tools/check-crowbar-motion.mjs && node tools/check-survival.mjs && node tools/check-crafting.mjs && node tools/check-tutorial.mjs && node tools/check-pursuit.mjs && node tools/check-expansion.mjs && node tools/check-ending.mjs && node tools/check-train-dormancy.mjs && node tools/check-first-person.mjs",
     "test:ending": "node tools/verify-ending.cjs --launch --tutorial",
     "test:station": "node tools/check-station-rules.mjs && node tools/verify-first-person.cjs --launch --tutorial --station-rules",
-    "test:first-person": "node tools/verify-first-person.cjs --launch --tutorial"
+    "test:first-person": "node tools/verify-first-person.cjs --launch --tutorial",
+    "test:station-route": "node tools/check-station-route.mjs",
+    "test:station-route:browser": "node tools/verify-station-route.cjs"
   }
 }

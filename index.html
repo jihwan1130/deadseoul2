@@ -7,7 +7,8 @@
   <title>DEAD:SEOUL — 마지막 등교길</title>
   <link rel="stylesheet" href="style.css?v=0.9.1">
   <link rel="stylesheet" href="game-3d.css?v=0.14.1">
-  <link rel="stylesheet" href="survivor-ui.css?v=0.14.0">
+  <link rel="stylesheet" href="survivor-ui.css?v=station-route">
+  <link rel="stylesheet" href="station-route.css">
 </head>
 <body>
   <main id="app">
@@ -18,15 +19,15 @@
       <div id="ending-cut" aria-hidden="true"></div>
       <div class="ending-bar ending-bar-top"></div><div class="ending-bar ending-bar-bottom"></div>
       <p id="ending-subtitle" role="status"></p>
-      <div id="ending-finish" class="hidden"><p>DEAD:SEOUL</p><p class="ending-next">다음 시즌에서</p><h2>EARLY ACCESS 종료</h2><button id="ending-title">타이틀로</button></div>
+      <div id="ending-finish" class="hidden"><p>DEAD:SEOUL</p><p id="ending-next" class="ending-next">다음 시즌에서</p><h2 id="ending-heading">EARLY ACCESS 종료</h2><button id="ending-title">타이틀로</button></div>
     </section>
     <section id="title" class="layer title-screen">
       <div class="title-stage">
         <canvas id="title-motion" width="1672" height="941" aria-hidden="true"></canvas>
         <h1 class="sr-only">DEAD:SEOUL — 마지막 등교길</h1>
         <nav class="title-menu" aria-label="메인 메뉴">
-          <button id="start" class="painted-button" data-art="start" aria-label="게임시작 · 기본 1인칭" disabled><span class="menu-label">게임시작</span></button>
-          <button id="start-third-person" class="painted-button" data-art="third-person" aria-label="3인칭 모드로 게임 시작" disabled><span class="menu-label">3인칭 모드</span></button>
+          <button id="start" class="painted-button" data-art="start" aria-label="게임시작 · 3인칭" disabled><span class="menu-label">게임시작</span></button>
+          <button id="start-first-person" class="painted-button" data-art="first-person" aria-label="1인칭 모드로 게임 시작" disabled><span class="menu-label">1인칭 모드</span></button>
           <button id="title-controls" class="painted-button" data-art="controls" aria-label="조작키"><span class="menu-label">조작키</span></button>
           <button id="title-settings" class="painted-button" data-art="settings" aria-label="설정"><span class="menu-label">설정</span></button>
         </nav>
@@ -34,7 +35,7 @@
     </section>
     <section id="controls" class="modal title-dialog hidden" aria-label="조작 안내" role="dialog" aria-modal="true" aria-labelledby="controls-heading"><div class="paper-sheet">
       <button id="controls-close" class="corner-close" aria-label="조작 안내 닫기">×</button><p class="eyebrow">주머니 속 메모</p><h2 id="controls-heading">살아남는 방법</h2>
-      <dl class="control-list"><div><dt><kbd>WASD / ↑ ← ↓ →</kbd></dt><dd>이동한다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C</kbd></dt><dd>몸을 낮추거나 일어난다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>대사와 안내 내용만 넘긴다</dd></div><div><dt><kbd>V</kbd></dt><dd>3인칭 시야 90° 회전</dd></div><div><dt><kbd>F</kbd></dt><dd>손전등 켜기 / 끄기</dd></div><div><dt><kbd>E</kbd></dt><dd>줍기 · 문 · 은신처 들어가기 / 나오기</dd></div><div><dt><kbd>TAB</kbd></dt><dd>가방을 연다</dd></div><div><dt><kbd>B</kbd></dt><dd>전체 건너뛰기 · 닫기 · 잠시 멈추기</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
+      <dl class="control-list"><div><dt><kbd>WASD / ↑ ← ↓ →</kbd></dt><dd>이동한다</dd></div><div><dt><kbd>SHIFT</kbd></dt><dd>달린다</dd></div><div><dt><kbd>C</kbd></dt><dd>몸을 낮추거나 일어난다</dd></div><div><dt><kbd>SPACE</kbd></dt><dd>발판이나 끊긴 계단에서 점프한다 · 대사를 넘긴다</dd></div><div><dt><kbd>F</kbd></dt><dd>손전등을 켜거나 끈다</dd></div><div><dt><kbd>R</kbd></dt><dd>우산을 펴거나 접는다</dd></div><div><dt><kbd>E</kbd></dt><dd>물건을 줍거나 주변 구조물을 조작한다</dd></div><div><dt><kbd>B</kbd></dt><dd>도입부 건너뛰기 · 일시정지</dd></div></dl><button id="controls-done" class="paper-action">기억해 두기</button>
     </div></section>
     <section id="settings" class="modal title-dialog hidden" aria-label="설정" role="dialog" aria-modal="true" aria-labelledby="settings-heading"><div class="paper-sheet">
       <button id="settings-close" class="corner-close" aria-label="설정 닫기">×</button><p class="eyebrow">출발 전 확인</p><h2 id="settings-heading">설정</h2>
@@ -46,11 +47,16 @@
       <div id="impact-flash"></div><div id="blackout"></div>
     </section>
     <section id="hud" class="layer hidden" aria-label="플레이 정보">
-      <div class="hud-controls"><p class="control-hint metal-panel"><span id="movement-control"><kbd>↑ ← ↓ →</kbd> 이동</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>C</kbd> 은신 전환</span><span id="flashlight-control" class="hidden"><kbd>F</kbd> 후레쉬</span><span id="camera-control"><kbd>V</kbd> 90° 회전</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
+      <div class="hud-controls"><p class="control-hint metal-panel"><span id="movement-control"><kbd>↑ ← ↓ →</kbd> 이동</span><span id="sprint-control"><kbd>SHIFT</kbd> 달리기</span><span><kbd>C</kbd> 은신 전환</span><span id="flashlight-control" class="hidden"><kbd>F</kbd> 손전등</span><span id="camera-control"><kbd>V</kbd> 90° 회전</span><span id="umbrella-control" class="hidden"><kbd>R</kbd> <span id="umbrella-action">우산 펴기</span></span><span id="jump-control" class="hidden"><kbd>SPACE</kbd> 점프</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
       <div id="fps-sight" class="hidden" aria-hidden="true"></div><p id="fps-lock-hint" class="hidden">화면 클릭 · 마우스로 시점 조작 / B · 일시정지</p>
       <div id="play-dialogue" class="play-dialogue hidden" role="status" aria-live="polite"><p id="play-line"></p><span id="play-dialogue-next" class="hidden">SPACE ▸</span></div>
       <div id="switch-waypoint" class="switch-waypoint hidden" aria-label="객실 조명 스위치 위치"><span class="waypoint-copy">객실 조명 <strong id="switch-distance"></strong></span><span class="waypoint-arrow" aria-hidden="true"></span></div>
       <p id="toast" role="status"></p><p id="interact-prompt" class="hidden"></p><button id="search-corpse" class="hidden" aria-label="시체 수색하기">E (수색하기)</button>
+      <div id="route-hud" class="hidden">
+        <section id="route-objective" aria-label="현재 목표"><strong id="route-area"></strong><span id="route-task"></span></section>
+        <section id="route-timer" class="hidden" aria-label="현재 위험"><span id="route-timer-label"></span><span id="route-countdown"></span><i aria-hidden="true"></i></section>
+        <p id="route-save" class="hidden" role="status">체크포인트 저장됨</p>
+      </div>
     </section>
     <div id="survivor-backdrop" class="hidden" aria-hidden="true"></div>
     <aside id="inventory" class="survivor-dialog metal-panel hidden" aria-label="가방" role="dialog" aria-modal="true" aria-labelledby="bag-heading">
@@ -73,9 +79,9 @@
   </main>
   <script src="pixel-grid.js?v=0.1.3"></script>
   <script src="world-physics.js?v=0.1.7"></script>
-  <script src="presentation.js?v=0.14.0"></script>
+  <script src="presentation.js?v=station-route"></script>
   <script src="survivor-ui.js?v=0.14.0"></script>
   <script src="horror-audio.js?v=0.14.1"></script>
-  <script src="game.js?v=0.14.1"></script>
+  <script src="game.js?v=station-route"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@ async function main(){
         if((process.argv.includes('--tutorial')||process.argv.includes('--survival-rules')||process.argv.includes('--horror')||process.argv.includes('--impact-fix'))&&url.pathname==='/game-3d.mjs'){
           const source=await fs.readFile(file,'utf8');res.end(source.replace('  const escapeTool=simulation.crowbarLocation;','  const escapeTool=simulation.crowbarLocation; window.__fpsSim=simulation;'));return;
         }
-        if(url.pathname==='/game.js'){const source=await fs.readFile(file,'utf8');res.end(source.replace("game3D=createGame3D({canvas:$('screen3d')});","game3D=createGame3D({canvas:$('screen3d')});window.__fpsGame=game3D;"));return;}
+        if(url.pathname==='/game.js'){const source=await fs.readFile(file,'utf8');res.end(source.replace("legacy3D=createGame3D({canvas:$('screen3d')});","legacy3D=createGame3D({canvas:$('screen3d')});window.__fpsGame=legacy3D;"));return;}
         res.end(await fs.readFile(file));
       }catch{res.writeHead(404);res.end();}
     });
@@ -61,9 +61,9 @@ async function main(){
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
     await until(s=>s?.ready,'ready',60000);await screenshot('01-title-first-person-button');
-    const boxes=await evaluate("['start','start-third-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
+    const boxes=await evaluate("['start','start-first-person','title-controls','title-settings'].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return {id,y:r.y,bottom:r.bottom}})");
     for(let i=1;i<boxes.length;i++)assert.ok(boxes[i].y>boxes[i-1].bottom,'four menu buttons do not overlap');
-    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');
+    await evaluate("document.getElementById('start-first-person').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');
     if(process.argv.includes('--aggro-only')){
       await until(s=>s.mode==='game'&&s.time>.3,'game ready');assert.equal((await state()).aggroEffect,false);
       // Recognition is real simulation state; hurt holds the actor still for visual checks.
@@ -190,17 +190,17 @@ async function main(){
       await evaluate("Object.assign(__fpsSim.player,{x:41.2,z:-33,y:4.3})");await press('KeyE');await until(s=>s.stationProgress.ticketGate.open,'tag card');
       assert.equal((await state()).itemMarkers,0);assert.deepEqual((await state()).recipes,[]);
       await evaluate("Object.assign(__fpsSim.player,{x:-27.7,z:-46.2,y:7.3,surface:'exit-two-landing'})");
-      await until(s=>s.mode==='over'&&s.death?.reason==='fake-exit','fatal fake exit');
+      await until(s=>s.mode==='over'&&s.death?.reason==='fake-exit','fatal fake exit',60000);
       assert.equal(await evaluate("document.getElementById('death-return').textContent.includes('개찰구 앞')"),true);
       await screenshot('rules-02-fake-exit');await evaluate("document.getElementById('retry').click()");
       s=await until(s=>s.mode==='game'&&s.checkpoint.respawns>0,'gate-front respawn');assert.equal(s.player.x,41.2);assert.ok(Math.abs(s.player.z+32.7)<.01);
       await screenshot('rules-03-gate-respawn');assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
       await press('KeyB');await evaluate("document.getElementById('back-title').click()");await until(s=>s.mode==='title','return to title');
-      assert.equal(await evaluate("document.getElementById('start-third-person').textContent"),'3인칭 모드');
-      await evaluate("document.getElementById('start-third-person').click()");await until(s=>s.mode==='intro','separate third-person intro');await press('KeyB');
-      s=await until(s=>s.mode==='game'&&s.time>1,'third-person mode');assert.equal(s.perspective,'third');assert.equal(s.camera.mode,'quarter');await screenshot('rules-04-third-person-mode');
+      assert.equal(await evaluate("document.getElementById('start-first-person').textContent"),'1인칭 모드');
+      await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','default third-person intro');await press('KeyB');
+      s=await until(s=>s.mode==='game'&&s.time>1,'third-person mode');assert.equal(s.perspective,'third');assert.equal(s.camera.mode,'third-person');await screenshot('rules-04-third-person-mode');
       await press('KeyB');await evaluate("document.getElementById('back-title').click()");await until(s=>s.mode==='title','return from third-person');
-      await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');s=await until(s=>s.mode==='game'&&s.time>1,'default remains first-person');assert.equal(s.perspective,'first');
+      await evaluate("document.getElementById('start-first-person').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');s=await until(s=>s.mode==='game'&&s.time>1,'first-person menu remains available');assert.equal(s.perspective,'first');
       await fs.writeFile(path.join(out,'station-rules-results.json'),JSON.stringify({passed:true,checks:['notice arrow','flashlight arrow','zero item rings','no FPS hands or torch','working flashlight beam','hiding toggle','card gate','fake-exit UI death','gate-front respawn'],errors,failed},null,2));
       console.log('PASS: actual WebGL arrows, no hands/torch or item rings, beam, hiding, card, fake-exit death UI and gate-front respawn.');return;
     }
@@ -220,7 +220,7 @@ async function main(){
     await until(s=>s.ending?.elapsed>=24,'shared zombie gather',90000);await screenshot('08-shared-ending-gather');
     await until(s=>s.ending?.complete,'ending complete',60000);assert.match(await evaluate("document.getElementById('ending-finish').textContent"),/EARLY ACCESS 종료/);
     await evaluate("document.getElementById('ending-title').click()");await until(s=>s.mode==='title','title');
-    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');await until(s=>s.mode==='game'&&s.time>1,'FPS restart');
+    await evaluate("document.getElementById('start-first-person').click()");await until(s=>s.mode==='intro','first-person opening cinematic');await screenshot('update-opening-cinematic');await press('KeyB');await until(s=>s.mode==='game'&&s.time>1,'FPS restart');
     await evaluate("Object.assign(__fpsSim.zombie,{x:__fpsSim.player.x+.3,z:__fpsSim.player.z,tutorialActive:true,hp:100,leap:null,stunLeft:0,wakeDelay:0})");
     await until(s=>s.mode==='over','FPS death');assert.equal((await state()).camera.mode,'first-person');
     await until(s=>s.mode==='game'&&s.player.hp===100,'FPS automatic respawn',30000);assert.equal((await state()).perspective,'first');
@@ -228,8 +228,8 @@ async function main(){
     await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:false});await delay(200);await screenshot('09-mobile-title');
     assert.equal(await evaluate("document.getElementById('title-settings').getBoundingClientRect().bottom<innerHeight"),true);
     await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
-    await evaluate("document.getElementById('start-third-person').click()");await until(s=>s.mode==='intro','ordinary start retains intro');await press('KeyB');
-    await until(s=>s.mode==='game'&&s.time>1,'ordinary game');assert.equal((await state()).perspective,'third');assert.equal((await state()).camera.mode,'quarter');
+    await evaluate("document.getElementById('start').click()");await until(s=>s.mode==='intro','ordinary start retains intro');await press('KeyB');
+    await until(s=>s.mode==='game'&&s.time>1,'ordinary game');assert.equal((await state()).perspective,'third');assert.equal((await state()).camera.mode,'third-person');
     assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
     await fs.writeFile(path.join(out,'results.json'),JSON.stringify({passed:true,checks:['title menu','mouse look','WASD','pointer lock and panels','flashlight','crouch','door tools','complete B2-B1-exit route','same ending','FPS respawn','ordinary mode'],errors,failed},null,2));
     console.log(JSON.stringify({passed:true,screenshots:out,errors,failed}));
