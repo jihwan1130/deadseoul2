@@ -1,7 +1,7 @@
 import {PLATFORM} from './station-layout.mjs';
 
 const rect=(id,x,z,w,d,y)=>({id,x,z,w,d,y});
-const point=(x,z,y,label)=>Object.freeze({x,z,y,label});
+const point=(x,z,y)=>Object.freeze({x,z,y});
 export const LOWER=.3, UPPER=4.3;
 export const TRACK_Z=-24.5;
 export const TRAIN_CAR=rect('carriage',-18,-3.3,36,6.6,LOWER);
@@ -18,17 +18,15 @@ export const ELECTRIC={x:24.4,end:30.4,cycle:5,warn:3.3,on:4.15};
 export const WAVE={delay:3,period:8.15,speed:5.85,start:77.8,end:46.2,count:3,spacing:1.08};
 export const PUSH_TIME=10, BLOCK_TIME=6, SPARK_TIME=2;
 export const POINTS={
-  spawn:point(-15.45,-.8,LOWER,'객차 끝'),
-  flashlight:point(-12.35,-2.25,LOWER,'손전등'),
-  return:point(-15.25,-.8,LOWER,'객차 끝으로 돌아가기'),
-  crate:point(8.6,-2,LOWER,'녹색 비상 공구함'),
-  trainDoor:point(12,-3.05,LOWER,'비상 출입문'),
-  umbrella:point(17.35,-9.05,LOWER,'우산'),
-  push:point(42.4,-13.8,LOWER+.74,'길을 막은 구조물'),
-  card:point(43.15,-25.85,UPPER,'교통카드'),
-  gate:point(47.05,TRACK_Z,UPPER,'개찰구'),
-  flood:point(77.2,TRACK_Z,UPPER,'물 건너기'),
-  iron:point(97.4,TRACK_Z,UPPER,'철문'),
+  spawn:point(-15.45,-.8,LOWER),
+  flashlight:point(-12.35,-2.25,LOWER),
+  crate:point(8.6,-2,LOWER),
+  trainDoor:point(12,-3.05,LOWER),
+  umbrella:point(17.35,-9.05,LOWER),
+  push:point(42.4,-13.8,LOWER+.74),
+  card:point(43.15,-25.85,UPPER),
+  gate:point(47.05,TRACK_Z,UPPER),
+  iron:point(97.4,TRACK_Z,UPPER),
 };
 
 const CORNERS=[[99,TRACK_Z],[108,TRACK_Z],[108,-34.5],[99,-34.5]];
@@ -51,7 +49,7 @@ export const FLIGHTS=STAIR_LANDINGS.slice(0,-1).map((from,i)=>{
 });
 const summit=STAIR_LANDINGS.at(-1);
 export const STREET=rect('street',85.5,-27.8,12.15,6.6,summit.y);
-export const FINAL=point(96.15,TRACK_Z,summit.y,'출구 앞 잔해');
+export const FINAL=point(96.15,TRACK_Z,summit.y);
 export const FLOORS=[TRAIN_CAR,BRIDGE,WALKWAY,LOWER_STAIRS,LOBBY,HALL,DOOR_BANK,...BLOCKS,...STAIR_LANDINGS,...FLIGHTS.flatMap(f=>f.segments),STREET];
 const DOMAINS=[...FLOORS.filter(f=>f.flight===undefined),FLOOD,...FLIGHTS.map(f=>f.domain)];
 

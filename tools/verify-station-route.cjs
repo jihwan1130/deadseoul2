@@ -110,6 +110,7 @@ ${marker}`);
     assert.equal(moved.camera.inputQuarter,1);
     assert.equal(moved.player.x,turned.player.x);
     assert.ok(moved.player.z<turned.player.z-.24);
+    assert.equal(await evaluate("document.getElementById('toast').textContent"),'');
     await evaluate(press('KeyB')+click('back-title')+click('start')+press('KeyB')+'__stationRouteSteps(250,true)');
     assert.equal((await snapshot()).camera.degrees,0);
     await evaluate(press('Tab')+press('Digit1')+press('KeyQ')+press('KeyG'));
@@ -137,9 +138,15 @@ ${marker}`);
       assert.equal(s.route.concealed,item.concealed,item.name);
       assert.equal(!!s.ending?.complete,item.ending,item.name);
       assert.ok(s.rendering.drawCalls>10,item.name);
+      assert.equal(await evaluate(`document.querySelector('#route-hud')===null &&
+        ['.hud-controls','#toast','#switch-waypoint','#play-dialogue','#death-return'].every(selector =>
+          getComputedStyle(document.querySelector(selector)).display==='none')`),true,item.name+' advisory UI is hidden');
+      if(item.name==='01b-flashlight-prompt'){
+        assert.equal(await evaluate("document.getElementById('interact-prompt').classList.contains('hidden')"),false);
+        assert.equal(await evaluate("document.getElementById('interact-prompt').textContent"),'E · 손전등 줍기');
+      }
       if(item.stage==='rain'||item.stage==='chase'){
         assert.equal(s.camera.mode,'top-down',item.name);
-        assert.equal(await evaluate("document.getElementById('camera-control').classList.contains('hidden')"),true,item.name);
       }
       if(item.stage==='cover'||item.stage==='flood'){
         assert.equal(s.camera.mode,'third-person',item.name);
@@ -152,15 +159,16 @@ ${marker}`);
       console.log('PASS: '+item.name);
     }
     assert.match(await evaluate("document.getElementById('ending-finish').textContent"),/탈출 완료/);
-    await evaluate(click('ending-title')+click('start-first-person')+press('KeyB'));
+    await evaluate(click('ending-title')+click('start-first-person')+press('KeyB')+'__stationRouteSteps(0,true)');
     const first=await snapshot();
     assert.equal(first.perspective,'first');
     assert.equal(first.mode,'game');
     assert.ok(first.tutorial);
     assert.equal(first.route,undefined);
+    assert.notEqual(await evaluate("getComputedStyle(document.querySelector('.hud-controls')).display"),'none');
     assert.deepEqual(errors,[]);
     assert.deepEqual(failed,[]);
-    console.log('PASS: title to rainy ending in WebGL, retry points, route HUD and separate first-person entry.');
+    console.log('PASS: title to rainy ending in WebGL, interaction prompts, no route advisory UI and separate first-person entry.');
   }finally{
     ws?.close();
     chrome.kill();

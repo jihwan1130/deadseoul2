@@ -1,7 +1,7 @@
 import {MOTION,clamp,mix,smooth} from './character-motion.mjs';
 import {
   BLOCKS,BLOCK_TIME,COVERS,ELECTRIC,FINAL,LOWER,POINTS,PUSH_TIME,SPARK_TIME,
-  STAIR_LANDINGS,TRACK_Z,UPPER,WAVE,floorAt,inMap,inside,positionOnStairs,stairProgress,
+  TRACK_Z,UPPER,WAVE,floorAt,inMap,positionOnStairs,stairProgress,
 } from './station-route-layout.mjs';
 
 const WALK=2.45, RUN=4.65, CROUCH=1.63, UMBRELLA=2.28, AIR=4.12;
@@ -13,43 +13,26 @@ const actor=(p,angle=Math.PI/2)=>({
   moving:false,running:false,speed:0,gait:0,beat:0,hitAge:10,hitDirX:0,hitDirZ:0,deadAge:0,
   prying:false,attack:0,crouching:false,hasFlashlight:false,flashlightOn:false,
 });
-const CHAPTER_NAMES={
-  train:'비상 정차 객차', platform:'B2 승강장', stairs:'정비 계단', lobby:'개찰구',
-  cover:'폐쇄 통로', flood:'침수 구간', rain:'비상계단 · 첫 바퀴',
-  chase:'비상계단 · 두 번째 바퀴', street:'역사 앞',
-};
-const DEATH_HINTS={
-  train:'객차 끝으로 달려가 손전등을 끄세요. 암전이 지난 뒤 C로 몸을 낮추고 반대편으로 이동하세요.',
-  electric:'파란 불꽃이 꺼진 직후 달리거나 R로 우산을 펴고 건너세요.',
-  push:'구조물 가까이에서 E를 누르면 빠루로 밀어낼 수 있습니다.',
-  cover:'주황색 구조물 뒤에 몸을 낮추고 손전등을 끈 채 무리가 지나가길 기다리세요.',
-  flood:'발판 가운데로 점프하세요. 네 번째 발판의 방전은 우산으로 버텨야 합니다.',
-  spark:'네 번째 발판에서는 R로 우산을 펴고 방전이 끝날 때까지 2초 버티세요.',
-  rain:'비바람이 들어오는 첫 바퀴에서는 R로 우산을 펴고, 빈 계단은 SPACE로 뛰어넘으세요.',
-  chase:'두 번째 바퀴에서는 R로 우산을 접고 달리세요. 출구의 잔해는 E로 무너뜨릴 수 있습니다.',
-};
 
 export function createStationRoute(){
   let player,state,time,events,zombies,death,checkpoint,respawns,missing,ending;
 
-  function emit(type,text,extra){events.push({type,text,...extra});}
-  function start(stage,message){
+  function emit(type,extra){events.push({type,...extra});}
+  function start(stage){
     state.stage=stage;state.stageAt=time;
-    if(message)emit('route-message',message);
   }
   function reset(){
     player=actor(POINTS.spawn);
     state={stage:'train',stageAt:0,phase:'light',phaseAt:0,crateOpen:false,hasCrowbar:false,trainDoor:false,trainDoorAt:null,
       hasUmbrella:false,umbrella:false,hasCard:false,gateOpen:false,pushStarted:null,pushAt:null,
       ironOpen:false,debrisAt:null,waterSpark:false,blockAge:0,sparkAge:0,wetAge:0,
-      stairProgress:0,chasers:0,wave:-1,waveActive:false,waveNext:0,exposure:0};
+      stairProgress:0,chasers:0,exposure:0};
     time=0;events=[];zombies=[];missing=new Set();death=checkpoint=ending=null;respawns=0;
     player.surface='carriage';
   }
   function save(id){
     if(checkpoint?.id===id)return;
     checkpoint={id,time,player:structuredClone(player),state:structuredClone(state),missing:[...missing]};
-    emit('route-checkpoint','저장 지점에 도달했다.');
   }
   function respawn(){
     if(!checkpoint){reset();return false;}
@@ -60,14 +43,13 @@ export function createStationRoute(){
     missing=new Set(checkpoint.missing);zombies=[];events=[];death=ending=null;respawns++;
     return true;
   }
-  function phase(next,message){
+  function phase(next){
     state.phase=next;state.phaseAt=time;
-    if(message)emit('route-message',message);
   }
   function fail(reason,killer){
     if(death)return;
     player.hp=0;player.moving=player.running=false;player.prying=false;
-    death={reason,age:0,killerId:killer?.id,x:player.x,y:player.y,z:player.z,hint:DEATH_HINTS[reason]};
+    death={reason,age:0,killerId:killer?.id,x:player.x,y:player.y,z:player.z};
     emit('hit');
   }
   function advanceDeath(dt){if(death){time+=dt;death.age+=dt;player.deadAge=death.age;}}
@@ -98,10 +80,7 @@ export function createStationRoute(){
   }
   function jump(){
     if(!canPlay()||!player.grounded||player.crouching||!ramping()&&state.stage!=='flood')return false;
-    if(player.surface==='block-4'&&!state.waterSpark){
-      emit('route-message','방전이 끝날 때까지 이 발판에서 버텨야 한다.');
-      return false;
-    }
+    if(player.surface==='block-4'&&!state.waterSpark)return false;
     player.grounded=false;player.vy=JUMP;player.airFrom=player.y;player.landing=0;
     emit('jump');
     return true;
@@ -117,9 +96,9 @@ export function createStationRoute(){
     if(state.stage==='stairs'&&state.pushAt===null&&near(POINTS.push))return ['push','빠루로 구조물 밀기'];
     if(state.stage==='lobby'){
       if(!state.hasCard&&near(POINTS.card))return ['card','교통카드 줍기'];
-      if(near(POINTS.gate))return [state.hasCard?'gate':null,state.hasCard?'교통카드 태그':'교통카드 필요'];
+      if(state.hasCard&&near(POINTS.gate))return ['gate','교통카드 태그'];
     }
-    if(state.stage==='flood'&&near(POINTS.iron))return [state.waterSpark?'iron':null,state.waterSpark?'철문 열기':'4번 발판의 방전이 남아 있다'];
+    if(state.stage==='flood'&&state.waterSpark&&near(POINTS.iron))return ['iron','철문 열기'];
     if(state.stage==='chase'&&state.debrisAt===null&&near(FINAL))return ['debris','잔해 무너뜨리기'];
     return null;
   }
@@ -128,21 +107,20 @@ export function createStationRoute(){
     switch(id){
       case 'light':
         player.hasFlashlight=player.flashlightOn=true;
-        phase('investigate','손전등으로 객차 안을 살펴보자.');
+        phase('investigate');
         save('train');emit('pickup');
         break;
       case 'crate':
         state.crateOpen=true;emit('door-open');
         break;
       case 'crowbar':
-        state.hasCrowbar=true;phase('door','가까운 비상 출입문을 빠루로 열 수 있다.');emit('pickup');
+        state.hasCrowbar=true;phase('door');emit('pickup');
         break;
       case 'train':
         state.trainDoorAt=time;player.prying=true;player.crouching=false;emit('pry-start');
         break;
       case 'umbrella':
         state.hasUmbrella=true;emit('pickup');
-        emit('route-message','R로 우산을 펴면 불꽃을 막을 수 있다. 우산을 펴면 손전등이 꺼지고 달릴 수 없다.');
         save('electric');
         break;
       case 'push':
@@ -153,16 +131,16 @@ export function createStationRoute(){
         break;
       case 'gate':
         save('gate');state.gateOpen=true;
-        start('cover');emit('route-gate','삐익! 소리에 반응한 좀비가 3초 뒤 철문 쪽에서 몰려온다. 손전등을 꺼야 한다.');
+        start('cover');emit('route-gate');
         break;
       case 'iron':
         state.ironOpen=true;
         Object.assign(player,{x:98.48,y:UPPER,z:TRACK_Z,surface:'iron-landing',angle:Math.PI/2,flashlightOn:false,crouching:false});
-        start('rain','R로 우산을 펴고 한 바퀴 올라가자. 빈 계단은 SPACE로 뛰어넘어야 한다.');
+        start('rain');
         save('rain');emit('door-open');
         break;
       case 'debris':
-        state.debrisAt=time;player.prying=true;player.crouching=false;emit('route-debris','잔해로 뒤따라오는 길을 막았다. 출구로!');
+        state.debrisAt=time;player.prying=true;player.crouching=false;emit('route-debris');
         break;
       default:return false;
     }
@@ -205,7 +183,7 @@ export function createStationRoute(){
       const cycle=player.running?MOTION.runCycle:player.crouching?.70:MOTION.walkCycle;
       player.gait+=distance/cycle;
       const beat=Math.floor(player.gait*2);
-      if(beat!==player.beat){player.beat=beat;emit(player.crouching?'quiet-step':'step',undefined,{running:player.running});}
+      if(beat!==player.beat){player.beat=beat;emit(player.crouching?'quiet-step':'step',{running:player.running});}
     }
     const {x,y,z}=player;
     if(player.grounded){
@@ -236,7 +214,7 @@ export function createStationRoute(){
       case 'investigate':
         if(player.x>-6.6){
           state.trainEnemy={x:11.85,z:.14};
-          phase('retreat','좀비가 다가온다. 객차 끝으로 돌아가 손전등을 꺼!');
+          phase('retreat');
           emit('route-encounter');
         }
         break;
@@ -244,7 +222,7 @@ export function createStationRoute(){
         const enemy=state.trainEnemy,dx=player.x-enemy.x,dz=player.z-enemy.z,d=Math.hypot(dx,dz);
         if(d>0){enemy.x+=dx/d*2.65*dt;enemy.z+=dz/d*2.65*dt;}
         zombies=[makeEnemy(0,'student',enemy.x,LOWER,enemy.z,Math.atan2(dx,dz),false)];
-        if(player.x<-13.85&&!player.flashlightOn){phase('blackout','전기가 끊겼다. C로 몸을 낮추고 불이 꺼진 틈에 공구함까지 가자.');emit('route-blackout');}
+        if(player.x<-13.85&&!player.flashlightOn){phase('blackout');emit('route-blackout');}
         else if(d<.8)fail('train',zombies[0]);
         break;
       }
@@ -255,15 +233,14 @@ export function createStationRoute(){
         enemy.z=mix(enemy.z,1.05,Math.min(1,dt*3));
         zombies=[makeEnemy(0,'student',enemy.x,LOWER,enemy.z,-Math.PI/2,false)];
         if(state.phase==='blackout'){
-          if(time-state.phaseAt>=3)phase('sneak','몸을 낮춘 채 공구함으로 이동하자.');
+          if(time-state.phaseAt>=3)phase('sneak');
           break;
         }
         if(player.flashlightOn||player.moving&&!player.crouching)state.exposure+=dt;
         else state.exposure=Math.max(0,state.exposure-dt*3);
         if(state.exposure>.34)fail('train',zombies[0]);
         else if(player.x>7.14){
-          zombies=[];phase('crate','객실 조명이 돌아왔다. 녹색 공구함을 열어 빠루를 챙기자.');
-          emit('route-relight');
+          zombies=[];phase('crate');
         }
         break;
       }
@@ -271,7 +248,7 @@ export function createStationRoute(){
         if(state.trainDoorAt!==null&&!state.trainDoor&&time-state.trainDoorAt>=.73){
           state.trainDoor=true;player.prying=false;emit('door-open');
         }
-        if(player.surface==='platform'){player.crouching=false;start('platform','승강장 비상장비함에서 우산을 챙기자.');}
+        if(player.surface==='platform'){player.crouching=false;start('platform');}
         break;
     }
   }
@@ -285,7 +262,7 @@ export function createStationRoute(){
     state.lastElectric=electric;
     if(player.x>ELECTRIC.x&&player.x<ELECTRIC.end&&electric==='active'&&!state.umbrella){fail('electric');return;}
     if(player.x>40.7&&player.x<44.1&&player.z<-10.8){
-      start('stairs','계단을 막은 구조물을 치워야 한다. 좀비가 뒤따라온다.');
+      start('stairs');
       save('push');
     }
   }
@@ -302,26 +279,24 @@ export function createStationRoute(){
       if(elapsed>=PUSH_TIME)fail('push',zombies[0]);
     }else zombies=[];
     if(player.surface==='gate-lobby'){
-      start('lobby','개찰구 바로 옆에서 교통카드를 찾자.');
+      start('lobby');
       player.prying=false;zombies=[];
     }
   }
   function updateCover(dt){
     const elapsed=time-state.stageAt-WAVE.delay;
     const wave=Math.floor(elapsed/WAVE.period),pass=elapsed-wave*WAVE.period;
-    state.wave=wave;
     zombies=wave<0?[]:Array.from({length:WAVE.count},(_,i)=>{
       const x=WAVE.start+i*WAVE.spacing-pass*WAVE.speed;
       return x>WAVE.start+.12||x<WAVE.end?null:makeEnemy(i,['commuter','office','worker'][i],x,UPPER,TRACK_Z+(i-1)*.39,-Math.PI/2);
     }).filter(Boolean);
-    state.waveActive=!!zombies.length;state.waveNext=elapsed<0?-elapsed:WAVE.period-pass;
     const safe=hidden();
     const watched=zombies.find(z=>z.x>player.x-2&&Math.abs(z.x-player.x)<(player.flashlightOn?7.0:3.9));
     if(!safe&&watched)state.exposure+=dt*(player.flashlightOn?3:1);
     else state.exposure=Math.max(0,state.exposure-dt*3.8);
     if(state.exposure>.32||!safe&&zombies.some(z=>horizontal(z,player)<.63)){fail('cover',watched??zombies[0]);return;}
     if(player.x>77.05&&player.x<77.85&&Math.abs(player.z-TRACK_Z)<1.2&&player.grounded){
-      start('flood','SPACE로 콘크리트 발판을 건너자. 두 번째 발판부터는 오래 버티지 못한다.');
+      start('flood');
       zombies=[];player.crouching=false;save('flood');
     }
   }
@@ -331,13 +306,13 @@ export function createStationRoute(){
     if(player.surface!==prevSurface)state.blockAge=0;
     state.blockAge+=dt;
     if(player.surface==='block-4'&&!state.waterSpark){
-      if(state.blockAge<=dt+.001){emit('route-sparks','4번 발판에 불꽃이 튄다. R로 우산을 펼쳐 2초 버티자.');}
+      if(state.blockAge<=dt+.001)emit('route-sparks');
       if(state.umbrella)state.sparkAge+=dt;
       else{
         state.sparkAge=0;
         if(state.blockAge>1.05){fail('spark');return;}
       }
-      if(state.sparkAge>=SPARK_TIME){state.waterSpark=true;emit('route-message','방전이 멎었다. 마지막 발판으로 건너가자.');}
+      if(state.sparkAge>=SPARK_TIME)state.waterSpark=true;
     }
     if(player.surface!=='block-1'&&state.blockAge>=BLOCK_TIME){
       missing.add(player.surface);state.collapsedAt=time;emit('route-debris');fail('flood');
@@ -351,7 +326,7 @@ export function createStationRoute(){
       state.wetAge=roofed||state.umbrella?Math.max(0,state.wetAge-dt*2.5):state.wetAge+dt;
       if(state.wetAge>1.6){fail('rain');return;}
       if(player.surface==='landing-4'){
-        start('chase','아래에서 좀비가 올라온다. 우산을 접고 SHIFT로 달려!');
+        start('chase');
         state.chasers=state.stairProgress-1.06;
         save('chase');emit('route-encounter');
       }
@@ -400,57 +375,6 @@ export function createStationRoute(){
       case 'chase':updateStairs(dt,support);break;
     }
   }
-  function objective(){
-    switch(state.stage){
-      case 'train':return ({
-        light:'좌석 아래의 손전등 찾기',investigate:'손전등을 들고 객차 안쪽으로 이동',retreat:player.x<-13.85?'F · 손전등 끄기':'객차 끝으로 돌아가기',
-        blackout:'암전이 지나갈 때까지 기다리기',sneak:'C로 몸을 낮춰 공구함까지 이동',crate:state.crateOpen?'공구함에서 빠루 줍기':'녹색 비상 공구함 열기',door:'빠루로 객차 문을 열고 승강장으로 이동',
-      })[state.phase];
-      case 'platform':return !state.hasUmbrella?'비상장비함에서 우산 줍기':player.x<ELECTRIC.end?'불꽃이 잦아들 때 달리거나 우산을 펴고 통과':'복도 끝 계단으로 이동';
-      case 'stairs':return state.pushAt===null?'계단을 막는 구조물 밀기':'계단을 올라 개찰구로 이동';
-      case 'lobby':return state.hasCard?'개찰구에 교통카드 태그':'개찰구 근처에서 교통카드 줍기';
-      case 'cover':return '손전등을 끄고 주황색 엄폐물 뒤에서 C · 무리가 지나가면 통로를 따라 이동';
-      case 'flood':return player.surface==='iron-landing'?'철문 열기':player.surface==='block-4'&&!state.waterSpark?
-        state.umbrella?'우산을 유지하고 방전이 끝날 때까지 버티기':'R · 우산을 펴서 방전 막기':'SPACE · 콘크리트 발판을 건너 철문으로 이동';
-      case 'rain':return state.umbrella?'우산을 쓴 채 빈 계단을 뛰어넘기':'R로 우산을 펼치고 빈 계단을 뛰어넘기';
-      case 'chase':return state.debrisAt!==null?'열린 출구로 이동':state.stairProgress>7.78?'E · 잔해를 무너뜨려 추격로 막기':'우산을 접고 달려 두 번째 바퀴 오르기';
-      default:return '지상 탈출 완료';
-    }
-  }
-  function waypoint(){
-    switch(state.stage){
-      case 'train':return ({light:POINTS.flashlight,retreat:POINTS.return,sneak:POINTS.crate,crate:POINTS.crate,door:POINTS.trainDoor})[state.phase]??null;
-      case 'platform':return !state.hasUmbrella?POINTS.umbrella:{x:42.4,z:-11.5,y:LOWER,label:'상행 계단'};
-      case 'stairs':return state.pushAt===null?POINTS.push:null;
-      case 'lobby':return state.hasCard?POINTS.gate:POINTS.card;
-      case 'cover': {
-        const target=COVERS.find(c=>c.x>player.x+.7)??POINTS.flood;
-        return {...target,y:UPPER,label:target.label??'다음 엄폐물'};
-      }
-      case 'rain':
-      case 'chase': {
-        if(state.stairProgress>=8)return FINAL;
-        const next=STAIR_LANDINGS[Math.floor(state.stairProgress)+1];
-        return {x:next.cx,z:next.cz,y:next.y,label:'다음 계단'};
-      }
-      default:return null;
-    }
-  }
-  function timer(){
-    if(state.stage==='train'&&state.phase==='blackout')return {label:'암전',left:Math.max(0,3-(time-state.phaseAt)),total:3};
-    if(state.stage==='platform'&&player.x>20&&player.x<ELECTRIC.end){
-      const electric=electricPhase(),clock=(time-state.stageAt)%ELECTRIC.cycle;
-      return {label:electric==='active'?'⚡ 방전 중':electric==='warning'?'⚡ 방전 임박':'다음 방전',left:(electric==='active'?ELECTRIC.cycle:ELECTRIC.on)-clock,total:electric==='active'?ELECTRIC.cycle-ELECTRIC.on:ELECTRIC.on,danger:electric!=='quiet'};
-    }
-    if(state.stage==='stairs'&&state.pushStarted!==null&&state.pushAt===null)return {label:'좀비 접근',left:Math.max(0,PUSH_TIME-(time-state.pushStarted)),total:PUSH_TIME,danger:true};
-    if(state.stage==='cover')return state.waveActive?{label:hidden()?'엄폐 중':'좀비가 지나가는 중',danger:!hidden()}:{label:'다음 무리',left:state.waveNext||WAVE.delay,total:state.wave<0?WAVE.delay:WAVE.period};
-    if(state.stage==='flood'&&player.grounded&&player.surface?.startsWith('block-')&&player.surface!=='block-1'){
-      if(player.surface==='block-4'&&!state.waterSpark)return {label:state.umbrella?'방전 차단':'⚡ 우산 필요',left:Math.max(0,SPARK_TIME-state.sparkAge),total:SPARK_TIME,danger:!state.umbrella};
-      return {label:'발판 붕괴',left:Math.max(0,BLOCK_TIME-state.blockAge),total:BLOCK_TIME,danger:state.blockAge>3.4};
-    }
-    if(state.stage==='rain'&&state.wetAge>.05)return {label:'비바람 노출',left:Math.max(0,1.6-state.wetAge),total:1.6,danger:true};
-    return null;
-  }
   function endingFrame(){
     if(!ending)return null;
     const t=ending.elapsed;
@@ -460,7 +384,7 @@ export function createStationRoute(){
   reset();
   return {
     reset,respawn,update,interact,jump,toggleCrouch,toggleFlashlight,toggleUmbrella,advanceDeath,
-    drainEvents:()=>events.splice(0),waypoint,hidden,electricPhase,
+    drainEvents:()=>events.splice(0),hidden,electricPhase,
     support:(x,z,maxY)=>floorAt(x,z,maxY,maxY-1.72,missing),
     get opening(){
       const started=state.debrisAt??state.pushAt??state.trainDoorAt;
@@ -469,8 +393,7 @@ export function createStationRoute(){
     get player(){return player;},get state(){return state;},get time(){return time;},get zombies(){return zombies;},
     get missing(){return missing;},get death(){return death;},get ending(){return endingFrame();},
     get checkpoint(){return {active:!!checkpoint,id:checkpoint?.id??null,respawns,position:checkpoint?{x:checkpoint.player.x,y:checkpoint.player.y,z:checkpoint.player.z}:null};},
-    get objective(){return objective();},get timer(){return timer();},get area(){return CHAPTER_NAMES[state.stage];},
-    get interactionHint(){const a=action();return a?a[0]?'E · '+a[1]:a[1]:'';},
+    get interactionHint(){const a=action();return a?'E · '+a[1]:'';},
     get threat(){return state.stage==='train'?state.phase==='retreat'?.9:state.exposure:state.stage==='cover'?
       Math.max(hidden()?.16:0,state.exposure*1.8):state.stage==='chase'&&state.debrisAt===null?.82:state.pushStarted!==null&&state.pushAt===null?.72:0;},
     get blackout(){

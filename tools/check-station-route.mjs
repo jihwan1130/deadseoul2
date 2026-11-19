@@ -40,6 +40,7 @@ function interact(){assert.ok(press('interact','KeyE'),[s().stage,s().phase,game
 mark('01-carriage');
 go('z',-1.49);
 go('x',POINTS.flashlight.x-.35);
+mark('01b-flashlight-prompt');
 interact();
 assert.ok(p().flashlightOn);
 assert.equal(game.checkpoint.id,'train');

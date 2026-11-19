@@ -11,7 +11,7 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
   const camera=new THREE.PerspectiveCamera(38,width/height,.1,95);
   const cameraRig=createCameraRig({rise:0,focusHeight:2.1});
   const target=new THREE.Vector3(),position=new THREE.Vector3(),wantTarget=new THREE.Vector3(),wantPosition=new THREE.Vector3();
-  const project=new THREE.Vector3(),shadowPoint=new THREE.Vector3();
+  const shadowPoint=new THREE.Vector3();
   const types=['student','commuter','office','worker','teen'];
   const student=makeCharacter(false,'student',scene);
   const enemies=Object.fromEntries(types.map(type=>[type,Array.from({length:3},()=>makeCharacter(true,type,scene))]));
@@ -100,7 +100,7 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
       fov=49;mode='cinematic';shot='rainy-exit';
     }else if(high){
       wantTarget.set(mix(a.x,103.1,.22),highGround+.14,mix(a.z,-29.5,.28));
-      wantPosition.copy(wantTarget).add(project.set(0,15.25,.077));fov=45;mode='top-down';shot='overhead';
+      wantPosition.set(wantTarget.x,wantTarget.y+15.25,wantTarget.z+.077);fov=45;mode='top-down';shot='overhead';
     }else{
       rigFrame=cameraRig.sample(a,dt);
       wantPosition.copy(rigFrame.position);wantTarget.copy(rigFrame.target);
@@ -245,20 +245,6 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
     const alpha=(1-clamp(fade))*(1-blackout*(closing?.98:.57));
     canvas.style.filter=alpha<.999?'brightness('+alpha.toFixed(3)+')':'';
   }
-  function waypoint(){
-    const p=route.waypoint();
-    if(!p||!frame||route.player.hp<=0)return null;
-    const view=canvas.getBoundingClientRect(),cx=view.left+view.width/2,cy=view.top+view.height/2;
-    if(view.width===0||view.height===0)return null;
-    project.set(p.x,p.y+.4,p.z).applyMatrix4(camera.matrixWorldInverse);
-    const behind=project.z>=-camera.near;
-    if(behind){project.y=Math.min(-.2,project.y);project.multiplyScalar(3);}
-    else project.applyMatrix4(camera.projectionMatrix);
-    const dx=project.x*view.width/2,dy=-project.y*view.height/2;
-    const ratio=Math.min(1,Math.max(0,view.width/2-74)/Math.max(1,Math.abs(dx)),Math.max(0,view.height/2-55)/Math.max(1,Math.abs(dy)));
-    const edge=behind||ratio<1;
-    return {label:p.label,meters:Math.hypot(route.player.x-p.x,route.player.z-p.z),x:cx+dx*ratio,y:cy+dy*ratio-(edge?0:35),angle:edge?Math.atan2(dy,dx)*180/Math.PI:90,edge};
-  }
   function resetView(){
     previousTime=poseTime=route.time;ready=false;umbrellaBlend=route.state.umbrella?1:0;
     umbrella.visible=false;
@@ -268,9 +254,9 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
     const gripError=umbrella.visible?
       umbrellaHand.localToWorld(gripPoint.set(0,-.29,.015)).distanceTo(umbrella.getWorldPosition(gripPosition)):null;
     return {renderer:'3d',perspective:'third',time:route.time,player:{...route.player},zombies:route.zombies.map(z=>({...z})),
-      route:{...route.state,blackout:route.blackout,timer:route.timer,concealed:route.hidden(),missing:[...route.missing]},
+      route:{...route.state,blackout:route.blackout,concealed:route.hidden(),missing:[...route.missing]},
       umbrellaPose:{visible:umbrella.visible,gripError},
-      firstPerson:{avatarVisible:student.root.visible,viewModel:false},camera:frame,objective:route.objective,interactionHint:route.interactionHint,
+      firstPerson:{avatarVisible:student.root.visible,viewModel:false},camera:frame,interactionHint:route.interactionHint,
       checkpoint:route.checkpoint,ending:route.ending,death:route.death,chasing:route.threat>.65,
       rendering:{width,height,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,passes:1}};
   }
@@ -280,16 +266,14 @@ export function createStationRouteView({THREE,renderer,canvas,makeCharacter,anim
     reset(){route.reset();resetView();},respawn(){const saved=route.respawn();resetView();return saved;},
     update,events:route.drainEvents,advanceDeath:route.advanceDeath,
     toggleCrouch:route.toggleCrouch,toggleFlashlight:route.toggleFlashlight,toggleUmbrella:route.toggleUmbrella,jump:route.jump,interact:route.interact,
-    cycleCamera,get manualCamera(){return manualCamera();},cancelTool:()=>{},attack:()=>false,
-    get player(){return route.player;},get objective(){return route.objective;},
+    cycleCamera,cancelTool:()=>{},attack:()=>false,
+    get player(){return route.player;},
     get interactionHint(){return route.interactionHint;},get checkpoint(){return route.checkpoint;},
-    get ending(){return route.ending;},get death(){return route.death;},get switchWaypoint(){return waypoint();},
-    get area(){return route.area;},get timer(){return route.timer;},get umbrella(){return route.state.umbrella;},
+    get ending(){return route.ending;},get death(){return route.death;},
     get rainAmount(){
       const {stage,umbrella}=route.state;
       return stage==='street'?.095:stage==='rain'||stage==='chase'?umbrella?.042:.069:0;
     },
-    get hasUmbrella(){return route.state.hasUmbrella;},get jumpSection(){return ['flood','rain','chase'].includes(route.state.stage);},
     get chasing(){return route.threat>.65;},get threat(){return route.threat;},
     setVisible(value){
       canvas.classList.toggle('hidden',!value);document.getElementById('screen').classList.toggle('hidden',value);

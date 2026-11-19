@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css?v=0.9.1">
   <link rel="stylesheet" href="game-3d.css?v=0.14.1">
   <link rel="stylesheet" href="survivor-ui.css?v=station-route">
-  <link rel="stylesheet" href="station-route.css">
+  <link rel="stylesheet" href="station-route.css?v=station-hud">
 </head>
 <body>
   <main id="app">
@@ -47,16 +47,11 @@
       <div id="impact-flash"></div><div id="blackout"></div>
     </section>
     <section id="hud" class="layer hidden" aria-label="플레이 정보">
-      <div class="hud-controls"><p class="control-hint metal-panel"><span id="movement-control"><kbd>↑ ← ↓ →</kbd> 이동</span><span id="sprint-control"><kbd>SHIFT</kbd> 달리기</span><span><kbd>C</kbd> 은신 전환</span><span id="flashlight-control" class="hidden"><kbd>F</kbd> 손전등</span><span id="camera-control"><kbd>V</kbd> 90° 회전</span><span id="umbrella-control" class="hidden"><kbd>R</kbd> <span id="umbrella-action">우산 펴기</span></span><span id="jump-control" class="hidden"><kbd>SPACE</kbd> 점프</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
+      <div class="hud-controls"><p class="control-hint metal-panel"><span id="movement-control"><kbd>↑ ← ↓ →</kbd> 이동</span><span><kbd>SHIFT</kbd> 달리기</span><span><kbd>C</kbd> 은신 전환</span><span id="flashlight-control" class="hidden"><kbd>F</kbd> 손전등</span><span id="camera-control"><kbd>V</kbd> 90° 회전</span><span><kbd>E</kbd> 상호작용</span><span id="stealth-status"></span><span id="sight-status"></span></p></div>
       <div id="fps-sight" class="hidden" aria-hidden="true"></div><p id="fps-lock-hint" class="hidden">화면 클릭 · 마우스로 시점 조작 / B · 일시정지</p>
       <div id="play-dialogue" class="play-dialogue hidden" role="status" aria-live="polite"><p id="play-line"></p><span id="play-dialogue-next" class="hidden">SPACE ▸</span></div>
       <div id="switch-waypoint" class="switch-waypoint hidden" aria-label="객실 조명 스위치 위치"><span class="waypoint-copy">객실 조명 <strong id="switch-distance"></strong></span><span class="waypoint-arrow" aria-hidden="true"></span></div>
       <p id="toast" role="status"></p><p id="interact-prompt" class="hidden"></p><button id="search-corpse" class="hidden" aria-label="시체 수색하기">E (수색하기)</button>
-      <div id="route-hud" class="hidden">
-        <section id="route-objective" aria-label="현재 목표"><strong id="route-area"></strong><span id="route-task"></span></section>
-        <section id="route-timer" class="hidden" aria-label="현재 위험"><span id="route-timer-label"></span><span id="route-countdown"></span><i aria-hidden="true"></i></section>
-        <p id="route-save" class="hidden" role="status">체크포인트 저장됨</p>
-      </div>
     </section>
     <div id="survivor-backdrop" class="hidden" aria-hidden="true"></div>
     <aside id="inventory" class="survivor-dialog metal-panel hidden" aria-label="가방" role="dialog" aria-modal="true" aria-labelledby="bag-heading">
@@ -82,6 +77,6 @@
   <script src="presentation.js?v=station-route"></script>
   <script src="survivor-ui.js?v=0.14.0"></script>
   <script src="horror-audio.js?v=0.14.1"></script>
-  <script src="game.js?v=station-camera"></script>
+  <script src="game.js?v=station-hud"></script>
 </body>
 </html>

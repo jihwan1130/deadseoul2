@@ -45,7 +45,6 @@
   let ready = false, mode = 'title', elapsed = 0, last = performance.now();
   let paused = false, bagOpen = false, bagTime = 0, toastUntil = 0,deathTime=0;
   let playPerspective='third',fpsDragging=false,fpsPointerX=0,fpsPointerY=0,fpsLockWarned=false,lastControlsPerspective=null;
-  let routeSaveUntil=0;
   let player, zombie, cameraX = 660, cameraY = 620, impact = 0, punchHits = 0;
   let introEvents = new Set(), currentLine = '', lineSince = 0;
   const introDialogue = [
@@ -356,13 +355,10 @@
     $('app').dataset.stationRoute=String(route);
     show('fps-sight',active&&!game3D.tutorial?.dialogue?.blocking);
     show('fps-lock-hint',active&&document.pointerLockElement!==$('screen3d')&&!fpsDragging&&!game3D.tutorial?.dialogue?.blocking);
-    const controls=route?'route':first?'first':'classic';
-    if(lastControlsPerspective!==controls){
-      lastControlsPerspective=controls;$('movement-control').innerHTML=first||route?'<kbd>W A S D</kbd> 이동':'<kbd>↑ ← ↓ →</kbd> 이동';
+    if(lastControlsPerspective!==first){
+      lastControlsPerspective=first;$('movement-control').innerHTML=first?'<kbd>W A S D</kbd> 이동':'<kbd>↑ ← ↓ →</kbd> 이동';
       $('camera-control').innerHTML=first?'<kbd>마우스</kbd> 시점':'<kbd>V</kbd> 90° 회전';
     }
-    show('camera-control',!route||game3D.manualCamera);
-    show('sprint-control',!route||!game3D.umbrella);
   }
   function selectPerspective(view){
     game3D?.setVisible(false);
@@ -411,10 +407,8 @@
     healthUI(100);
     $('stealth-status').textContent='';
     $('toast').textContent='';toastUntil=0;$('toast').style.opacity=0;
-    routeSaveUntil=0;
     $('ending-next').textContent=game3D?.stationRoute?'역사 앞 · 심야':'다음 시즌에서';
     $('ending-heading').textContent=game3D?.stationRoute?'탈출 완료':'EARLY ACCESS 종료';
-    syncStationRouteUI();
     syncTutorialUI();
     if(isFirstPerson())requestFirstPerson();
   }
@@ -509,7 +503,10 @@
   function moveActor(a,dx,dy) {terrain.move(a,dx,dy);}
   function faceFrom(dx,dy,fallback=0) {if(Math.abs(dx)+Math.abs(dy)<.01)return fallback;return Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);}
   function direction(face) {return [[0,1],[-1,0],[1,0],[0,-1]][face];}
-  function toast(text,seconds=3) {$('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;}
+  function toast(text,seconds=3) {
+    if(game3D?.stationRoute)return;
+    $('toast').textContent=text;toastUntil=gameSeconds+seconds;$('toast').style.opacity=1;
+  }
   const survivorUI=window.DeadSeoulUI?.create({
     getGame:()=>game3D?.stationRoute?null:game3D,
     canOpen:()=>mode==='game'&&!paused&&!!game3D&&!game3D.stationRoute&&!game3D.ending&&game3D.player.hp>0&&!game3D.player.prying&&!game3D.tutorial?.dialogue?.blocking,
@@ -532,7 +529,7 @@
   function syncTutorialUI(){
     if(!game3D)return;
     const speech=game3D.tutorial?.dialogue;
-    show('flashlight-control',!!game3D.player.hasFlashlight&&!game3D.umbrella);
+    show('flashlight-control',!!game3D.player.hasFlashlight);
     show('play-dialogue',!!speech);
     $('play-line').textContent=speech?.text??'';
     show('play-dialogue-next',!!speech);
@@ -544,22 +541,6 @@
       marker.classList.toggle('at-edge',waypoint.edge);
       const distance=Math.round(waypoint.meters)+' M';if($('switch-distance').textContent!==distance)$('switch-distance').textContent=distance;
     }
-  }
-  function syncStationRouteUI(){
-    const route=game3D?.stationRoute;
-    show('route-hud',!!route);show('umbrella-control',!!route&&game3D.hasUmbrella);show('jump-control',!!route&&game3D.jumpSection);
-    if(!route)return;
-    const put=(id,value)=>{const element=$(id);if(element.textContent!==value)element.textContent=value;};
-    put('route-area',game3D.area);put('route-task',game3D.objective);
-    put('umbrella-action',game3D.umbrella?'우산 접기':'우산 펴기');
-    show('route-save',gameSeconds<routeSaveUntil);
-    const timer=game3D.timer;
-    show('route-timer',!!timer);
-    if(!timer)return;
-    const panel=$('route-timer');
-    panel.dataset.danger=String(!!timer.danger);
-    panel.style.setProperty('--remaining',timer.total?String(Math.min(1,timer.left/timer.total)):'0');
-    put('route-timer-label',timer.label);put('route-countdown',timer.left!==undefined?Math.ceil(timer.left)+'초':'');
   }
   function gameOver(){
     mode='over';deathTime=0;keys.clear();
@@ -580,7 +561,6 @@
       show('station-ending',!!ending);$('hud').classList.toggle('hidden',!!ending);
       if(ending){keys.clear();releaseFirstPerson();$('ending-subtitle').textContent=ending.subtitle;$('ending-cut').style.opacity=ending.cutOpacity;show('ending-finish',ending.showTitle);$('ending-finish').style.opacity=ending.fade;$('ending-title').disabled=!ending.complete;}
       for(const e of game3D.events()){
-        if(e.type==='route-checkpoint'){routeSaveUntil=gameSeconds+2.1;continue;}
         if(e.type==='route-gate'){sound.tone(1175,.38,.07,'square',910);sound.tone(820,.2,.04,'square',650);}
         if(e.type==='route-sparks'){sound.noise(.32,.13,2900);sound.tone(77,.26,.07,'sawtooth',54);}
         if(e.type==='route-umbrella')sound.noise(.27,.055,1250);
@@ -611,8 +591,7 @@
       }
       healthUI(game3D.player.hp);
       syncTutorialUI();
-      syncStationRouteUI();
-      $('stealth-status').textContent=game3D.player.crouching?(game3D.stationRoute?'몸을 낮춤':'은신 자세 · 정면 시야 주의'):'';
+      $('stealth-status').textContent=game3D.player.crouching?'은신 자세 · 정면 시야 주의':'';
       survivorUI?.update();
       $('sight-status').textContent='';
       $('toast').style.opacity=gameSeconds<toastUntil?1:0;
@@ -961,7 +940,7 @@
   };
   Promise.all([
     presentation?presentation.ready:Promise.resolve(),
-    use3D?import('./game-3d.mjs?v=station-camera').then(({createGame3D})=>{
+    use3D?import('./game-3d.mjs?v=station-hud').then(({createGame3D})=>{
       legacy3D=createGame3D({canvas:$('screen3d')});
       selectPerspective('third');
     }):Promise.resolve(),
