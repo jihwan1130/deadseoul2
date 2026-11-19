@@ -1,0 +1,97 @@
+#route-hud {
+  color: #d9dfd4;
+  font: 13px/1.55 "Malgun Gothic", sans-serif;
+  pointer-events: none;
+}
+#app[data-station-route="true"] #screen3d {
+  image-rendering: auto;
+}
+#app[data-station-route="true"] .hud-controls {
+  top: auto;
+  right: clamp(12px, 3vw, 48px);
+  bottom: clamp(12px, 3vh, 32px);
+  left: clamp(12px, 3vw, 48px);
+  max-width: calc(100% - 24px);
+}
+#app[data-station-route="true"] .hud-controls .control-hint {
+  background: #10191be8;
+  border: 1px solid #81968a52;
+  box-shadow: none;
+  color: #d9dfd4;
+}
+#route-objective, #route-timer, #route-save {
+  position: absolute;
+  left: clamp(12px, 3vw, 48px);
+  margin: 0;
+  background: #0a141ad9;
+  border: 1px solid #81968a52;
+  box-shadow: 0 3px 12px #05060655;
+}
+#route-objective {
+  top: clamp(12px, 4vh, 38px);
+  display: grid;
+  gap: 2px;
+  max-width: min(360px, 63vw);
+  padding: 9px 14px 10px;
+  border-left: 3px solid #88a18f;
+  word-break: keep-all;
+}
+#route-area {
+  font-size: 10px;
+  letter-spacing: .12em;
+  color: #94b4a6;
+}
+#route-task {
+  font-size: clamp(11px, 1.5vw, 14px);
+}
+#route-timer {
+  left: 50%;
+  transform: translateX(-50%);
+  top: clamp(75px, 11vh, 102px);
+  min-width: 110px;
+  padding: 6px 10px 8px;
+  font-size: 11px;
+  text-align: center;
+  overflow: hidden;
+}
+#route-timer[data-danger="true"] {
+  color: #ffcca4;
+  border-color: #ac624c;
+}
+#route-countdown {
+  margin-left: 7px;
+  font-variant-numeric: tabular-nums;
+}
+#route-countdown:empty {
+  display: none;
+}
+#route-timer i {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  width: calc(var(--remaining, 0) * 100%);
+  background: currentColor;
+}
+#route-save {
+  bottom: 11vh;
+  padding: 5px 9px;
+  color: #a4bcae;
+  font-size: 11px;
+}
+#app[data-station-route="true"] #toast {
+  border: 1px solid #9c9d8054;
+  border-radius: 1px;
+  background: #10191bed;
+  color: #e4deca;
+  font: 12px/1.65 "Malgun Gothic", sans-serif;
+  padding: 7px 13px;
+  transform: translateX(-50%);
+}
+#app[data-station-route="true"] #toast::before {
+  display: none;
+}
+#app[data-station-route="true"] .switch-waypoint .waypoint-copy {
+  background: #101c21e8;
+  color: #ede5cb;
+}

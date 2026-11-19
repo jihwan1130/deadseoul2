@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id),canvas=$('title-motion'),ctx=canvas.getContext('2d');
-  const title=$('title'),menu=[$('start'),$('start-third-person'),$('title-controls'),$('title-settings')];
+  const title=$('title'),menu=[$('start'),$('start-first-person'),$('title-controls'),$('title-settings')];
   let mode='title',dialog=null,returnFocus=null,ready=false,time=1.7,last=performance.now(),since=0,frames=0,drawnBirds=0,enabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   try{const pref=localStorage.getItem('deadseoul-title-motion');if(pref!==null)enabled=pref==='1';}catch{}
   const art={};
@@ -88,7 +88,11 @@
         return true;
       }
       if(e.code==='ArrowDown'||e.code==='ArrowUp'){
-        e.preventDefault();let i=menu.indexOf(document.activeElement);i=(i+(e.code==='ArrowDown'?1:-1)+menu.length)%menu.length;menu[i].focus();return true;
+        const enabledMenu=menu.filter(button=>!button.disabled);
+        if(!enabledMenu.length)return true;
+        e.preventDefault();
+        const i=enabledMenu.indexOf(document.activeElement),delta=e.code==='ArrowDown'?1:-1;
+        enabledMenu[i<0?(delta>0?0:enabledMenu.length-1):(i+delta+enabledMenu.length)%enabledMenu.length].focus();return true;
       }
       if((e.code==='Enter'||e.code==='Space')&&menu.includes(document.activeElement)){
         e.preventDefault();document.activeElement.click();return true;

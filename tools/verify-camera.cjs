@@ -28,7 +28,7 @@ async function main(){
     let port;
     for(let i=0;i<100;i++){try{port=Number((await fs.readFile(path.join(profile,'DevToolsActivePort'),'utf8')).split('\n')[0]);break;}catch{await delay(100);}}
     assert.ok(port,'Chrome starts');
-    const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?'+encodeURIComponent('http://127.0.0.1:'+server.address().port+'/'),{method:'PUT'})).json();
+    const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?'+encodeURIComponent('http://127.0.0.1:'+server.address().port+'/?camera=classic'),{method:'PUT'})).json();
     ws=new WebSocket(target.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
     const pending=new Map(),errors=[],failed=[];let id=0;
     ws.onmessage=({data})=>{const m=JSON.parse(data);if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(m.error):p.resolve(m.result);}}
@@ -46,7 +46,7 @@ async function main(){
     const shot=async(name)=>{const r=await send('Page.captureScreenshot',{format:'png'});await fs.writeFile(path.join(out,name+'.png'),Buffer.from(r.data,'base64'));};
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
-    await until(s=>s?.ready);await evaluate("document.getElementById('start-third-person').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
+    await until(s=>s?.ready);await evaluate("document.getElementById('start').click();dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB',bubbles:true}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB',bubbles:true}))");
     await until(s=>s?.mode==='game'&&s.time>2.4);
     const initial=await state();assert.equal(initial.rendering.camera,'perspective');assert.equal(initial.camera.shot,'side');
     await shot('01-train-side');

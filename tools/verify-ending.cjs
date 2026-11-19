@@ -35,7 +35,7 @@ async function main(){
     ],{windowsHide:true,stdio:'ignore'});
     for(let i=0;i<100;i++){try{await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(500)});break;}catch{await delay(100);}}
   }
-  const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?http://127.0.0.1:'+gamePort+'/',{method:'PUT',signal:AbortSignal.timeout(10000)})).json();
+  const target=await(await fetch('http://127.0.0.1:'+port+'/json/new?'+encodeURIComponent('http://127.0.0.1:'+gamePort+'/?camera=classic'),{method:'PUT',signal:AbortSignal.timeout(10000)})).json();
   const ws=new WebSocket(target.webSocketDebuggerUrl),pending=new Map(),errors=[],failed=[];let seq=0;
   await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
   ws.onmessage=({data})=>{
@@ -55,7 +55,7 @@ async function main(){
     await send('Runtime.enable');await send('Network.enable');await send('Page.enable');
     await send('Emulation.setDeviceMetricsOverride',{width:1600,height:900,deviceScaleFactor:1,mobile:false});
     await until(s=>s?.ready,'ready',60000);
-    await evaluate("document.getElementById('start-third-person').click()");
+    await evaluate("document.getElementById('start').click()");
     await evaluate("dispatchEvent(new KeyboardEvent('keydown',{code:'KeyB'}));dispatchEvent(new KeyboardEvent('keyup',{code:'KeyB'}))");
     await until(s=>s?.mode==='game'&&s.time>2,'game');
     await evaluate("Object.assign(__endingSim.player,{x:-10,y:.3,z:0});Object.assign(__endingSim.zombie,{x:10,y:.3,z:0})");
